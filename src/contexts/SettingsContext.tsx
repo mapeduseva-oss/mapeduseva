@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { DEFAULT_WEBSITE_SETTINGS } from '../data/demoSeedData';
+import { DEFAULT_WEBSITE_SETTINGS, resolveAssetPath } from '../data/demoSeedData';
 import { getWebsiteSettings } from '../services/firestoreService';
 import type { SocialPlatformItem, SocialPlatformType, WebsiteSettings } from '../types/academy';
 
@@ -74,8 +74,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           ...remote,
           siteName: remote.siteName?.trim() || DEFAULT_WEBSITE_SETTINGS.siteName,
           tagline: remote.tagline?.trim() || DEFAULT_WEBSITE_SETTINGS.tagline,
-          logo: remote.logo?.trim() ? remote.logo : DEFAULT_WEBSITE_SETTINGS.logo,
-          favicon: remote.favicon?.trim() ? remote.favicon : DEFAULT_WEBSITE_SETTINGS.favicon,
+          logo: remote.logo?.trim()
+            ? resolveAssetPath(remote.logo)
+            : DEFAULT_WEBSITE_SETTINGS.logo,
+          favicon: remote.favicon?.trim()
+            ? resolveAssetPath(remote.favicon)
+            : DEFAULT_WEBSITE_SETTINGS.favicon,
+          popupBannerImage: remote.popupBannerImage?.trim()
+            ? resolveAssetPath(remote.popupBannerImage)
+            : DEFAULT_WEBSITE_SETTINGS.popupBannerImage,
           contactHeadline:
             remote.contactHeadline?.trim() || DEFAULT_WEBSITE_SETTINGS.contactHeadline,
           contactSubtitle:

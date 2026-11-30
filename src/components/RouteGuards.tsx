@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { logoutUser } from '../services/firebaseAuth';
@@ -90,12 +90,12 @@ export function ProtectedAdminRoute({
             >
               Switch to Admin Account
             </button>
-            <a
-              href="/"
+            <Link
+              to="/"
               className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Return Home
-            </a>
+            </Link>
           </div>
         </div>
       </div>

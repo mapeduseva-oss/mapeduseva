@@ -7,6 +7,7 @@
     "dev": "tsx server.ts",
     "start": "NODE_ENV=production tsx server.ts",
     "build": "vite build",
+    "build:gh-pages": "VITE_BASE_PATH=./ VITE_HASH_ROUTER=true vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

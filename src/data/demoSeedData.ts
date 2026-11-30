@@ -140,15 +140,27 @@ export const SOCIAL_PLATFORM_OPTIONS: Array<{
   { value: 'other', label: 'Custom Platform', placeholder: 'https://...' },
 ];
 
-export const BRAND_LOGO_PATH = '/assets/aistudio/M.A.P._Enterprises_Gold-Blue_Emblem_e5e8b813.png';
+export function resolveAssetPath(assetPath: string): string {
+  if (!assetPath) return assetPath;
+  if (/^(https?:|data:|blob:)/i.test(assetPath)) return assetPath;
+  const base = import.meta.env.BASE_URL || '/';
+  const clean = assetPath.replace(/^\/+/, '');
+  if (base === './' || base === '.') return `./${clean}`;
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}${clean}`;
+}
+
+export const BRAND_LOGO_PATH = resolveAssetPath(
+  '/assets/aistudio/M.A.P._Enterprises_Gold-Blue_Emblem_e5e8b813.png'
+);
 export const BRAND_PARENT_UNIT = 'A Unit of M.A.P. Enterprises';
 
 export const GENERATED_ASSETS = {
-  hero: '/src/assets/images/hero_academy_learning_1795692120331.jpg',
-  webEng: '/src/assets/images/course_web_engineering_1795692119778.jpg',
-  dataAi: '/src/assets/images/course_data_ai_1795692120824.jpg',
-  finance: '/src/assets/images/course_finance_banking_1795692121259.jpg',
-  instructor: '/src/assets/images/instructor_portrait_1_1795692121451.jpg',
+  hero: resolveAssetPath('/src/assets/images/hero_academy_learning_1795692120331.jpg'),
+  webEng: resolveAssetPath('/src/assets/images/course_web_engineering_1795692119778.jpg'),
+  dataAi: resolveAssetPath('/src/assets/images/course_data_ai_1795692120824.jpg'),
+  finance: resolveAssetPath('/src/assets/images/course_finance_banking_1795692121259.jpg'),
+  instructor: resolveAssetPath('/src/assets/images/instructor_portrait_1_1795692121451.jpg'),
 };
 
 export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {

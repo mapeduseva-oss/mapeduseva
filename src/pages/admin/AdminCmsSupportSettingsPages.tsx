@@ -857,9 +857,9 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
                 <h3 className="text-sm font-bold font-display">About Us Page Content</h3>
-                <a href="/about" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
+                <Link to="/about" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
                   View About Us <ExternalLink className="w-3 h-3" />
-                </a>
+                </Link>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -953,9 +953,9 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   <Phone className="w-4 h-4 text-[#1D4ED8]" />
                   <h3 className="text-sm font-bold font-display">Contact Page Copy &amp; Office Details</h3>
                 </div>
-                <a href="/contact" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
+                <Link to="/contact" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
                   View Contact Page <ExternalLink className="w-3 h-3" />
-                </a>
+                </Link>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1068,9 +1068,9 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   <h3 className="text-sm font-bold font-display">Careers Page &amp; Job Openings</h3>
                 </div>
                 <div className="flex items-center gap-3">
-                  <a href="/careers" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
+                  <Link to="/careers" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
                     View Careers Page <ExternalLink className="w-3 h-3" />
-                  </a>
+                  </Link>
                   <button
                     type="button"
                     onClick={() =>
@@ -1339,9 +1339,9 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   <h3 className="text-sm font-bold font-display">Blog &amp; Academic Articles</h3>
                 </div>
                 <div className="flex items-center gap-3">
-                  <a href="/blog" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
+                  <Link to="/blog" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
                     View Blog <ExternalLink className="w-3 h-3" />
-                  </a>
+                  </Link>
                   <button
                     type="button"
                     onClick={() =>

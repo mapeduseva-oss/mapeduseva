@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -120,11 +120,24 @@ import {
 export default function App() {
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
 
+  const rawBase = import.meta.env.BASE_URL || '/';
+  const useHashRouter =
+    import.meta.env.VITE_HASH_ROUTER === 'true' ||
+    rawBase === './' ||
+    (typeof window !== 'undefined' &&
+      window.location.hostname.endsWith('.github.io') &&
+      rawBase === '/');
+  const routerBasename =
+    rawBase === '/' || rawBase === './' ? '/' : rawBase.replace(/\/+$/, '');
+
   useEffect(() => {
     const handler = () => setGmpQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', handler);
     return () => window.removeEventListener('gmp-quota-exceeded', handler);
   }, []);
+
+  const RouterComponent = useHashRouter ? HashRouter : BrowserRouter;
+  const routerProps = useHashRouter ? {} : { basename: routerBasename };
 
   return (
     <ErrorBoundary>
@@ -163,7 +176,7 @@ export default function App() {
                 </div>
               )}
 
-              <BrowserRouter>
+              <RouterComponent {...routerProps}>
                 <AuthModalProvider>
                   <PopupBannerModal />
                   <AuthModal />
@@ -642,7 +655,7 @@ export default function App() {
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
                 </AuthModalProvider>
-              </BrowserRouter>
+              </RouterComponent>
             </CartProvider>
           </SettingsProvider>
         </AuthProvider>

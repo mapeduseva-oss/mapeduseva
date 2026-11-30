@@ -67,11 +67,16 @@ export function formatINR(amount: number): string {
 }
 
 export async function getPaymentGatewayConfig(): Promise<RazorpayConfigResponse> {
-  const res = await fetch('/api/payments/config');
-  if (!res.ok) {
+  try {
+    const res = await fetch('/api/payments/config');
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      return { razorpayConfigured: false, keyId: null, currency: 'INR' };
+    }
+    return await res.json();
+  } catch {
     return { razorpayConfigured: false, keyId: null, currency: 'INR' };
   }
-  return res.json();
 }
 
 export async function loadRazorpayCheckoutScript(): Promise<boolean> {
