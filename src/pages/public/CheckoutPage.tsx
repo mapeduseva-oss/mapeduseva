@@ -253,8 +253,12 @@ export function CheckoutPage() {
   }
   const discountedBase = Math.max(0, subtotal - discount);
   const gstRate = settings.gstRate || 0;
-  const tax = discountedBase > 0 ? Math.round((discountedBase * gstRate) / 100) : 0;
-  const totalAmount = discountedBase + tax;
+  const tax =
+    discountedBase > 0 && gstRate > 0
+      ? Math.round((discountedBase * gstRate) / (100 + gstRate))
+      : 0;
+  const taxableValue = Math.max(0, discountedBase - tax);
+  const totalAmount = discountedBase;
 
   const formattedBillingAddress = [
     streetAddress.trim(),
@@ -864,19 +868,27 @@ export function CheckoutPage() {
                     </div>
                   )}
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Subtotal</span>
+                    <span>Subtotal (Incl. GST)</span>
                     <span>{formatINR(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                     <span>Coupon Discount</span>
                     <span>- {formatINR(discount)}</span>
                   </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>GST ({gstRate}%)</span>
-                    <span>{formatINR(tax)}</span>
-                  </div>
+                  {gstRate > 0 && totalAmount > 0 && (
+                    <>
+                      <div className="flex justify-between text-slate-500 dark:text-slate-400 text-xs">
+                        <span>Taxable Value</span>
+                        <span>{formatINR(taxableValue)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-500 dark:text-slate-400 text-xs">
+                        <span>Included GST ({gstRate}%)</span>
+                        <span>{formatINR(tax)}</span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-3 border-t border-slate-200 dark:border-slate-800">
-                    <span>Total Payable</span>
+                    <span>Total Payable (Incl. GST)</span>
                     <span>{formatINR(totalAmount)}</span>
                   </div>
                 </div>

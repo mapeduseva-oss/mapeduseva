@@ -191,21 +191,34 @@ export function generateInvoicePdf(order: Order, siteName = "Professional's Acad
   doc.line(16, y, 194, y);
   y += 8;
 
-  doc.text('Subtotal:', 140, y);
+  const netAfterDiscount = Math.max(0, order.subtotal - order.discount);
+  const isInclusiveOrder = order.totalAmount <= netAfterDiscount;
+
+  doc.text(isInclusiveOrder ? 'Subtotal (Incl. GST):' : 'Subtotal:', 132, y);
   doc.text(`INR ${order.subtotal.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
   y += 7;
 
-  doc.text('Discount:', 140, y);
+  doc.text('Discount:', 132, y);
   doc.text(`- INR ${order.discount.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
   y += 7;
 
-  doc.text('GST / Tax:', 140, y);
-  doc.text(`INR ${order.tax.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
-  y += 9;
+  if (isInclusiveOrder && order.tax > 0) {
+    const taxableValue = Math.max(0, order.totalAmount - order.tax);
+    doc.text('Taxable Value:', 132, y);
+    doc.text(`INR ${taxableValue.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
+    y += 7;
+    doc.text('Included GST / Tax:', 132, y);
+    doc.text(`INR ${order.tax.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
+    y += 9;
+  } else {
+    doc.text('GST / Tax:', 132, y);
+    doc.text(`INR ${order.tax.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
+    y += 9;
+  }
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.text('Total Paid:', 140, y);
+  doc.text(isInclusiveOrder ? 'Total Paid (Incl. GST):' : 'Total Paid:', 132, y);
   doc.text(`INR ${order.totalAmount.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');

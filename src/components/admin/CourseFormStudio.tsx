@@ -924,9 +924,9 @@ export function CourseFormStudio({
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <p className="text-[11px] text-slate-500">Est. GST (18%)</p>
+                    <p className="text-[11px] text-slate-500">Included GST (18%)</p>
                     <p className="text-base font-bold text-slate-700 dark:text-slate-200">
-                      {formatINR(Math.round(discountedPrice * 0.18))}
+                      {formatINR(Math.round((discountedPrice * 18) / 118))}
                     </p>
                   </div>
                 </div>

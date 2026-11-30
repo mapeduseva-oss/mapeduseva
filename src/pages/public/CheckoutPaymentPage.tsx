@@ -285,8 +285,12 @@ export function CheckoutPaymentPage() {
   const discount = draft.discount || 0;
   const discountedBase = Math.max(0, subtotal - discount);
   const gstRate = settings.gstRate || 0;
-  const tax = discountedBase > 0 ? Math.round((discountedBase * gstRate) / 100) : 0;
-  const totalAmount = discountedBase + tax;
+  const tax =
+    discountedBase > 0 && gstRate > 0
+      ? Math.round((discountedBase * gstRate) / (100 + gstRate))
+      : 0;
+  const taxableValue = Math.max(0, discountedBase - tax);
+  const totalAmount = discountedBase;
 
   const activeModeMeta =
     availableModes.find((m) => m.id === selectedMode) || availableModes[0];
@@ -1149,7 +1153,7 @@ export function CheckoutPaymentPage() {
 
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs tabular-nums">
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Subtotal</span>
+                  <span>Subtotal (Incl. GST)</span>
                   <span>{formatINR(subtotal)}</span>
                 </div>
                 {discount > 0 && (
@@ -1158,12 +1162,20 @@ export function CheckoutPaymentPage() {
                     <span>- {formatINR(discount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>GST ({gstRate}%)</span>
-                  <span>{formatINR(tax)}</span>
-                </div>
+                {gstRate > 0 && totalAmount > 0 && (
+                  <>
+                    <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                      <span>Taxable Value</span>
+                      <span>{formatINR(taxableValue)}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                      <span>Included GST ({gstRate}%)</span>
+                      <span>{formatINR(tax)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <span>Total Payable</span>
+                  <span>Total Payable (Incl. GST)</span>
                   <span>{formatINR(totalAmount)}</span>
                 </div>
               </div>
@@ -1285,7 +1297,7 @@ export function CheckoutConfirmationPage() {
           <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
             <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white">
               <span>Billed To</span>
-              <span>Total Paid</span>
+              <span>Total Paid (Incl. GST)</span>
             </div>
             <div className="flex items-start justify-between gap-4 text-slate-600 dark:text-slate-400">
               <div>

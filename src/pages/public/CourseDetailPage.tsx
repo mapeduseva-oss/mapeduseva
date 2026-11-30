@@ -446,6 +446,9 @@ export function CourseDetailPage() {
                         </span>
                       </>
                     )}
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      (Incl. GST)
+                    </span>
                   </>
                 )}
               </div>
