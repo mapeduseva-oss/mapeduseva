@@ -1,0 +1,2430 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Bell,
+  Briefcase,
+  Building2,
+  Database,
+  ExternalLink,
+  FileText,
+  Mail,
+  Newspaper,
+  Phone,
+  Plus,
+  RefreshCw,
+  Send,
+  Settings as SettingsIcon,
+  Share2,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { AdminShell } from '../../components/AdminShell';
+import { LearnerOutcomesEditor } from '../../components/admin/LearnerOutcomesEditor';
+import { PartnersEditor } from '../../components/admin/PartnersEditor';
+import { PaymentGatewaysManager } from '../../components/admin/PaymentGatewaysManager';
+import { SocialPlatformIcon, sanitizeSocialUrl } from '../../components/SocialLinksRow';
+import { useAuth } from '../../contexts/AuthContext';
+import { useSettings } from '../../contexts/SettingsContext';
+import {
+  getAllContactMessages,
+  getAllCourses,
+  getAllEnrollments,
+  getAllInstructors,
+  getAllJobApplications,
+  getAllSupportTickets,
+  getAllUsers,
+  getPublicStats,
+  makeId,
+  saveWebsiteSettings,
+  sendNotification,
+  slugify,
+  syncPublicStats,
+  updateContactMessageStatus,
+  updateJobApplicationStatus,
+  updateSupportTicket,
+} from '../../services/firestoreService';
+import { uploadFileToStorage } from '../../services/storageService';
+import {
+  SOCIAL_PLATFORM_OPTIONS,
+  removeDemoDataFromFirestore,
+  seedDemoDataToFirestore,
+} from '../../data/demoSeedData';
+import type {
+  BlogPostItem,
+  CareerOpening,
+  ContactMessage,
+  JobApplication,
+  NotificationItem,
+  PartnerItem,
+  PaymentGatewayConfig,
+  SocialPlatformItem,
+  SocialPlatformType,
+  SupportTicket,
+  TestimonialItem,
+  UserProfile,
+} from '../../types/academy';
+
+export function AdminSupportAndContactsPage({ mode }: { mode: 'support' | 'contacts' }) {
+  const { firebaseUser, profile } = useAuth();
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [contacts, setContacts] = useState<ContactMessage[]>([]);
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [replyMap, setReplyMap] = useState<Record<string, string>>({});
+  const [notifUserId, setNotifUserId] = useState('');
+  const [notifTitle, setNotifTitle] = useState('');
+  const [notifMessage, setNotifMessage] = useState('');
+  const [notifType, setNotifType] = useState<NotificationItem['type']>('announcement');
+  const [noticeStatus, setNoticeStatus] = useState<string | null>(null);
+
+  const load = async () => {
+    const [t, c, u] = await Promise.all([
+      getAllSupportTickets(),
+      getAllContactMessages(),
+      getAllUsers(),
+    ]);
+    setTickets(t);
+    setContacts(c);
+    setUsers(u);
+  };
+
+  useEffect(() => {
+    load();
+  }, [mode]);
+
+  const handleTicketReply = async (t: SupportTicket) => {
+    const msg = (replyMap[t.ticketId] || '').trim();
+    if (!msg || !firebaseUser) return;
+    await updateSupportTicket(t.ticketId, {
+      status: 'in_progress',
+      replies: [
+        ...(t.replies || []),
+        {
+          senderId: firebaseUser.uid,
+          senderName: profile?.fullName || 'Support Team',
+          senderRole: 'staff',
+          message: msg,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    setReplyMap((p) => ({ ...p, [t.ticketId]: '' }));
+    await load();
+  };
+
+  const handleBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNoticeStatus(null);
+    if (!notifUserId) {
+      // Send to all active students
+      for (const u of users.filter((x) => x.status === 'active')) {
+        await sendNotification({
+          notificationId: makeId('ntf'),
+          userId: u.uid,
+          title: notifTitle.trim(),
+          message: notifMessage.trim(),
+          type: notifType,
+          read: false,
+        });
+      }
+      setNoticeStatus(`Dispatched announcement to ${users.filter((x) => x.status === 'active').length} users.`);
+    } else {
+      await sendNotification({
+        notificationId: makeId('ntf'),
+        userId: notifUserId,
+        title: notifTitle.trim(),
+        message: notifMessage.trim(),
+        type: notifType,
+        read: false,
+      });
+      setNoticeStatus('Notification delivered.');
+    }
+    setNotifTitle('');
+    setNotifMessage('');
+  };
+
+  return (
+    <AdminShell title={mode === 'support' ? 'Support Tickets & Announcements' : 'Contact Inquiries'}>
+      {mode === 'support' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form
+            onSubmit={handleBroadcast}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 h-fit text-xs"
+          >
+            <h3 className="text-sm font-bold font-display flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#1D4ED8]" />
+              Send Student Notification
+            </h3>
+            <div>
+              <label className="block font-semibold mb-1">Recipient</label>
+              <select
+                value={notifUserId}
+                onChange={(e) => setNotifUserId(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              >
+                <option value="">All Active Users</option>
+                {users.map((u) => (
+                  <option key={u.uid} value={u.uid}>
+                    {u.fullName} ({u.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Type</label>
+              <select
+                value={notifType}
+                onChange={(e) => setNotifType(e.target.value as NotificationItem['type'])}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              >
+                <option value="announcement">Announcement</option>
+                <option value="course">Course Update</option>
+                <option value="assignment">Assignment / Exam</option>
+                <option value="payment">Payment</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Title</label>
+              <input
+                required
+                minLength={2}
+                value={notifTitle}
+                onChange={(e) => setNotifTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Message</label>
+              <textarea
+                required
+                minLength={2}
+                rows={3}
+                value={notifMessage}
+                onChange={(e) => setNotifMessage(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+            {noticeStatus && <p className="text-emerald-600 font-semibold">{noticeStatus}</p>}
+            <button type="submit" className="w-full py-2 rounded-lg font-semibold bg-[#0B1F3A] text-white">
+              Dispatch Notification
+            </button>
+          </form>
+
+          <div className="lg:col-span-2 space-y-4">
+            {tickets.map((t) => (
+              <div
+                key={t.ticketId}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-[#1D4ED8]">{t.studentName}</p>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">{t.subject}</h4>
+                    <p className="text-slate-600 dark:text-slate-300 mt-1">{t.message}</p>
+                  </div>
+                  <select
+                    value={t.status}
+                    onChange={async (e) => {
+                      await updateSupportTicket(t.ticketId, {
+                        status: e.target.value as SupportTicket['status'],
+                      });
+                      await load();
+                    }}
+                    className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="open">Open</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                </div>
+
+                {(t.replies || []).map((r, i) => (
+                  <div key={i} className="p-2.5 rounded bg-slate-50 dark:bg-slate-800/70">
+                    <span className="font-semibold">{r.senderName}: </span>
+                    <span>{r.message}</span>
+                  </div>
+                ))}
+
+                <div className="flex gap-2">
+                  <input
+                    placeholder="Reply to student..."
+                    value={replyMap[t.ticketId] || ''}
+                    onChange={(e) => setReplyMap((p) => ({ ...p, [t.ticketId]: e.target.value }))}
+                    className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleTicketReply(t)}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-lg font-semibold bg-[#1D4ED8] text-white"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    Reply
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/70">
+                <tr>
+                  <th className="py-3 px-4 font-semibold">Sender</th>
+                  <th className="py-3 px-4 font-semibold">Subject &amp; Inquiry</th>
+                  <th className="py-3 px-4 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {contacts.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="py-8 text-center text-slate-500">
+                      <Mail className="w-6 h-6 mx-auto mb-2 opacity-50" />
+                      No contact inquiries received yet.
+                    </td>
+                  </tr>
+                ) : (
+                  contacts.map((c) => (
+                    <tr key={c.messageId}>
+                      <td className="py-3 px-4">
+                        <p className="font-semibold">{c.name}</p>
+                        <p className="text-slate-500">{c.email}</p>
+                        <p className="text-slate-500">{c.mobile}</p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-semibold">{c.subject}</p>
+                        <p className="text-slate-600 dark:text-slate-300 mt-1">{c.message}</p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <select
+                          value={c.status}
+                          onChange={async (e) => {
+                            await updateContactMessageStatus(
+                              c.messageId,
+                              e.target.value as ContactMessage['status']
+                            );
+                            await load();
+                          }}
+                          className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        >
+                          <option value="new">New</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="resolved">Resolved</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </AdminShell>
+  );
+}
+
+export type CmsSection =
+  | 'homepage'
+  | 'about'
+  | 'contact'
+  | 'careers'
+  | 'blog'
+  | 'refund-policy'
+  | 'terms'
+  | 'privacy-policy';
+
+const CMS_SECTION_META: Record<
+  CmsSection,
+  { title: string; subtitle: string; liveHref: string; liveLabel: string; saveLabel: string }
+> = {
+  homepage: {
+    title: 'Homepage & Institutional Banners',
+    subtitle: 'Manage the hero banner, top promo bar, page-refresh popup modal, and sample catalog data.',
+    liveHref: '/',
+    liveLabel: 'View Homepage',
+    saveLabel: 'Save Homepage & Banners',
+  },
+  about: {
+    title: 'Edit About Us Page',
+    subtitle: 'Customize Our Story, Mission, Vision, Methodology, Learning Approach, and Why Choose Us highlights.',
+    liveHref: '/about',
+    liveLabel: 'View Live About Us Page',
+    saveLabel: 'Save About Us Page',
+  },
+  contact: {
+    title: 'Edit Contact Page',
+    subtitle: 'Manage Contact headline, subtitle, office hours, phone, email, WhatsApp, campus address, and map coordinates.',
+    liveHref: '/contact',
+    liveLabel: 'View Live Contact Page',
+    saveLabel: 'Save Contact Page',
+  },
+  careers: {
+    title: 'Edit Careers Page',
+    subtitle: 'Update Careers page copy, HR email, and publish or close open faculty & team positions.',
+    liveHref: '/careers',
+    liveLabel: 'View Live Careers Page',
+    saveLabel: 'Save Careers Page',
+  },
+  blog: {
+    title: 'Edit Blog & Articles',
+    subtitle: 'Manage Blog headline, subtitle, and create, edit, or publish academy articles.',
+    liveHref: '/blog',
+    liveLabel: 'View Live Blog Page',
+    saveLabel: 'Save Blog Articles',
+  },
+  'refund-policy': {
+    title: 'Edit Refund & Returns Policy',
+    subtitle: 'Edit the public Refund, Returns, and Cancellation Policy published at /refund-policy.',
+    liveHref: '/refund-policy',
+    liveLabel: 'View Live Refund & Returns Policy',
+    saveLabel: 'Save Refund & Returns Policy',
+  },
+  terms: {
+    title: 'Edit Terms & Conditions',
+    subtitle: 'Edit the Terms & Conditions governing platform usage and enrollments at /terms.',
+    liveHref: '/terms',
+    liveLabel: 'View Live Terms & Conditions',
+    saveLabel: 'Save Terms & Conditions',
+  },
+  'privacy-policy': {
+    title: 'Edit Privacy Policy',
+    subtitle: 'Edit the Privacy Policy explaining data handling and student privacy at /privacy-policy.',
+    liveHref: '/privacy-policy',
+    liveLabel: 'View Live Privacy Policy',
+    saveLabel: 'Save Privacy Policy',
+  },
+};
+
+export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection }) {
+  const { settings, refreshSettings } = useSettings();
+  const meta = CMS_SECTION_META[section];
+
+  // Homepage & Banners
+  const [heroTitle, setHeroTitle] = useState(settings.heroTitle);
+  const [heroSubtitle, setHeroSubtitle] = useState(settings.heroSubtitle);
+  const [heroBadge, setHeroBadge] = useState(settings.heroBadge || '');
+  const [promoBanner, setPromoBanner] = useState(settings.promoBanner || '');
+  const [popupBannerEnabled, setPopupBannerEnabled] = useState(
+    settings.popupBannerEnabled !== false
+  );
+  const [popupBannerBadge, setPopupBannerBadge] = useState(settings.popupBannerBadge || '');
+  const [popupBannerTitle, setPopupBannerTitle] = useState(settings.popupBannerTitle || '');
+  const [popupBannerMessage, setPopupBannerMessage] = useState(
+    settings.popupBannerMessage || ''
+  );
+  const [popupBannerImage, setPopupBannerImage] = useState(settings.popupBannerImage || '');
+  const [popupBannerCtaText, setPopupBannerCtaText] = useState(
+    settings.popupBannerCtaText || ''
+  );
+  const [popupBannerCtaLink, setPopupBannerCtaLink] = useState(
+    settings.popupBannerCtaLink || '/courses'
+  );
+
+  // About Us
+  const [aboutStory, setAboutStory] = useState(settings.aboutStory);
+  const [aboutMission, setAboutMission] = useState(settings.aboutMission);
+  const [aboutVision, setAboutVision] = useState(settings.aboutVision);
+  const [aboutMethodology, setAboutMethodology] = useState(settings.aboutMethodology);
+  const [aboutApproach, setAboutApproach] = useState(settings.aboutApproach);
+  const [whyChooseUs, setWhyChooseUs] = useState<string[]>(settings.whyChooseUs || []);
+
+  // Homepage Impact Counters, Partners & Learner Outcomes
+  const [statCourses, setStatCourses] = useState(0);
+  const [statStudents, setStatStudents] = useState(0);
+  const [statInstructors, setStatInstructors] = useState(0);
+  const [statEnrollments, setStatEnrollments] = useState(0);
+  const [partners, setPartners] = useState<PartnerItem[]>(settings.partners || []);
+  const [testimonials, setTestimonials] = useState<TestimonialItem[]>(settings.testimonials || []);
+
+  // Contact Page
+  const [contactHeadline, setContactHeadline] = useState(settings.contactHeadline || '');
+  const [contactSubtitle, setContactSubtitle] = useState(settings.contactSubtitle || '');
+  const [officeHours, setOfficeHours] = useState(settings.officeHours || '');
+  const [contactEmail, setContactEmail] = useState(settings.contactEmail);
+  const [enquiryEmail, setEnquiryEmail] = useState(
+    settings.enquiryEmail || 'enquiry@mapeduseva.co.in'
+  );
+  const [inquiryEmail, setInquiryEmail] = useState(
+    settings.inquiryEmail || 'info@mapeduseva.co.in'
+  );
+  const [contactPhone, setContactPhone] = useState(settings.contactPhone);
+  const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsappNumber);
+  const [address, setAddress] = useState(settings.address);
+  const [mapLat, setMapLat] = useState(settings.mapLat);
+  const [mapLng, setMapLng] = useState(settings.mapLng);
+
+  // Legal Policies
+  const [privacyPolicy, setPrivacyPolicy] = useState(settings.privacyPolicy);
+  const [termsConditions, setTermsConditions] = useState(settings.termsConditions);
+  const [refundPolicy, setRefundPolicy] = useState(settings.refundPolicy);
+  const [cancellationPolicy, setCancellationPolicy] = useState(settings.cancellationPolicy);
+
+  // Careers
+  const [careersHeadline, setCareersHeadline] = useState(settings.careersHeadline || '');
+  const [careersSubtitle, setCareersSubtitle] = useState(settings.careersSubtitle || '');
+  const [careersIntro, setCareersIntro] = useState(settings.careersIntro || '');
+  const [careersEmail, setCareersEmail] = useState(settings.careersEmail || '');
+  const [careersOpenings, setCareersOpenings] = useState<CareerOpening[]>(
+    settings.careersOpenings || []
+  );
+  const [jobApplications, setJobApplications] = useState<JobApplication[]>([]);
+
+  // Blog
+  const [blogHeadline, setBlogHeadline] = useState(settings.blogHeadline || '');
+  const [blogSubtitle, setBlogSubtitle] = useState(settings.blogSubtitle || '');
+  const [blogPosts, setBlogPosts] = useState<BlogPostItem[]>(settings.blogPosts || []);
+
+  const [saving, setSaving] = useState(false);
+  const [seedBusy, setSeedBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setHeroTitle(settings.heroTitle);
+    setHeroSubtitle(settings.heroSubtitle);
+    setHeroBadge(settings.heroBadge || '');
+    setPromoBanner(settings.promoBanner || '');
+    setPopupBannerEnabled(settings.popupBannerEnabled !== false);
+    setPopupBannerBadge(settings.popupBannerBadge || '');
+    setPopupBannerTitle(settings.popupBannerTitle || '');
+    setPopupBannerMessage(settings.popupBannerMessage || '');
+    setPopupBannerImage(settings.popupBannerImage || '');
+    setPopupBannerCtaText(settings.popupBannerCtaText || '');
+    setPopupBannerCtaLink(settings.popupBannerCtaLink || '/courses');
+    setAboutStory(settings.aboutStory);
+    setAboutMission(settings.aboutMission);
+    setAboutVision(settings.aboutVision);
+    setAboutMethodology(settings.aboutMethodology);
+    setAboutApproach(settings.aboutApproach);
+    setWhyChooseUs(settings.whyChooseUs || []);
+    setContactHeadline(settings.contactHeadline || '');
+    setContactSubtitle(settings.contactSubtitle || '');
+    setOfficeHours(settings.officeHours || '');
+    setContactEmail(settings.contactEmail);
+    setEnquiryEmail(settings.enquiryEmail || 'enquiry@mapeduseva.co.in');
+    setInquiryEmail(settings.inquiryEmail || 'info@mapeduseva.co.in');
+    setPartners(settings.partners || []);
+    setTestimonials(settings.testimonials || []);
+    setContactPhone(settings.contactPhone);
+    setWhatsappNumber(settings.whatsappNumber);
+    setAddress(settings.address);
+    setMapLat(settings.mapLat);
+    setMapLng(settings.mapLng);
+    setPrivacyPolicy(settings.privacyPolicy);
+    setTermsConditions(settings.termsConditions);
+    setRefundPolicy(settings.refundPolicy);
+    setCancellationPolicy(settings.cancellationPolicy);
+    setCareersHeadline(settings.careersHeadline || '');
+    setCareersSubtitle(settings.careersSubtitle || '');
+    setCareersIntro(settings.careersIntro || '');
+    setCareersEmail(settings.careersEmail || '');
+    setCareersOpenings(settings.careersOpenings || []);
+    setBlogHeadline(settings.blogHeadline || '');
+    setBlogSubtitle(settings.blogSubtitle || '');
+    setBlogPosts(settings.blogPosts || []);
+  }, [settings]);
+
+  useEffect(() => {
+    if (section === 'careers') {
+      getAllJobApplications()
+        .then(setJobApplications)
+        .catch(() => setJobApplications([]));
+    } else if (section === 'homepage') {
+      getPublicStats()
+        .then((pubStats) => {
+          if (pubStats) {
+            setStatCourses(pubStats.totalCourses);
+            setStatStudents(pubStats.registeredStudents);
+            setStatInstructors(pubStats.expertInstructors);
+            setStatEnrollments(pubStats.successfulEnrollments);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [section]);
+
+  const handleLoadLiveCounts = async () => {
+    const [u, inst, crs, enrs] = await Promise.all([
+      getAllUsers(),
+      getAllInstructors(),
+      getAllCourses(),
+      getAllEnrollments(),
+    ]);
+    setStatCourses(crs.filter((c) => c.published).length);
+    setStatStudents(u.filter((usr) => usr.role === 'student').length);
+    setStatInstructors(inst.filter((i) => i.status === 'active').length);
+    setStatEnrollments(enrs.filter((e) => e.enrollmentStatus !== 'suspended').length);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setStatusMsg(null);
+    try {
+      const cleanedOpenings = careersOpenings
+        .filter((job) => job.title.trim())
+        .map((job) => ({
+          id: job.id || makeId('job'),
+          title: job.title.trim(),
+          department: job.department.trim() || 'Academics',
+          location: job.location.trim() || 'Remote / Hybrid',
+          type: job.type || 'Full-Time',
+          experience: job.experience.trim() || '1+ Years',
+          description: job.description.trim(),
+          applyUrl: (job.applyUrl || '').trim(),
+          active: job.active !== false,
+        }));
+
+      const cleanedPosts = blogPosts
+        .filter((post) => post.title.trim())
+        .map((post) => ({
+          id: post.id || makeId('blog'),
+          slug: slugify(post.slug.trim() || post.title.trim()),
+          title: post.title.trim(),
+          category: post.category.trim() || 'Insights',
+          author: post.author.trim() || "Professional's Academy Faculty",
+          publishedDate: post.publishedDate.trim() || new Date().toISOString().slice(0, 10),
+          readTime: post.readTime.trim() || '4 min read',
+          coverImage: (post.coverImage || '').trim(),
+          excerpt: post.excerpt.trim(),
+          content: post.content.trim(),
+          published: post.published !== false,
+        }));
+
+      const cleanedPartners: PartnerItem[] = partners
+        .filter((p) => p.name.trim())
+        .map((p) => ({
+          id: p.id || makeId('prt'),
+          name: p.name.trim().slice(0, 160),
+          role: (p.role || '').trim().slice(0, 160),
+          website: (p.website || '').trim()
+            ? sanitizeSocialUrl((p.website || '').trim()) || ''
+            : '',
+          logoUrl: (p.logoUrl || '').trim().slice(0, 1000),
+        }));
+
+      const cleanedTestimonials: TestimonialItem[] = testimonials
+        .filter((t) => t.name.trim() && t.quote.trim())
+        .map((t) => ({
+          id: t.id || makeId('out'),
+          name: t.name.trim().slice(0, 120),
+          role: (t.role || '').trim().slice(0, 120),
+          organization: (t.organization || '').trim().slice(0, 160),
+          courseTitle: (t.courseTitle || '').trim().slice(0, 180),
+          quote: t.quote.trim().slice(0, 1000),
+          photoUrl: (t.photoUrl || '').trim().slice(0, 1000),
+          isDemo: Boolean(t.isDemo),
+        }));
+
+      await saveWebsiteSettings({
+        heroTitle: heroTitle.trim(),
+        heroSubtitle: heroSubtitle.trim(),
+        heroBadge: heroBadge.trim(),
+        promoBanner: promoBanner.trim(),
+        popupBannerEnabled,
+        popupBannerBadge: popupBannerBadge.trim(),
+        popupBannerTitle: popupBannerTitle.trim(),
+        popupBannerMessage: popupBannerMessage.trim(),
+        popupBannerImage: popupBannerImage.trim(),
+        popupBannerCtaText: popupBannerCtaText.trim(),
+        popupBannerCtaLink: popupBannerCtaLink.trim() || '/courses',
+        aboutStory: aboutStory.trim(),
+        aboutMission: aboutMission.trim(),
+        aboutVision: aboutVision.trim(),
+        aboutMethodology: aboutMethodology.trim(),
+        aboutApproach: aboutApproach.trim(),
+        whyChooseUs: whyChooseUs.map((w) => w.trim()).filter(Boolean),
+        subscriptionPlans: [],
+        partners: cleanedPartners,
+        testimonials: cleanedTestimonials,
+        contactHeadline: contactHeadline.trim(),
+        contactSubtitle: contactSubtitle.trim(),
+        officeHours: officeHours.trim(),
+        contactEmail: contactEmail.trim(),
+        enquiryEmail: enquiryEmail.trim(),
+        inquiryEmail: inquiryEmail.trim(),
+        contactPhone: contactPhone.trim(),
+        whatsappNumber: whatsappNumber.trim(),
+        address: address.trim(),
+        mapLat: Number(mapLat),
+        mapLng: Number(mapLng),
+        privacyPolicy: privacyPolicy.trim(),
+        termsConditions: termsConditions.trim(),
+        refundPolicy: refundPolicy.trim(),
+        cancellationPolicy: cancellationPolicy.trim(),
+        careersHeadline: careersHeadline.trim(),
+        careersSubtitle: careersSubtitle.trim(),
+        careersIntro: careersIntro.trim(),
+        careersEmail: careersEmail.trim(),
+        careersOpenings: cleanedOpenings,
+        blogHeadline: blogHeadline.trim(),
+        blogSubtitle: blogSubtitle.trim(),
+        blogPosts: cleanedPosts,
+      });
+
+      if (section === 'homepage') {
+        await syncPublicStats({
+          totalCourses: Math.max(0, Math.floor(Number(statCourses) || 0)),
+          registeredStudents: Math.max(0, Math.floor(Number(statStudents) || 0)),
+          expertInstructors: Math.max(0, Math.floor(Number(statInstructors) || 0)),
+          successfulEnrollments: Math.max(0, Math.floor(Number(statEnrollments) || 0)),
+        });
+      }
+
+      await refreshSettings();
+      setStatusMsg('Website CMS content published to Firestore.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSeedDemo = async () => {
+    setSeedBusy(true);
+    setStatusMsg(null);
+    try {
+      await seedDemoDataToFirestore();
+      await refreshSettings();
+      setStatusMsg('Sample catalog (10 categories, 5 instructors, 12 courses, chapters, lessons, mock tests, and WELCOME10 coupon) seeded successfully.');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Unable to seed sample data.');
+    } finally {
+      setSeedBusy(false);
+    }
+  };
+
+  const handleRemoveDemo = async () => {
+    setSeedBusy(true);
+    setStatusMsg(null);
+    try {
+      const count = await removeDemoDataFromFirestore();
+      setStatusMsg(`Removed ${count} demo catalog records.`);
+    } finally {
+      setSeedBusy(false);
+    }
+  };
+
+  return (
+    <AdminShell title={meta.title}>
+      <div className="space-y-6">
+        {section === 'homepage' && (
+          <>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <Database className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Demo Course Catalog Controls
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Populate initial courses, categories, chapters, lessons, and mock tests, or clear flagged demo records before launch.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={seedBusy}
+                  onClick={handleSeedDemo}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+                >
+                  {seedBusy ? 'Working...' : 'Seed Demo Catalog'}
+                </button>
+                <button
+                  type="button"
+                  disabled={seedBusy}
+                  onClick={handleRemoveDemo}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-red-200 dark:border-red-900 text-red-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Remove Demo Data
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
+                Separate Editable Service &amp; Policy Pages
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
+                {[
+                  { to: '/admin/cms/about', label: 'About Us' },
+                  { to: '/admin/cms/contact', label: 'Contact Page' },
+                  { to: '/admin/cms/careers', label: 'Careers' },
+                  { to: '/admin/cms/blog', label: 'Blog' },
+                  { to: '/admin/cms/refund-policy', label: 'Refund & Returns' },
+                  { to: '/admin/cms/terms', label: 'Terms & Conditions' },
+                  { to: '/admin/cms/privacy-policy', label: 'Privacy Policy' },
+                ].map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className="px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 hover:border-[#1D4ED8] hover:text-[#1D4ED8] font-semibold text-center transition-colors"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {statusMsg && (
+          <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+            {statusMsg}
+          </div>
+        )}
+
+        <form
+          onSubmit={handleSave}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div>
+              <h2 className="text-sm font-bold font-display text-slate-900 dark:text-white flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#1D4ED8]" />
+                {meta.title}
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {meta.subtitle}
+              </p>
+            </div>
+            <a
+              href={meta.liveHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-[#1D4ED8] hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              {meta.liveLabel}
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+
+          {/* SECTION: REFUND & RETURNS POLICY */}
+          {section === 'refund-policy' && (
+            <div className="space-y-5">
+              <div>
+                <label className="block font-semibold mb-1.5">Refund &amp; Returns Policy</label>
+                <textarea
+                  rows={10}
+                  value={refundPolicy}
+                  onChange={(e) => setRefundPolicy(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1.5">
+                  Cancellation Policy (Displayed on Refund &amp; Returns Page)
+                </label>
+                <textarea
+                  rows={6}
+                  value={cancellationPolicy}
+                  onChange={(e) => setCancellationPolicy(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* SECTION: TERMS & CONDITIONS */}
+          {section === 'terms' && (
+            <div>
+              <label className="block font-semibold mb-1.5">Terms &amp; Conditions</label>
+              <textarea
+                rows={14}
+                value={termsConditions}
+                onChange={(e) => setTermsConditions(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
+              />
+            </div>
+          )}
+
+          {/* SECTION: PRIVACY POLICY */}
+          {section === 'privacy-policy' && (
+            <div>
+              <label className="block font-semibold mb-1.5">Privacy Policy</label>
+              <textarea
+                rows={14}
+                value={privacyPolicy}
+                onChange={(e) => setPrivacyPolicy(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
+              />
+            </div>
+          )}
+
+          {/* SECTION: ABOUT US */}
+          {section === 'about' && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-sm font-bold font-display">About Us Page Content</h3>
+                <a href="/about" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
+                  View About Us <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold mb-1">About Us — Our Story</label>
+                  <textarea
+                    rows={4}
+                    value={aboutStory}
+                    onChange={(e) => setAboutStory(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Teaching Methodology</label>
+                  <textarea
+                    rows={4}
+                    value={aboutMethodology}
+                    onChange={(e) => setAboutMethodology(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Our Mission</label>
+                  <textarea
+                    rows={3}
+                    value={aboutMission}
+                    onChange={(e) => setAboutMission(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Our Vision</label>
+                  <textarea
+                    rows={3}
+                    value={aboutVision}
+                    onChange={(e) => setAboutVision(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Learning Approach</label>
+                <textarea
+                  rows={2}
+                  value={aboutApproach}
+                  onChange={(e) => setAboutApproach(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold">Why Choose Us Highlights</label>
+                  <button
+                    type="button"
+                    onClick={() => setWhyChooseUs((prev) => [...prev, ''])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1D4ED8] text-white font-semibold"
+                  >
+                    <Plus className="w-3 h-3" /> Add Point
+                  </button>
+                </div>
+                {whyChooseUs.map((pt, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      value={pt}
+                      onChange={(e) =>
+                        setWhyChooseUs((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
+                      }
+                      className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setWhyChooseUs((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label="Remove highlight"
+                      className="p-2 text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION: CONTACT PAGE */}
+          {section === 'contact' && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Phone className="w-4 h-4 text-[#1D4ED8]" />
+                  <h3 className="text-sm font-bold font-display">Contact Page Copy &amp; Office Details</h3>
+                </div>
+                <a href="/contact" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
+                  View Contact Page <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold mb-1">Contact Page Headline</label>
+                  <input
+                    value={contactHeadline}
+                    onChange={(e) => setContactHeadline(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Office Support Hours</label>
+                  <input
+                    value={officeHours}
+                    onChange={(e) => setOfficeHours(e.target.value)}
+                    placeholder="e.g. Monday – Saturday, 9:00 AM – 7:00 PM IST"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block font-semibold mb-1">Contact Page Subtitle</label>
+                  <textarea
+                    rows={2}
+                    value={contactSubtitle}
+                    onChange={(e) => setContactSubtitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Admissions / Support Email</label>
+                  <input
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Enquiry Email</label>
+                  <input
+                    value={enquiryEmail}
+                    onChange={(e) => setEnquiryEmail(e.target.value)}
+                    placeholder="enquiry@mapeduseva.co.in"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Send an Inquiry Email</label>
+                  <input
+                    value={inquiryEmail}
+                    onChange={(e) => setInquiryEmail(e.target.value)}
+                    placeholder="info@mapeduseva.co.in"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Contact Phone</label>
+                  <input
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">WhatsApp Number (with country code)</label>
+                  <input
+                    value={whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Campus Address</label>
+                  <input
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Campus Map Latitude</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={mapLat}
+                    onChange={(e) => setMapLat(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Campus Map Longitude</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={mapLng}
+                    onChange={(e) => setMapLng(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION: CAREERS */}
+          {section === 'careers' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-[#1D4ED8]" />
+                  <h3 className="text-sm font-bold font-display">Careers Page &amp; Job Openings</h3>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a href="/careers" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
+                    View Careers Page <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCareersOpenings((prev) => [
+                        {
+                          id: makeId('job'),
+                          title: '',
+                          department: 'Academics',
+                          location: 'Remote / Hybrid',
+                          type: 'Full-Time',
+                          experience: '2+ Years',
+                          description: '',
+                          applyUrl: '',
+                          active: true,
+                        },
+                        ...prev,
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1D4ED8] text-white font-semibold"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Job Opening
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold mb-1">Careers Headline</label>
+                  <input
+                    value={careersHeadline}
+                    onChange={(e) => setCareersHeadline(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Careers / HR Email</label>
+                  <input
+                    value={careersEmail}
+                    onChange={(e) => setCareersEmail(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block font-semibold mb-1">Careers Subtitle</label>
+                  <textarea
+                    rows={2}
+                    value={careersSubtitle}
+                    onChange={(e) => setCareersSubtitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block font-semibold mb-1">Why Join Us Overview</label>
+                  <textarea
+                    rows={3}
+                    value={careersIntro}
+                    onChange={(e) => setCareersIntro(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3 pt-2">
+                {careersOpenings.map((job) => (
+                  <div
+                    key={job.id}
+                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
+                        {job.title || 'New Job Opening'}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={job.active}
+                            onChange={(e) =>
+                              setCareersOpenings((prev) =>
+                                prev.map((j) => (j.id === job.id ? { ...j, active: e.target.checked } : j))
+                              )
+                            }
+                          />
+                          Active
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCareersOpenings((prev) => prev.filter((j) => j.id !== job.id))
+                          }
+                          aria-label="Remove job opening"
+                          className="p-1 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-semibold mb-1">Job Title</label>
+                        <input
+                          value={job.title}
+                          onChange={(e) =>
+                            setCareersOpenings((prev) =>
+                              prev.map((j) => (j.id === job.id ? { ...j, title: e.target.value } : j))
+                            )
+                          }
+                          placeholder="e.g. Python Curriculum Mentor"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Department</label>
+                        <input
+                          value={job.department}
+                          onChange={(e) =>
+                            setCareersOpenings((prev) =>
+                              prev.map((j) => (j.id === job.id ? { ...j, department: e.target.value } : j))
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Location</label>
+                        <input
+                          value={job.location}
+                          onChange={(e) =>
+                            setCareersOpenings((prev) =>
+                              prev.map((j) => (j.id === job.id ? { ...j, location: e.target.value } : j))
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Employment Type</label>
+                        <select
+                          value={job.type}
+                          onChange={(e) =>
+                            setCareersOpenings((prev) =>
+                              prev.map((j) =>
+                                j.id === job.id
+                                  ? { ...j, type: e.target.value as CareerOpening['type'] }
+                                  : j
+                              )
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        >
+                          <option value="Full-Time">Full-Time</option>
+                          <option value="Part-Time">Part-Time</option>
+                          <option value="Contract">Contract</option>
+                          <option value="Remote / Hybrid">Remote / Hybrid</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Experience</label>
+                        <input
+                          value={job.experience}
+                          onChange={(e) =>
+                            setCareersOpenings((prev) =>
+                              prev.map((j) => (j.id === job.id ? { ...j, experience: e.target.value } : j))
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">External Apply URL (optional)</label>
+                        <input
+                          value={job.applyUrl || ''}
+                          onChange={(e) =>
+                            setCareersOpenings((prev) =>
+                              prev.map((j) => (j.id === job.id ? { ...j, applyUrl: e.target.value } : j))
+                            )
+                          }
+                          placeholder="Leave blank to use Contact / Email"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div className="md:col-span-3">
+                        <label className="block font-semibold mb-1">Role Description</label>
+                        <textarea
+                          rows={2}
+                          value={job.description}
+                          onChange={(e) =>
+                            setCareersOpenings((prev) =>
+                              prev.map((j) => (j.id === job.id ? { ...j, description: e.target.value } : j))
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Submitted Job Applications Review */}
+              <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                  Submitted Candidate Applications ({jobApplications.length})
+                </h4>
+                {jobApplications.length === 0 ? (
+                  <p className="text-slate-500">No applications submitted through the Careers modal yet.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {jobApplications.map((app) => (
+                      <div
+                        key={app.applicationId}
+                        className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <p className="font-bold text-slate-900 dark:text-white">
+                            {app.fullName} — <span className="text-[#1D4ED8]">{app.jobTitle}</span>
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {app.email} · {app.phone} ·{' '}
+                            <a
+                              href={app.resumeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#1D4ED8] underline"
+                            >
+                              Resume Link
+                            </a>
+                          </p>
+                          <p className="text-slate-600 dark:text-slate-300">{app.coverLetter}</p>
+                        </div>
+                        <select
+                          value={app.status}
+                          onChange={async (e) => {
+                            const nextStatus = e.target.value as JobApplication['status'];
+                            await updateJobApplicationStatus(app.applicationId, nextStatus);
+                            setJobApplications((prev) =>
+                              prev.map((item) =>
+                                item.applicationId === app.applicationId
+                                  ? { ...item, status: nextStatus }
+                                  : item
+                              )
+                            );
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold capitalize shrink-0"
+                        >
+                          <option value="submitted">Submitted</option>
+                          <option value="reviewed">Reviewed</option>
+                          <option value="shortlisted">Shortlisted</option>
+                          <option value="rejected">Rejected</option>
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION: BLOG */}
+          {section === 'blog' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Newspaper className="w-4 h-4 text-[#1D4ED8]" />
+                  <h3 className="text-sm font-bold font-display">Blog &amp; Academic Articles</h3>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a href="/blog" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline">
+                    View Blog <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBlogPosts((prev) => [
+                        {
+                          id: makeId('blog'),
+                          slug: '',
+                          title: '',
+                          category: 'Study Strategy',
+                          author: "Professional's Academy Faculty",
+                          publishedDate: new Date().toISOString().slice(0, 10),
+                          readTime: '5 min read',
+                          coverImage: '',
+                          excerpt: '',
+                          content: '',
+                          published: true,
+                        },
+                        ...prev,
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1D4ED8] text-white font-semibold"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Blog Article
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold mb-1">Blog Page Headline</label>
+                  <input
+                    value={blogHeadline}
+                    onChange={(e) => setBlogHeadline(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Blog Page Subtitle</label>
+                  <input
+                    value={blogSubtitle}
+                    onChange={(e) => setBlogSubtitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-4 pt-2">
+                {blogPosts.map((post) => (
+                  <div
+                    key={post.id}
+                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
+                        {post.title || 'New Blog Article'}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={post.published}
+                            onChange={(e) =>
+                              setBlogPosts((prev) =>
+                                prev.map((p) => (p.id === post.id ? { ...p, published: e.target.checked } : p))
+                              )
+                            }
+                          />
+                          Published
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setBlogPosts((prev) => prev.filter((p) => p.id !== post.id))}
+                          aria-label="Remove blog post"
+                          className="p-1 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="md:col-span-2">
+                        <label className="block font-semibold mb-1">Article Title</label>
+                        <input
+                          value={post.title}
+                          onChange={(e) =>
+                            setBlogPosts((prev) =>
+                              prev.map((p) =>
+                                p.id === post.id
+                                  ? {
+                                      ...p,
+                                      title: e.target.value,
+                                      slug: p.slug || slugify(e.target.value),
+                                    }
+                                  : p
+                              )
+                            )
+                          }
+                          placeholder="e.g. Exam Preparation Roadmap 2026"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">URL Slug</label>
+                        <input
+                          value={post.slug}
+                          onChange={(e) =>
+                            setBlogPosts((prev) =>
+                              prev.map((p) => (p.id === post.id ? { ...p, slug: e.target.value } : p))
+                            )
+                          }
+                          placeholder="auto-generated-from-title"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Category</label>
+                        <input
+                          value={post.category}
+                          onChange={(e) =>
+                            setBlogPosts((prev) =>
+                              prev.map((p) => (p.id === post.id ? { ...p, category: e.target.value } : p))
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Author</label>
+                        <input
+                          value={post.author}
+                          onChange={(e) =>
+                            setBlogPosts((prev) =>
+                              prev.map((p) => (p.id === post.id ? { ...p, author: e.target.value } : p))
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-semibold mb-1">Date</label>
+                          <input
+                            type="date"
+                            value={post.publishedDate}
+                            onChange={(e) =>
+                              setBlogPosts((prev) =>
+                                prev.map((p) =>
+                                  p.id === post.id ? { ...p, publishedDate: e.target.value } : p
+                                )
+                              )
+                            }
+                            className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold mb-1">Read Time</label>
+                          <input
+                            value={post.readTime}
+                            onChange={(e) =>
+                              setBlogPosts((prev) =>
+                                prev.map((p) => (p.id === post.id ? { ...p, readTime: e.target.value } : p))
+                              )
+                            }
+                            className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="md:col-span-3">
+                        <label className="block font-semibold mb-1">Cover Image URL</label>
+                        <div className="flex gap-2">
+                          <input
+                            value={post.coverImage || ''}
+                            onChange={(e) =>
+                              setBlogPosts((prev) =>
+                                prev.map((p) =>
+                                  p.id === post.id ? { ...p, coverImage: e.target.value } : p
+                                )
+                              )
+                            }
+                            placeholder="https://... or upload cover image"
+                            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          />
+                          <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1">
+                            <Upload className="w-3.5 h-3.5" />
+                            Upload Cover
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  const uploadedUrl = await uploadFileToStorage('blog', f);
+                                  setBlogPosts((prev) =>
+                                    prev.map((p) =>
+                                      p.id === post.id ? { ...p, coverImage: uploadedUrl } : p
+                                    )
+                                  );
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="md:col-span-3">
+                        <label className="block font-semibold mb-1">Short Excerpt</label>
+                        <textarea
+                          rows={2}
+                          value={post.excerpt}
+                          onChange={(e) =>
+                            setBlogPosts((prev) =>
+                              prev.map((p) => (p.id === post.id ? { ...p, excerpt: e.target.value } : p))
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+
+                      <div className="md:col-span-3">
+                        <label className="block font-semibold mb-1">Full Article Body</label>
+                        <textarea
+                          rows={5}
+                          value={post.content}
+                          onChange={(e) =>
+                            setBlogPosts((prev) =>
+                              prev.map((p) => (p.id === post.id ? { ...p, content: e.target.value } : p))
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION: HOMEPAGE & BANNERS */}
+          {section === 'homepage' && (
+            <div className="space-y-4">
+              <h3 className="text-sm font-bold font-display pb-2 border-b border-slate-200 dark:border-slate-800">
+                Homepage &amp; Institutional Banners
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold mb-1">Hero Title</label>
+                  <input
+                    value={heroTitle}
+                    onChange={(e) => setHeroTitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Hero Badge</label>
+                  <input
+                    value={heroBadge}
+                    onChange={(e) => setHeroBadge(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Hero Subtitle</label>
+                <textarea
+                  rows={2}
+                  value={heroSubtitle}
+                  onChange={(e) => setHeroSubtitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Top Promo Announcement Bar (leave empty to hide)</label>
+                <input
+                  value={promoBanner}
+                  onChange={(e) => setPromoBanner(e.target.value)}
+                  placeholder="e.g. Admissions Open: Use WELCOME10 for 10% off"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              {/* Popup Banner Modal Controls */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Page-Refresh Popup Banner
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Displayed automatically as a dismissible announcement modal on every page refresh.
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={popupBannerEnabled}
+                      onChange={(e) => setPopupBannerEnabled(e.target.checked)}
+                    />
+                    Enable Popup Banner
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Popup Kicker / Badge</label>
+                    <input
+                      value={popupBannerBadge}
+                      onChange={(e) => setPopupBannerBadge(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Popup Title</label>
+                    <input
+                      value={popupBannerTitle}
+                      onChange={(e) => setPopupBannerTitle(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block font-semibold mb-1">Popup Message</label>
+                    <textarea
+                      rows={2}
+                      value={popupBannerMessage}
+                      onChange={(e) => setPopupBannerMessage(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">CTA Button Label</label>
+                    <input
+                      value={popupBannerCtaText}
+                      onChange={(e) => setPopupBannerCtaText(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">CTA Button Link</label>
+                    <input
+                      value={popupBannerCtaLink}
+                      onChange={(e) => setPopupBannerCtaLink(e.target.value)}
+                      placeholder="/courses"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block font-semibold mb-1">Popup Banner Image URL</label>
+                    <div className="flex gap-2">
+                      <input
+                        value={popupBannerImage}
+                        onChange={(e) => setPopupBannerImage(e.target.value)}
+                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                      <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1">
+                        <Upload className="w-3.5 h-3.5" />
+                        Upload Image
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (f) setPopupBannerImage(await uploadFileToStorage('branding/popup', f));
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Editable Homepage Impact Counters */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Homepage Impact Counters
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Edit any number for Total Courses, Registered Students, Expert Instructors, and Successful Enrollments.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLoadLiveCounts}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold hover:bg-slate-50"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Fill Live DB Counts
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Total Courses</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={statCourses}
+                      onChange={(e) => setStatCourses(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Registered Students</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={statStudents}
+                      onChange={(e) => setStatStudents(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Expert Instructors</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={statInstructors}
+                      onChange={(e) => setStatInstructors(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Successful Enrollments</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={statEnrollments}
+                      onChange={(e) => setStatEnrollments(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Partners Management (with logo image upload) */}
+              <PartnersEditor partners={partners} onChange={setPartners} />
+
+              {/* Learner Outcomes Management (with student photo upload) */}
+              <LearnerOutcomesEditor outcomes={testimonials} onChange={setTestimonials} />
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+            <p className="text-[11px] text-slate-500">
+              Changes save directly to Firestore and update the live public page immediately.
+            </p>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2.5 rounded-lg font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : meta.saveLabel}
+            </button>
+          </div>
+        </form>
+      </div>
+    </AdminShell>
+  );
+}
+
+export function AdminSettingsPage() {
+  const { settings, refreshSettings } = useSettings();
+  const [siteName, setSiteName] = useState(settings.siteName);
+  const [tagline, setTagline] = useState(settings.tagline);
+  const [logo, setLogo] = useState(settings.logo || '');
+  const [contactEmail, setContactEmail] = useState(settings.contactEmail);
+  const [enquiryEmail, setEnquiryEmail] = useState(
+    settings.enquiryEmail || 'enquiry@mapeduseva.co.in'
+  );
+  const [inquiryEmail, setInquiryEmail] = useState(
+    settings.inquiryEmail || 'info@mapeduseva.co.in'
+  );
+  const [contactPhone, setContactPhone] = useState(settings.contactPhone);
+  const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsappNumber);
+  const [address, setAddress] = useState(settings.address);
+  const [mapLat, setMapLat] = useState(settings.mapLat);
+  const [mapLng, setMapLng] = useState(settings.mapLng);
+  const [gstRate, setGstRate] = useState(settings.gstRate);
+  const [signerName, setSignerName] = useState(settings.certificateSettings.signerName);
+  const [signerTitle, setSignerTitle] = useState(settings.certificateSettings.signerTitle);
+  const [minCompletionPercent, setMinCompletionPercent] = useState(
+    settings.certificateSettings.minCompletionPercent
+  );
+  const [maintenanceMode, setMaintenanceMode] = useState(settings.maintenanceMode);
+  const [socialPlatforms, setSocialPlatforms] = useState<SocialPlatformItem[]>(
+    settings.socialPlatforms || []
+  );
+  const [partners, setPartners] = useState<PartnerItem[]>(settings.partners || []);
+  const [testimonials, setTestimonials] = useState<TestimonialItem[]>(settings.testimonials || []);
+  const [paymentGateways, setPaymentGateways] = useState<PaymentGatewayConfig[]>(
+    settings.paymentGateways || []
+  );
+  const [socialError, setSocialError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setSiteName(settings.siteName);
+    setTagline(settings.tagline);
+    setLogo(settings.logo || '');
+    setContactEmail(settings.contactEmail);
+    setEnquiryEmail(settings.enquiryEmail || 'enquiry@mapeduseva.co.in');
+    setInquiryEmail(settings.inquiryEmail || 'info@mapeduseva.co.in');
+    setContactPhone(settings.contactPhone);
+    setWhatsappNumber(settings.whatsappNumber);
+    setAddress(settings.address);
+    setMapLat(settings.mapLat);
+    setMapLng(settings.mapLng);
+    setGstRate(settings.gstRate);
+    setSignerName(settings.certificateSettings.signerName);
+    setSignerTitle(settings.certificateSettings.signerTitle);
+    setMinCompletionPercent(settings.certificateSettings.minCompletionPercent);
+    setMaintenanceMode(settings.maintenanceMode);
+    setSocialPlatforms(settings.socialPlatforms || []);
+    setPartners(settings.partners || []);
+    setTestimonials(settings.testimonials || []);
+    setPaymentGateways(settings.paymentGateways || []);
+  }, [settings]);
+
+  const handleAddSocialPlatform = () => {
+    setSocialError('');
+    setSocialPlatforms((prev) => [
+      ...prev,
+      {
+        id: makeId('soc'),
+        platform: 'facebook',
+        label: 'Facebook',
+        url: '',
+        enabled: true,
+      },
+    ]);
+  };
+
+  const handleUpdateSocialPlatform = (
+    id: string,
+    patch: Partial<SocialPlatformItem>
+  ) => {
+    setSocialError('');
+    setSocialPlatforms((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const next = { ...item, ...patch };
+        if (patch.platform && !patch.label) {
+          const prevDefault =
+            SOCIAL_PLATFORM_OPTIONS.find((o) => o.value === item.platform)?.label || '';
+          const nextDefault =
+            SOCIAL_PLATFORM_OPTIONS.find((o) => o.value === patch.platform)?.label ||
+            item.label;
+          if (!item.label.trim() || item.label === prevDefault) {
+            next.label = nextDefault;
+          }
+        }
+        return next;
+      })
+    );
+  };
+
+  const handleRemoveSocialPlatform = (id: string) => {
+    setSocialError('');
+    setSocialPlatforms((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaved(false);
+    setSocialError('');
+
+    const cleanedPlatforms: SocialPlatformItem[] = [];
+    for (const item of socialPlatforms) {
+      const trimmedUrl = item.url.trim();
+      const trimmedLabel =
+        item.label.trim() ||
+        SOCIAL_PLATFORM_OPTIONS.find((o) => o.value === item.platform)?.label ||
+        'Social Link';
+
+      if (!trimmedUrl) {
+        if (item.enabled) {
+          setSocialError(
+            `Please enter a valid URL for "${trimmedLabel}" or disable/remove it before saving.`
+          );
+          return;
+        }
+        continue;
+      }
+
+      const safeUrl = sanitizeSocialUrl(trimmedUrl);
+      if (!safeUrl) {
+        setSocialError(`Invalid URL entered for "${trimmedLabel}". Please enter a valid https:// URL.`);
+        return;
+      }
+
+      cleanedPlatforms.push({
+        id: item.id || makeId('soc'),
+        platform: item.platform,
+        label: trimmedLabel.slice(0, 60),
+        url: safeUrl.slice(0, 500),
+        enabled: item.enabled !== false,
+      });
+    }
+
+    const syncedSocialLinks: Record<string, string> = {};
+    for (const item of cleanedPlatforms) {
+      if (item.enabled && item.platform !== 'other' && !syncedSocialLinks[item.platform]) {
+        syncedSocialLinks[item.platform] = item.url;
+      }
+    }
+
+    const cleanedPartners: PartnerItem[] = partners
+      .filter((p) => p.name.trim())
+      .map((p) => ({
+        id: p.id || makeId('prt'),
+        name: p.name.trim().slice(0, 160),
+        role: (p.role || '').trim().slice(0, 160),
+        website: (p.website || '').trim()
+          ? sanitizeSocialUrl((p.website || '').trim()) || ''
+          : '',
+        logoUrl: (p.logoUrl || '').trim().slice(0, 1000),
+      }));
+
+    const cleanedGateways: PaymentGatewayConfig[] = paymentGateways
+      .filter((g) => g.displayName.trim() || g.provider)
+      .map((g) => ({
+        id: g.id || makeId('gw'),
+        provider: g.provider,
+        displayName: (g.displayName || g.provider).trim().slice(0, 120),
+        description: (g.description || '').trim().slice(0, 400),
+        enabled: g.enabled !== false,
+        isDefault: Boolean(g.isDefault),
+        environment: g.environment === 'sandbox' ? 'sandbox' : 'production',
+        supportedMethods: Array.isArray(g.supportedMethods) ? g.supportedMethods.slice(0, 10) : [],
+        upiId: (g.upiId || '').trim().slice(0, 160),
+        bankDetails: (g.bankDetails || '').trim().slice(0, 500),
+        paymentLinkUrl: (g.paymentLinkUrl || '').trim()
+          ? sanitizeSocialUrl((g.paymentLinkUrl || '').trim()) || ''
+          : '',
+        instructions: (g.instructions || '').trim().slice(0, 600),
+        logoUrl: (g.logoUrl || '').trim().slice(0, 1000),
+      }));
+
+    const cleanedTestimonials: TestimonialItem[] = testimonials
+      .filter((t) => t.name.trim() && t.quote.trim())
+      .map((t) => ({
+        id: t.id || makeId('out'),
+        name: t.name.trim().slice(0, 120),
+        role: (t.role || '').trim().slice(0, 120),
+        organization: (t.organization || '').trim().slice(0, 160),
+        courseTitle: (t.courseTitle || '').trim().slice(0, 180),
+        quote: t.quote.trim().slice(0, 1000),
+        photoUrl: (t.photoUrl || '').trim().slice(0, 1000),
+        isDemo: Boolean(t.isDemo),
+      }));
+
+    await saveWebsiteSettings({
+      siteName: siteName.trim(),
+      tagline: tagline.trim(),
+      logo: logo.trim(),
+      contactEmail: contactEmail.trim(),
+      enquiryEmail: enquiryEmail.trim(),
+      inquiryEmail: inquiryEmail.trim(),
+      contactPhone: contactPhone.trim(),
+      whatsappNumber: whatsappNumber.trim(),
+      address: address.trim(),
+      mapLat: Number(mapLat),
+      mapLng: Number(mapLng),
+      gstRate: Number(gstRate),
+      socialLinks: syncedSocialLinks,
+      socialPlatforms: cleanedPlatforms,
+      partners: cleanedPartners,
+      testimonials: cleanedTestimonials,
+      paymentGateways: cleanedGateways,
+      certificateSettings: {
+        signerName: signerName.trim(),
+        signerTitle: signerTitle.trim(),
+        minCompletionPercent: Number(minCompletionPercent),
+      },
+      maintenanceMode,
+    });
+    await refreshSettings();
+    setSaved(true);
+  };
+
+  return (
+    <AdminShell title="Platform Settings &amp; Branding">
+      <form
+        onSubmit={handleSave}
+        className="max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5 text-xs"
+      >
+        <div className="flex items-center gap-2 text-sm font-bold font-display">
+          <SettingsIcon className="w-4 h-4 text-[#1D4ED8]" />
+          Academy Identity, Contact &amp; Billing Configuration
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block font-semibold mb-1">Academy Brand Name</label>
+            <input
+              required
+              minLength={2}
+              value={siteName}
+              onChange={(e) => setSiteName(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Tagline</label>
+            <input
+              required
+              minLength={2}
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block font-semibold mb-1">Custom Brand Logo URL</label>
+            <div className="flex gap-2">
+              <input
+                value={logo}
+                onChange={(e) => setLogo(e.target.value)}
+                placeholder="Leave blank to use clean text-based wordmark"
+                className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+              <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1">
+                <Upload className="w-3.5 h-3.5" />
+                Upload Logo
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setLogo(await uploadFileToStorage('branding', f));
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Support Email</label>
+            <input
+              value={contactEmail}
+              onChange={(e) => setContactEmail(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Enquiry Email</label>
+            <input
+              value={enquiryEmail}
+              onChange={(e) => setEnquiryEmail(e.target.value)}
+              placeholder="enquiry@mapeduseva.co.in"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Send an Inquiry Email</label>
+            <input
+              value={inquiryEmail}
+              onChange={(e) => setInquiryEmail(e.target.value)}
+              placeholder="info@mapeduseva.co.in"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Phone Number</label>
+            <input
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">WhatsApp Number (with country code)</label>
+            <input
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">GST Tax Rate (%)</label>
+            <input
+              type="number"
+              min={0}
+              max={28}
+              value={gstRate}
+              onChange={(e) => setGstRate(Number(e.target.value))}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block font-semibold mb-1">Campus Address</label>
+            <input
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Campus Latitude</label>
+            <input
+              type="number"
+              step="any"
+              value={mapLat}
+              onChange={(e) => setMapLat(Number(e.target.value))}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Campus Longitude</label>
+            <input
+              type="number"
+              step="any"
+              value={mapLng}
+              onChange={(e) => setMapLng(Number(e.target.value))}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Certificate Signer Name</label>
+            <input
+              value={signerName}
+              onChange={(e) => setSignerName(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Certificate Signer Title</label>
+            <input
+              value={signerTitle}
+              onChange={(e) => setSignerTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Min Completion % for Certificate</label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={minCompletionPercent}
+              onChange={(e) => setMinCompletionPercent(Number(e.target.value))}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+        </div>
+
+        {/* Social Media Platforms Section */}
+        <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold font-display text-slate-900 dark:text-white">
+                <Share2 className="w-4 h-4 text-[#1D4ED8]" />
+                Social Media Platforms
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Add or update social channels displayed in the website footer and Contact page.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddSocialPlatform}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Social Platform
+            </button>
+          </div>
+
+          {socialPlatforms.length === 0 ? (
+            <div className="p-4 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-center text-slate-500">
+              No social platforms configured. Click &ldquo;Add Social Platform&rdquo; to add links like YouTube, LinkedIn, Instagram, Facebook, Telegram, or X.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {socialPlatforms.map((item) => {
+                const optionMeta = SOCIAL_PLATFORM_OPTIONS.find(
+                  (o) => o.value === item.platform
+                );
+                return (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center"
+                  >
+                    <div className="md:col-span-3 flex items-center gap-2">
+                      <span className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[#0B1F3A] dark:text-blue-400 shrink-0">
+                        <SocialPlatformIcon platform={item.platform} className="w-4 h-4" />
+                      </span>
+                      <select
+                        value={item.platform}
+                        aria-label="Social platform type"
+                        onChange={(e) =>
+                          handleUpdateSocialPlatform(item.id, {
+                            platform: e.target.value as SocialPlatformType,
+                          })
+                        }
+                        className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      >
+                        {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <input
+                        type="text"
+                        value={item.label}
+                        maxLength={60}
+                        placeholder="Display label (e.g. YouTube)"
+                        aria-label="Display label"
+                        onChange={(e) =>
+                          handleUpdateSocialPlatform(item.id, { label: e.target.value })
+                        }
+                        className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                    </div>
+
+                    <div className="md:col-span-4">
+                      <input
+                        type="text"
+                        value={item.url}
+                        maxLength={500}
+                        placeholder={optionMeta?.placeholder || 'https://...'}
+                        aria-label="Profile or channel URL"
+                        onChange={(e) =>
+                          handleUpdateSocialPlatform(item.id, { url: e.target.value })
+                        }
+                        className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2 flex items-center justify-between md:justify-end gap-2">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={item.enabled}
+                          onChange={(e) =>
+                            handleUpdateSocialPlatform(item.id, {
+                              enabled: e.target.checked,
+                            })
+                          }
+                        />
+                        Show
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSocialPlatform(item.id)}
+                        aria-label={`Remove ${item.label}`}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {socialError && (
+            <p className="text-red-600 font-semibold">{socialError}</p>
+          )}
+        </div>
+
+        {/* Partners Management (with logo upload) */}
+        <div className="pt-5 border-t border-slate-200 dark:border-slate-800">
+          <PartnersEditor
+            partners={partners}
+            onChange={setPartners}
+            subtitle="Upload partner logos, manage partner names, categories, and website links displayed publicly."
+          />
+        </div>
+
+        {/* Learner Outcomes Management (with student photo upload) */}
+        <div className="pt-5 border-t border-slate-200 dark:border-slate-800">
+          <LearnerOutcomesEditor outcomes={testimonials} onChange={setTestimonials} />
+        </div>
+
+        {/* Payment Gateways Management */}
+        <div id="payment-gateways" className="pt-5 border-t border-slate-200 dark:border-slate-800">
+          <PaymentGatewaysManager gateways={paymentGateways} onChange={setPaymentGateways} />
+        </div>
+
+        <label className="flex items-center gap-2 font-semibold pt-2 border-t border-slate-200 dark:border-slate-800">
+          <input
+            type="checkbox"
+            checked={maintenanceMode}
+            onChange={(e) => setMaintenanceMode(e.target.checked)}
+          />
+          Enable Maintenance Banner Mode
+        </label>
+
+        {saved && <p className="text-emerald-600 font-semibold">Settings saved successfully.</p>}
+
+        <button type="submit" className="px-5 py-2.5 rounded-lg font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] transition-colors">
+          Save Platform Settings
+        </button>
+      </form>
+    </AdminShell>
+  );
+}
+
+export function AdminPaymentGatewaysPage() {
+  const { settings, refreshSettings } = useSettings();
+  const [gateways, setGateways] = useState<PaymentGatewayConfig[]>(settings.paymentGateways || []);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setGateways(settings.paymentGateways || []);
+  }, [settings.paymentGateways]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setSaved(false);
+    try {
+      const cleanedGateways: PaymentGatewayConfig[] = gateways
+        .filter((g) => g.displayName.trim() || g.provider)
+        .map((g) => ({
+          id: g.id || makeId('gw'),
+          provider: g.provider,
+          displayName: (g.displayName || g.provider).trim().slice(0, 120),
+          description: (g.description || '').trim().slice(0, 400),
+          enabled: g.enabled !== false,
+          isDefault: Boolean(g.isDefault),
+          environment: g.environment === 'sandbox' ? 'sandbox' : 'production',
+          supportedMethods: Array.isArray(g.supportedMethods) ? g.supportedMethods.slice(0, 10) : [],
+          upiId: (g.upiId || '').trim().slice(0, 160),
+          bankDetails: (g.bankDetails || '').trim().slice(0, 500),
+          paymentLinkUrl: (g.paymentLinkUrl || '').trim()
+            ? sanitizeSocialUrl((g.paymentLinkUrl || '').trim()) || ''
+            : '',
+          instructions: (g.instructions || '').trim().slice(0, 600),
+          logoUrl: (g.logoUrl || '').trim().slice(0, 1000),
+        }));
+
+      await saveWebsiteSettings({ paymentGateways: cleanedGateways });
+      await refreshSettings();
+      setSaved(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <AdminShell title="Payment Gateways Configuration">
+      <form
+        onSubmit={handleSave}
+        className="max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5 text-xs"
+      >
+        <PaymentGatewaysManager gateways={gateways} onChange={setGateways} />
+
+        {saved && (
+          <p className="text-emerald-600 font-semibold">
+            Payment gateway checkout options saved and published live.
+          </p>
+        )}
+
+        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+          <p className="text-[11px] text-slate-500">
+            Active gateways appear immediately on the public /checkout page.
+          </p>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2.5 rounded-lg font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Save Payment Gateways'}
+          </button>
+        </div>
+      </form>
+    </AdminShell>
+  );
+}

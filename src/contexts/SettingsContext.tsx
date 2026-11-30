@@ -1,0 +1,174 @@
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { DEFAULT_WEBSITE_SETTINGS } from '../data/demoSeedData';
+import { getWebsiteSettings } from '../services/firestoreService';
+import type { SocialPlatformItem, SocialPlatformType, WebsiteSettings } from '../types/academy';
+
+function normalizeSocialPlatforms(
+  remote: Partial<WebsiteSettings>
+): SocialPlatformItem[] {
+  if (Array.isArray(remote.socialPlatforms)) {
+    return remote.socialPlatforms
+      .filter((item) => item && typeof item === 'object')
+      .map((item, idx) => ({
+        id: typeof item.id === 'string' && item.id.trim() ? item.id : `soc-${idx}`,
+        platform: (item.platform || 'other') as SocialPlatformType,
+        label: typeof item.label === 'string' && item.label.trim() ? item.label.trim() : 'Social Link',
+        url: typeof item.url === 'string' ? item.url.trim() : '',
+        enabled: item.enabled !== false,
+      }));
+  }
+
+  if (remote.socialLinks && typeof remote.socialLinks === 'object') {
+    const legacyMap: Array<{ key: keyof WebsiteSettings['socialLinks']; platform: SocialPlatformType; label: string }> = [
+      { key: 'youtube', platform: 'youtube', label: 'YouTube' },
+      { key: 'linkedin', platform: 'linkedin', label: 'LinkedIn' },
+      { key: 'instagram', platform: 'instagram', label: 'Instagram' },
+      { key: 'twitter', platform: 'twitter', label: 'X (Twitter)' },
+      { key: 'facebook', platform: 'facebook', label: 'Facebook' },
+      { key: 'telegram', platform: 'telegram', label: 'Telegram' },
+      { key: 'whatsapp', platform: 'whatsapp', label: 'WhatsApp Channel' },
+      { key: 'github', platform: 'github', label: 'GitHub' },
+      { key: 'discord', platform: 'discord', label: 'Discord' },
+      { key: 'threads', platform: 'threads', label: 'Threads' },
+      { key: 'website', platform: 'website', label: 'Website' },
+    ];
+    const migrated: SocialPlatformItem[] = [];
+    for (const entry of legacyMap) {
+      const val = remote.socialLinks[entry.key];
+      if (typeof val === 'string' && val.trim()) {
+        migrated.push({
+          id: `soc-${entry.key}`,
+          platform: entry.platform,
+          label: entry.label,
+          url: val.trim(),
+          enabled: true,
+        });
+      }
+    }
+    if (migrated.length > 0) return migrated;
+  }
+
+  return DEFAULT_WEBSITE_SETTINGS.socialPlatforms || [];
+}
+
+interface SettingsContextValue {
+  settings: Omit<WebsiteSettings, 'updatedAt'>;
+  loading: boolean;
+  refreshSettings: () => Promise<void>;
+}
+
+const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
+
+export function SettingsProvider({ children }: { children: React.ReactNode }) {
+  const [settings, setSettings] = useState<Omit<WebsiteSettings, 'updatedAt'>>(
+    DEFAULT_WEBSITE_SETTINGS
+  );
+  const [loading, setLoading] = useState(true);
+
+  const refreshSettings = useCallback(async () => {
+    try {
+      const remote = await getWebsiteSettings();
+      if (remote) {
+        setSettings({
+          ...DEFAULT_WEBSITE_SETTINGS,
+          ...remote,
+          siteName: remote.siteName?.trim() || DEFAULT_WEBSITE_SETTINGS.siteName,
+          tagline: remote.tagline?.trim() || DEFAULT_WEBSITE_SETTINGS.tagline,
+          logo: remote.logo?.trim() ? remote.logo : DEFAULT_WEBSITE_SETTINGS.logo,
+          favicon: remote.favicon?.trim() ? remote.favicon : DEFAULT_WEBSITE_SETTINGS.favicon,
+          contactHeadline:
+            remote.contactHeadline?.trim() || DEFAULT_WEBSITE_SETTINGS.contactHeadline,
+          contactSubtitle:
+            remote.contactSubtitle?.trim() || DEFAULT_WEBSITE_SETTINGS.contactSubtitle,
+          officeHours: remote.officeHours?.trim() || DEFAULT_WEBSITE_SETTINGS.officeHours,
+          contactEmail: remote.contactEmail ?? DEFAULT_WEBSITE_SETTINGS.contactEmail,
+          enquiryEmail:
+            remote.enquiryEmail?.trim() || DEFAULT_WEBSITE_SETTINGS.enquiryEmail,
+          inquiryEmail:
+            remote.inquiryEmail?.trim() || DEFAULT_WEBSITE_SETTINGS.inquiryEmail,
+          contactPhone: remote.contactPhone ?? DEFAULT_WEBSITE_SETTINGS.contactPhone,
+          whatsappNumber:
+            typeof remote.whatsappNumber === 'string' && remote.whatsappNumber.trim()
+              ? remote.whatsappNumber
+              : DEFAULT_WEBSITE_SETTINGS.whatsappNumber,
+          address: remote.address ?? DEFAULT_WEBSITE_SETTINGS.address,
+          careersHeadline:
+            remote.careersHeadline?.trim() || DEFAULT_WEBSITE_SETTINGS.careersHeadline,
+          careersSubtitle:
+            remote.careersSubtitle?.trim() || DEFAULT_WEBSITE_SETTINGS.careersSubtitle,
+          careersIntro: remote.careersIntro?.trim() || DEFAULT_WEBSITE_SETTINGS.careersIntro,
+          careersEmail: remote.careersEmail?.trim() || DEFAULT_WEBSITE_SETTINGS.careersEmail,
+          careersOpenings: Array.isArray(remote.careersOpenings)
+            ? remote.careersOpenings
+            : DEFAULT_WEBSITE_SETTINGS.careersOpenings,
+          blogHeadline: remote.blogHeadline?.trim() || DEFAULT_WEBSITE_SETTINGS.blogHeadline,
+          blogSubtitle: remote.blogSubtitle?.trim() || DEFAULT_WEBSITE_SETTINGS.blogSubtitle,
+          blogPosts: Array.isArray(remote.blogPosts)
+            ? remote.blogPosts
+            : DEFAULT_WEBSITE_SETTINGS.blogPosts,
+          whyChooseUs: Array.isArray(remote.whyChooseUs)
+            ? remote.whyChooseUs
+            : DEFAULT_WEBSITE_SETTINGS.whyChooseUs,
+          achievements: Array.isArray(remote.achievements)
+            ? remote.achievements
+            : DEFAULT_WEBSITE_SETTINGS.achievements,
+          teamMembers: Array.isArray(remote.teamMembers)
+            ? remote.teamMembers
+            : DEFAULT_WEBSITE_SETTINGS.teamMembers,
+          testimonials: Array.isArray(remote.testimonials)
+            ? remote.testimonials.map((t) => ({
+                ...t,
+                photoUrl: t.photoUrl || '',
+              }))
+            : DEFAULT_WEBSITE_SETTINGS.testimonials,
+          faqs: Array.isArray(remote.faqs) ? remote.faqs : DEFAULT_WEBSITE_SETTINGS.faqs,
+          subscriptionPlans: [],
+          partnerSchools:
+            Array.isArray(remote.partnerSchools) && remote.partnerSchools.length > 0
+              ? remote.partnerSchools
+              : DEFAULT_WEBSITE_SETTINGS.partnerSchools,
+          partners: Array.isArray(remote.partners)
+            ? remote.partners
+            : DEFAULT_WEBSITE_SETTINGS.partners || [],
+          paymentGateways:
+            Array.isArray(remote.paymentGateways) && remote.paymentGateways.length > 0
+              ? remote.paymentGateways
+              : DEFAULT_WEBSITE_SETTINGS.paymentGateways || [],
+          learningPathSteps:
+            Array.isArray(remote.learningPathSteps) && remote.learningPathSteps.length > 0
+              ? remote.learningPathSteps
+              : DEFAULT_WEBSITE_SETTINGS.learningPathSteps,
+          socialLinks: {
+            ...DEFAULT_WEBSITE_SETTINGS.socialLinks,
+            ...(remote.socialLinks || {}),
+          },
+          socialPlatforms: normalizeSocialPlatforms(remote),
+          certificateSettings: {
+            ...DEFAULT_WEBSITE_SETTINGS.certificateSettings,
+            ...(remote.certificateSettings || {}),
+          },
+        });
+      }
+    } catch (err) {
+      console.warn('Using default website settings:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshSettings();
+  }, [refreshSettings]);
+
+  return (
+    <SettingsContext.Provider value={{ settings, loading, refreshSettings }}>
+      {children}
+    </SettingsContext.Provider>
+  );
+}
+
+export function useSettings() {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) throw new Error('useSettings must be used inside SettingsProvider');
+  return ctx;
+}

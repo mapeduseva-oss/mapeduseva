@@ -1,0 +1,722 @@
+export type UserRole =
+  | 'student'
+  | 'instructor'
+  | 'course_manager'
+  | 'support_staff'
+  | 'admin'
+  | 'super_admin';
+
+export type AccountStatus = 'active' | 'inactive';
+
+export interface AdminUser {
+  uid: string;
+  email: string;
+  fullName: string;
+  role: Exclude<UserRole, 'student'>;
+  status: AccountStatus;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface UserProfile {
+  uid: string;
+  fullName: string;
+  email: string;
+  mobile?: string;
+  photoURL?: string;
+  role: UserRole;
+  status: AccountStatus;
+  emailVerified: boolean;
+  adminNotes?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Category {
+  categoryId: string;
+  name: string;
+  slug: string;
+  description?: string;
+  image?: string;
+  status: AccountStatus;
+  sortOrder: number;
+  isDemo?: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Instructor {
+  instructorId: string;
+  uid?: string;
+  name: string;
+  photo?: string;
+  qualification: string;
+  specialization?: string;
+  biography: string;
+  commissionRate?: number;
+  payoutAccountName?: string;
+  payoutUpiId?: string;
+  payoutBankDetails?: string;
+  status: AccountStatus;
+  isDemo?: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export type PayoutStatus = 'requested' | 'approved' | 'paid' | 'rejected';
+
+export interface InstructorPayout {
+  payoutId: string;
+  instructorId: string;
+  instructorUid?: string;
+  instructorName: string;
+  requestedByUid: string;
+  requestedByRole: 'admin' | 'instructor';
+  amount: number;
+  grossRevenueSnapshot: number;
+  commissionRateSnapshot: number;
+  paymentMethod: 'upi' | 'bank_transfer' | 'neft_imps' | 'cheque';
+  accountDetails: string;
+  notes?: string;
+  status: PayoutStatus;
+  transactionRef?: string;
+  adminRemarks?: string;
+  paidAt?: any;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CourseFaq {
+  question: string;
+  answer: string;
+}
+
+export interface Course {
+  courseId: string;
+  title: string;
+  subtitle?: string;
+  slug: string;
+  shortDescription: string;
+  description: string;
+  thumbnail?: string;
+  banner?: string;
+  promoVideoUrl?: string;
+  brochureUrl?: string;
+  categoryId: string;
+  categoryName?: string;
+  instructorId: string;
+  instructorUid?: string;
+  instructorName?: string;
+  price: number;
+  discountedPrice: number;
+  level: 'Beginner' | 'Intermediate' | 'Advanced' | 'All Levels';
+  deliveryMode?: 'Recorded' | 'Live Cohort' | 'Hybrid' | 'Workshop';
+  batchSchedule?: string;
+  accessValidity?: string;
+  maxSeats?: number;
+  enrollmentDeadline?: string;
+  duration: string;
+  language: string;
+  learningObjectives?: string[];
+  requirements?: string[];
+  targetAudience?: string[];
+  whatsIncluded?: string[];
+  tags?: string[];
+  faqs?: CourseFaq[];
+  featured: boolean;
+  published: boolean;
+  certificateEnabled: boolean;
+  enrollmentCount?: number;
+  rating?: number;
+  reviewCount?: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  isDemo?: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CourseBundle {
+  bundleId: string;
+  title: string;
+  slug: string;
+  shortDescription: string;
+  description: string;
+  thumbnail?: string;
+  courseIds: string[];
+  courseTitles?: string[];
+  originalPrice: number;
+  bundlePrice: number;
+  featured: boolean;
+  published: boolean;
+  enrollmentCount?: number;
+  isDemo?: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Chapter {
+  chapterId: string;
+  courseId: string;
+  title: string;
+  description?: string;
+  sortOrder: number;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Lesson {
+  lessonId: string;
+  courseId: string;
+  chapterId: string;
+  title: string;
+  duration: string;
+  isFreePreview: boolean;
+  published: boolean;
+  sortOrder: number;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface LessonContent {
+  lessonId: string;
+  courseId: string;
+  isFreePreview: boolean;
+  description: string;
+  videoURL?: string;
+  notesURL?: string;
+  updatedAt: any;
+}
+
+export interface Enrollment {
+  enrollmentId: string;
+  studentId: string;
+  studentName?: string;
+  courseId: string;
+  courseTitle?: string;
+  orderId: string;
+  paymentStatus: 'free' | 'paid' | 'pending' | 'refunded';
+  enrollmentStatus: 'active' | 'suspended' | 'completed';
+  progress: number;
+  lastLessonId?: string;
+  bundleId?: string;
+  enrolledAt: any;
+  updatedAt: any;
+}
+
+export interface LessonProgress {
+  progressId: string;
+  studentId: string;
+  courseId: string;
+  lessonId: string;
+  completed: boolean;
+  completedAt: any;
+}
+
+export interface TutorialResource {
+  title: string;
+  type: 'documentation' | 'tool' | 'article' | 'github' | 'pdf';
+  url?: string;
+}
+
+export interface TutorialItem {
+  tutorialId: string;
+  title: string;
+  slug: string;
+  description: string;
+  thumbnailUrl?: string;
+  videoUrl: string;
+  price: number;
+  mentorName: string;
+  mentorAvatarUrl?: string;
+  mentorRole: string;
+  mentorBio: string;
+  duration: string;
+  views: number;
+  likes: number;
+  tags: string[];
+  category: string;
+  publishedDate: string;
+  keyPoints: string[];
+  prerequisites: string[];
+  resources: TutorialResource[];
+  published: boolean;
+  featured: boolean;
+  isDemo?: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface SubscriptionPlanItem {
+  id: string;
+  name: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  description: string;
+  features: string[];
+  recommended: boolean;
+}
+
+export interface PartnerSchoolItem {
+  id: string;
+  schoolName: string;
+  city: string;
+  pincode: string;
+  board: string;
+  sampleStudentId?: string;
+  sampleParentMobile?: string;
+  sampleDob?: string;
+  tuitionFee: number;
+  activityFee: number;
+}
+
+export interface SchoolFeePayment {
+  feePaymentId: string;
+  schoolId: string;
+  schoolName: string;
+  studentUniqueID: string;
+  studentName: string;
+  classGrade: string;
+  feeTerm: string;
+  parentMobile: string;
+  dateOfBirth: string;
+  tuitionFee: number;
+  activityFee: number;
+  totalAmount: number;
+  paymentMethod: 'upi' | 'card' | 'netbanking';
+  transactionRef: string;
+  status: 'paid' | 'pending' | 'failed';
+  userId?: string;
+  createdAt: any;
+}
+
+export interface JobApplication {
+  applicationId: string;
+  jobId: string;
+  jobTitle: string;
+  department: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  resumeUrl: string;
+  coverLetter: string;
+  status: 'submitted' | 'reviewed' | 'shortlisted' | 'rejected';
+  createdAt: any;
+}
+
+export interface OrderItem {
+  courseId: string;
+  itemType?: 'course' | 'bundle' | 'tutorial' | 'plan';
+  includedCourseIds?: string[];
+  includedCourseTitles?: string[];
+  title: string;
+  slug: string;
+  price: number;
+  discountedPrice: number;
+  thumbnail?: string;
+}
+
+export interface Order {
+  orderId: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  studentMobile?: string;
+  billingAddress?: string;
+  items: OrderItem[];
+  subtotal: number;
+  discount: number;
+  tax: number;
+  totalAmount: number;
+  couponCode?: string;
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded';
+  orderStatus: 'pending' | 'completed' | 'cancelled' | 'refunded';
+  createdAt: any;
+  updatedAt: any;
+}
+
+export type PaymentGatewayProvider =
+  | 'razorpay'
+  | 'cashfree'
+  | 'enkash'
+  | 'payu'
+  | 'easebuzz'
+  | 'phonepe'
+  | 'instamojo'
+  | 'stripe'
+  | 'paytm'
+  | 'free'
+  | 'manual_upi'
+  | 'bank_transfer'
+  | 'custom';
+
+export interface PaymentGatewayConfig {
+  id: string;
+  provider: PaymentGatewayProvider;
+  displayName: string;
+  description?: string;
+  enabled: boolean;
+  isDefault?: boolean;
+  environment: 'sandbox' | 'production';
+  supportedMethods: string[];
+  upiId?: string;
+  bankDetails?: string;
+  paymentLinkUrl?: string;
+  instructions?: string;
+  logoUrl?: string;
+}
+
+export interface Payment {
+  paymentId: string;
+  orderId: string;
+  studentId: string;
+  studentName?: string;
+  courseNames?: string;
+  gateway: PaymentGatewayProvider;
+  gatewayOrderId?: string;
+  gatewayTransactionId?: string;
+  paymentMethod?: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'paid' | 'failed' | 'refunded';
+  verifiedAt?: any;
+  createdAt: any;
+}
+
+export interface Coupon {
+  couponId: string;
+  code: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  minPurchaseAmount: number;
+  usageLimit: number;
+  usedCount: number;
+  expiryDate?: string;
+  courseIds?: string[];
+  status: AccountStatus;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface StudyMaterial {
+  materialId: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  courseId?: string;
+  materialType:
+    | 'Study Notes'
+    | 'PDF Document'
+    | 'Video Tutorial'
+    | 'Practice Material'
+    | 'Worksheet'
+    | 'Sample Paper';
+  fileURL: string;
+  fileType: string;
+  accessType: 'free' | 'enrolled';
+  downloadable: boolean;
+  published: boolean;
+  isDemo?: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface McqQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  marks: number;
+}
+
+export interface Assignment {
+  assignmentId: string;
+  courseId: string;
+  courseTitle?: string;
+  title: string;
+  description?: string;
+  type: 'assignment' | 'mock_test';
+  dueDate?: string;
+  durationMinutes?: number;
+  totalMarks: number;
+  passingMarks: number;
+  questions?: McqQuestion[];
+  published: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Submission {
+  submissionId: string;
+  assignmentId: string;
+  courseId: string;
+  studentId: string;
+  studentName: string;
+  fileURL?: string;
+  notes?: string;
+  answers?: number[];
+  marks?: number;
+  feedback?: string;
+  status: 'submitted' | 'graded' | 'passed' | 'failed';
+  submittedAt: any;
+  gradedAt?: any;
+}
+
+export interface Certificate {
+  certificateId: string;
+  studentId: string;
+  studentName: string;
+  courseId: string;
+  courseTitle: string;
+  certificateNumber: string;
+  issueDate: any;
+  status: 'issued' | 'revoked';
+  verificationURL: string;
+  createdAt: any;
+}
+
+export interface Review {
+  reviewId: string;
+  studentId: string;
+  studentName: string;
+  courseId: string;
+  rating: number;
+  comment: string;
+  createdAt: any;
+}
+
+export interface Cart {
+  cartId: string;
+  studentId: string;
+  items: OrderItem[];
+  couponCode?: string;
+  updatedAt: any;
+}
+
+export interface WishlistItem {
+  wishlistId: string;
+  studentId: string;
+  courseId: string;
+  createdAt: any;
+}
+
+export interface NotificationItem {
+  notificationId: string;
+  userId: string;
+  title: string;
+  message: string;
+  type: 'announcement' | 'course' | 'payment' | 'enrollment' | 'assignment' | 'support';
+  read: boolean;
+  createdAt: any;
+}
+
+export interface TicketReply {
+  senderId: string;
+  senderName: string;
+  senderRole: 'student' | 'staff';
+  message: string;
+  createdAt: string;
+}
+
+export interface SupportTicket {
+  ticketId: string;
+  studentId: string;
+  studentName: string;
+  subject: string;
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  assignedTo?: string;
+  replies?: TicketReply[];
+  internalNotes?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface ContactMessage {
+  messageId: string;
+  name: string;
+  email: string;
+  mobile: string;
+  subject: string;
+  message: string;
+  status: 'new' | 'in_progress' | 'resolved';
+  adminNotes?: string;
+  createdAt: any;
+}
+
+export interface TestimonialItem {
+  id: string;
+  name: string;
+  role: string;
+  organization: string;
+  quote: string;
+  courseTitle: string;
+  photoUrl?: string;
+  isDemo?: boolean;
+}
+
+export interface TeamMemberItem {
+  id: string;
+  name: string;
+  role: string;
+  bio: string;
+  photo?: string;
+}
+
+export type SocialPlatformType =
+  | 'youtube'
+  | 'linkedin'
+  | 'instagram'
+  | 'twitter'
+  | 'facebook'
+  | 'telegram'
+  | 'whatsapp'
+  | 'github'
+  | 'discord'
+  | 'threads'
+  | 'website'
+  | 'other';
+
+export interface SocialPlatformItem {
+  id: string;
+  platform: SocialPlatformType;
+  label: string;
+  url: string;
+  enabled: boolean;
+}
+
+export interface CareerOpening {
+  id: string;
+  title: string;
+  department: string;
+  location: string;
+  type: 'Full-Time' | 'Part-Time' | 'Contract' | 'Remote / Hybrid';
+  experience: string;
+  description: string;
+  applyUrl?: string;
+  active: boolean;
+}
+
+export interface BlogPostItem {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  author: string;
+  publishedDate: string;
+  readTime: string;
+  coverImage?: string;
+  excerpt: string;
+  content: string;
+  published: boolean;
+}
+
+export interface PartnerItem {
+  id: string;
+  name: string;
+  role?: string;
+  website?: string;
+  logoUrl?: string;
+}
+
+export interface WebsiteSettings {
+  settingsId: string;
+  siteName: string;
+  tagline: string;
+  logo?: string;
+  favicon?: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroBadge?: string;
+  promoBanner?: string;
+  popupBannerEnabled?: boolean;
+  popupBannerBadge?: string;
+  popupBannerTitle?: string;
+  popupBannerMessage?: string;
+  popupBannerImage?: string;
+  popupBannerCtaText?: string;
+  popupBannerCtaLink?: string;
+  aboutStory: string;
+  aboutMission: string;
+  aboutVision: string;
+  aboutMethodology: string;
+  aboutApproach: string;
+  whyChooseUs: string[];
+  achievements: { label: string; value: string }[];
+  teamMembers: TeamMemberItem[];
+  testimonials: TestimonialItem[];
+  faqs: CourseFaq[];
+  privacyPolicy: string;
+  termsConditions: string;
+  refundPolicy: string;
+  cancellationPolicy: string;
+  contactHeadline?: string;
+  contactSubtitle?: string;
+  officeHours?: string;
+  contactEmail: string;
+  enquiryEmail?: string;
+  inquiryEmail?: string;
+  contactPhone: string;
+  whatsappNumber: string;
+  address: string;
+  mapLat: number;
+  mapLng: number;
+  careersHeadline?: string;
+  careersSubtitle?: string;
+  careersIntro?: string;
+  careersEmail?: string;
+  careersOpenings?: CareerOpening[];
+  blogHeadline?: string;
+  blogSubtitle?: string;
+  blogPosts?: BlogPostItem[];
+  subscriptionPlans?: SubscriptionPlanItem[];
+  partnerSchools?: PartnerSchoolItem[];
+  partners?: PartnerItem[];
+  paymentGateways?: PaymentGatewayConfig[];
+  learningPathSteps?: { step: string; title: string; description: string }[];
+  socialLinks: {
+    youtube?: string;
+    linkedin?: string;
+    instagram?: string;
+    twitter?: string;
+    facebook?: string;
+    telegram?: string;
+    whatsapp?: string;
+    github?: string;
+    discord?: string;
+    threads?: string;
+    website?: string;
+  };
+  socialPlatforms?: SocialPlatformItem[];
+  seoTitle: string;
+  seoDescription: string;
+  currency: string;
+  gstRate: number;
+  certificateSettings: {
+    signerName: string;
+    signerTitle: string;
+    minCompletionPercent: number;
+  };
+  maintenanceMode: boolean;
+  updatedAt: any;
+}
+
+export interface PublicStats {
+  statsId: string;
+  totalCourses: number;
+  registeredStudents: number;
+  expertInstructors: number;
+  successfulEnrollments: number;
+  updatedAt: any;
+}
+
+export interface AuditLog {
+  logId: string;
+  adminId: string;
+  adminEmail: string;
+  action: string;
+  resourceType: string;
+  resourceId: string;
+  details?: string;
+  timestamp: any;
+}

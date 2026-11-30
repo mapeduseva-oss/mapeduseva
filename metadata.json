@@ -1,0 +1,8 @@
+{
+  "name": "Professional's Academy",
+  "description": "Complete online education and course marketplace platform — Learn Today, Lead Tomorrow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
