@@ -12,13 +12,18 @@ export default defineConfig(() => {
       ? `/${repoName}/`
       : undefined;
   const base = process.env.VITE_BASE_PATH || ciPagesBase || '/';
+  const outDir = process.env.VITE_OUT_DIR || 'dist';
 
   return {
     base,
+    build: {
+      outDir,
+      emptyOutDir: true,
+    },
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ and generates GitHub Pages SPA helpers (.nojekyll + 404.html).
+      // Copies src/assets into build outDir and generates GitHub Pages SPA helpers (CNAME, .nojekyll, 404.html).
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -26,16 +31,20 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
+          const resolvedOutDir = path.resolve(__dirname, outDir);
           const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          const outAssets = path.resolve(resolvedOutDir, 'src/assets');
+          if (fs.existsSync(resolvedOutDir) && fs.existsSync(srcAssets)) {
+            fs.cpSync(srcAssets, outAssets, {recursive: true, force: true});
           }
-          if (fs.existsSync(distDir)) {
-            fs.writeFileSync(path.join(distDir, '.nojekyll'), '');
-            const indexHtml = path.join(distDir, 'index.html');
-            const fallback404 = path.join(distDir, '404.html');
+          if (fs.existsSync(resolvedOutDir)) {
+            fs.writeFileSync(path.join(resolvedOutDir, '.nojekyll'), '');
+            const rootCname = path.resolve(__dirname, 'CNAME');
+            if (fs.existsSync(rootCname)) {
+              fs.copyFileSync(rootCname, path.join(resolvedOutDir, 'CNAME'));
+            }
+            const indexHtml = path.join(resolvedOutDir, 'index.html');
+            const fallback404 = path.join(resolvedOutDir, '404.html');
             if (fs.existsSync(indexHtml)) {
               fs.copyFileSync(indexHtml, fallback404);
             }
