@@ -24,8 +24,9 @@ import {
   X,
 } from 'lucide-react';
 import { GENERATED_ASSETS } from '../../data/demoSeedData';
+import { useSettings } from '../../contexts/SettingsContext';
 import { makeId, slugify, upsertChapter, upsertCourse, writeAuditLog } from '../../services/firestoreService';
-import { formatINR } from '../../services/paymentService';
+import { calculateOrderGst, formatINR } from '../../services/paymentService';
 import { uploadFileToStorage } from '../../services/storageService';
 import type { Category, Course, CourseFaq, Instructor } from '../../types/academy';
 
@@ -162,6 +163,18 @@ export function CourseFormStudio({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { settings } = useSettings();
+
+  const gstPreview = useMemo(
+    () =>
+      calculateOrderGst({
+        discountedBase: discountedPrice,
+        gstEnabled: settings.gstEnabled,
+        gstRate: settings.gstRate,
+        gstMode: settings.gstMode,
+      }),
+    [discountedPrice, settings.gstEnabled, settings.gstRate, settings.gstMode]
+  );
 
   const activeCategory = categories.find((c) => c.categoryId === categoryId);
   const activeInstructor = instructors.find((i) => i.instructorId === instructorId);
@@ -924,10 +937,21 @@ export function CourseFormStudio({
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <p className="text-[11px] text-slate-500">Included GST (18%)</p>
-                    <p className="text-base font-bold text-slate-700 dark:text-slate-200">
-                      {formatINR(Math.round((discountedPrice * 18) / 118))}
+                    <p className="text-[11px] text-slate-500">
+                      {!gstPreview.gstEnabled || gstPreview.gstRate === 0
+                        ? 'GST Disabled (0%)'
+                        : gstPreview.gstMode === 'exclusive'
+                        ? `Added GST (+${gstPreview.gstRate}%)`
+                        : `Included GST (${gstPreview.gstRate}%)`}
                     </p>
+                    <p className="text-base font-bold text-slate-700 dark:text-slate-200">
+                      {formatINR(gstPreview.tax)}
+                    </p>
+                    {gstPreview.gstMode === 'exclusive' && gstPreview.tax > 0 && (
+                      <p className="text-[11px] text-[#1D4ED8] dark:text-blue-400">
+                        Checkout Total: {formatINR(gstPreview.totalAmount)}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

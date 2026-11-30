@@ -327,6 +327,12 @@ export interface Order {
   subtotal: number;
   discount: number;
   tax: number;
+  taxableAmount?: number;
+  gstRate?: number;
+  gstMode?: 'inclusive' | 'exclusive';
+  gstEnabled?: boolean;
+  sellerGstin?: string;
+  sacCode?: string;
   totalAmount: number;
   couponCode?: string;
   paymentStatus: 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded';
@@ -691,7 +697,13 @@ export interface WebsiteSettings {
   seoTitle: string;
   seoDescription: string;
   currency: string;
+  gstEnabled?: boolean;
   gstRate: number;
+  gstMode?: 'inclusive' | 'exclusive';
+  gstin?: string;
+  gstLegalName?: string;
+  gstSacCode?: string;
+  gstState?: string;
   certificateSettings: {
     signerName: string;
     signerTitle: string;

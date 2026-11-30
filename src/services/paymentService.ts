@@ -66,6 +66,62 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
+export interface GstCalculationResult {
+  gstEnabled: boolean;
+  gstRate: number;
+  gstMode: 'inclusive' | 'exclusive';
+  taxableAmount: number;
+  tax: number;
+  totalAmount: number;
+}
+
+export function calculateOrderGst(params: {
+  discountedBase: number;
+  gstEnabled?: boolean;
+  gstRate?: number;
+  gstMode?: 'inclusive' | 'exclusive';
+}): GstCalculationResult {
+  const base = Math.max(0, Math.round(params.discountedBase || 0));
+  const gstEnabled = params.gstEnabled !== false;
+  const rawRate = typeof params.gstRate === 'number' && Number.isFinite(params.gstRate) ? params.gstRate : 0;
+  const gstRate = Math.min(28, Math.max(0, rawRate));
+  const gstMode: 'inclusive' | 'exclusive' =
+    params.gstMode === 'exclusive' ? 'exclusive' : 'inclusive';
+
+  if (!gstEnabled || gstRate <= 0 || base <= 0) {
+    return {
+      gstEnabled,
+      gstRate: gstEnabled ? gstRate : 0,
+      gstMode,
+      taxableAmount: base,
+      tax: 0,
+      totalAmount: base,
+    };
+  }
+
+  if (gstMode === 'exclusive') {
+    const tax = Math.round((base * gstRate) / 100);
+    return {
+      gstEnabled: true,
+      gstRate,
+      gstMode: 'exclusive',
+      taxableAmount: base,
+      tax,
+      totalAmount: base + tax,
+    };
+  }
+
+  const tax = Math.round((base * gstRate) / (100 + gstRate));
+  return {
+    gstEnabled: true,
+    gstRate,
+    gstMode: 'inclusive',
+    taxableAmount: Math.max(0, base - tax),
+    tax,
+    totalAmount: base,
+  };
+}
+
 export async function getPaymentGatewayConfig(): Promise<RazorpayConfigResponse> {
   try {
     const res = await fetch('/api/payments/config');

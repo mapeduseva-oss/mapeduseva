@@ -308,7 +308,7 @@ service cloud.firestore {
 
     function isValidOrder(data) {
       return data.keys().hasAll(['orderId', 'studentId', 'studentName', 'studentEmail', 'items', 'subtotal', 'discount', 'tax', 'totalAmount', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orderId', 'studentId', 'studentName', 'studentEmail', 'studentMobile', 'billingAddress', 'items', 'subtotal', 'discount', 'tax', 'totalAmount', 'couponCode', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderId', 'studentId', 'studentName', 'studentEmail', 'studentMobile', 'billingAddress', 'items', 'subtotal', 'discount', 'tax', 'taxableAmount', 'gstRate', 'gstMode', 'gstEnabled', 'sellerGstin', 'sacCode', 'totalAmount', 'couponCode', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
         && isValidId(data.orderId)
         && isValidId(data.studentId)
         && isValidString(data.studentName, 2, 120)
@@ -319,6 +319,12 @@ service cloud.firestore {
         && data.subtotal is number && data.subtotal >= 0
         && data.discount is number && data.discount >= 0
         && data.tax is number && data.tax >= 0
+        && (!('taxableAmount' in data) || (data.taxableAmount is number && data.taxableAmount >= 0))
+        && (!('gstRate' in data) || (data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28))
+        && (!('gstMode' in data) || data.gstMode in ['inclusive', 'exclusive'])
+        && (!('gstEnabled' in data) || data.gstEnabled is bool)
+        && isValidOptionalString(data, 'sellerGstin', 20)
+        && isValidOptionalString(data, 'sacCode', 20)
         && data.totalAmount is number && data.totalAmount >= 0
         && isValidOptionalString(data, 'couponCode', 40)
         && data.paymentStatus in ['pending', 'paid', 'failed', 'cancelled', 'refunded']
@@ -511,6 +517,15 @@ service cloud.firestore {
       return data.keys().hasAll(['settingsId', 'siteName', 'tagline', 'updatedAt'])
         && data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120
         && data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200
+        && (!('currency' in data) || isValidString(data.currency, 3, 10))
+        && (!('gstEnabled' in data) || data.gstEnabled is bool)
+        && (!('gstRate' in data) || (data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28))
+        && (!('gstMode' in data) || data.gstMode in ['inclusive', 'exclusive'])
+        && isValidOptionalString(data, 'gstin', 20)
+        && isValidOptionalString(data, 'gstLegalName', 160)
+        && isValidOptionalString(data, 'gstSacCode', 20)
+        && isValidOptionalString(data, 'gstState', 80)
+        && (!('maintenanceMode' in data) || data.maintenanceMode is bool)
         && data.updatedAt is timestamp;
     }
 

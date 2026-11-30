@@ -26,6 +26,7 @@ import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
 import { createPendingOrderAndPayment, makeId } from '../../services/firestoreService';
 import {
+  calculateOrderGst,
   createServerCashfreeOrder,
   createServerEnkashOrder,
   createServerRazorpayOrder,
@@ -284,13 +285,20 @@ export function CheckoutPaymentPage() {
   const subtotal = items.reduce((sum, i) => sum + i.discountedPrice, 0);
   const discount = draft.discount || 0;
   const discountedBase = Math.max(0, subtotal - discount);
-  const gstRate = settings.gstRate || 0;
-  const tax =
-    discountedBase > 0 && gstRate > 0
-      ? Math.round((discountedBase * gstRate) / (100 + gstRate))
-      : 0;
-  const taxableValue = Math.max(0, discountedBase - tax);
-  const totalAmount = discountedBase;
+  const gstCalc = calculateOrderGst({
+    discountedBase,
+    gstEnabled: settings.gstEnabled,
+    gstRate: settings.gstRate,
+    gstMode: settings.gstMode,
+  });
+  const gstEnabled = gstCalc.gstEnabled;
+  const gstRate = gstCalc.gstRate;
+  const gstMode = gstCalc.gstMode;
+  const tax = gstCalc.tax;
+  const taxableValue = gstCalc.taxableAmount;
+  const totalAmount = gstCalc.totalAmount;
+  const sellerGstin = (settings.gstin || '').trim().toUpperCase();
+  const sacCode = (settings.gstSacCode || '999293').trim();
 
   const activeModeMeta =
     availableModes.find((m) => m.id === selectedMode) || availableModes[0];
@@ -396,6 +404,12 @@ export function CheckoutPaymentPage() {
           subtotal,
           discount,
           tax,
+          taxableAmount: taxableValue,
+          gstRate,
+          gstMode,
+          gstEnabled,
+          sellerGstin,
+          sacCode,
           totalAmount,
           couponCode: draft.couponCode,
           gateway: 'razorpay',
@@ -435,6 +449,12 @@ export function CheckoutPaymentPage() {
                 subtotal,
                 discount,
                 tax,
+                taxableAmount: taxableValue,
+                gstRate,
+                gstMode,
+                gstEnabled,
+                sellerGstin,
+                sacCode,
                 totalAmount,
                 couponCode: draft.couponCode,
                 paymentStatus: 'paid',
@@ -488,6 +508,12 @@ export function CheckoutPaymentPage() {
           subtotal,
           discount,
           tax,
+          taxableAmount: taxableValue,
+          gstRate,
+          gstMode,
+          gstEnabled,
+          sellerGstin,
+          sacCode,
           totalAmount,
           couponCode: draft.couponCode,
           gateway: 'cashfree',
@@ -528,6 +554,12 @@ export function CheckoutPaymentPage() {
           subtotal,
           discount,
           tax,
+          taxableAmount: taxableValue,
+          gstRate,
+          gstMode,
+          gstEnabled,
+          sellerGstin,
+          sacCode,
           totalAmount,
           couponCode: draft.couponCode,
           paymentStatus: 'paid',
@@ -565,6 +597,12 @@ export function CheckoutPaymentPage() {
         subtotal,
         discount,
         tax,
+        taxableAmount: taxableValue,
+        gstRate,
+        gstMode,
+        gstEnabled,
+        sellerGstin,
+        sacCode,
         totalAmount,
         couponCode: draft.couponCode,
         gateway: selectedGateway.provider,
@@ -584,6 +622,12 @@ export function CheckoutPaymentPage() {
         subtotal,
         discount,
         tax,
+        taxableAmount: taxableValue,
+        gstRate,
+        gstMode,
+        gstEnabled,
+        sellerGstin,
+        sacCode,
         totalAmount,
         couponCode: draft.couponCode,
         paymentStatus: 'pending',
@@ -1153,7 +1197,11 @@ export function CheckoutPaymentPage() {
 
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs tabular-nums">
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Subtotal (Incl. GST)</span>
+                  <span>
+                    {gstEnabled && tax > 0 && gstMode === 'inclusive'
+                      ? 'Subtotal (Incl. GST)'
+                      : 'Subtotal'}
+                  </span>
                   <span>{formatINR(subtotal)}</span>
                 </div>
                 {discount > 0 && (
@@ -1162,20 +1210,24 @@ export function CheckoutPaymentPage() {
                     <span>- {formatINR(discount)}</span>
                   </div>
                 )}
-                {gstRate > 0 && totalAmount > 0 && (
+                {gstEnabled && gstRate > 0 && tax > 0 && (
                   <>
                     <div className="flex justify-between text-slate-500 dark:text-slate-400">
                       <span>Taxable Value</span>
                       <span>{formatINR(taxableValue)}</span>
                     </div>
                     <div className="flex justify-between text-slate-500 dark:text-slate-400">
-                      <span>Included GST ({gstRate}%)</span>
+                      <span>
+                        {gstMode === 'exclusive'
+                          ? `Added GST (${gstRate}%)`
+                          : `Included GST (${gstRate}%)`}
+                      </span>
                       <span>{formatINR(tax)}</span>
                     </div>
                   </>
                 )}
                 <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <span>Total Payable (Incl. GST)</span>
+                  <span>{tax > 0 ? 'Total Payable (Incl. GST)' : 'Total Payable'}</span>
                   <span>{formatINR(totalAmount)}</span>
                 </div>
               </div>
@@ -1297,7 +1349,7 @@ export function CheckoutConfirmationPage() {
           <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
             <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white">
               <span>Billed To</span>
-              <span>Total Paid (Incl. GST)</span>
+              <span>{order.tax > 0 ? 'Total Paid (Incl. GST)' : 'Total Paid'}</span>
             </div>
             <div className="flex items-start justify-between gap-4 text-slate-600 dark:text-slate-400">
               <div>
@@ -1328,7 +1380,7 @@ export function CheckoutConfirmationPage() {
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => generateInvoicePdf(order, settings.siteName)}
+              onClick={() => generateInvoicePdf(order, settings.siteName, settings)}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <FileDown className="w-4 h-4" />

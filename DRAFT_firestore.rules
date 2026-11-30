@@ -129,7 +129,7 @@ service cloud.firestore {
 
     function isValidInstructor(data) {
       return data.keys().hasAll(['instructorId', 'name', 'qualification', 'biography', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['instructorId', 'uid', 'name', 'photo', 'qualification', 'specialization', 'biography', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['instructorId', 'uid', 'name', 'photo', 'qualification', 'specialization', 'biography', 'commissionRate', 'payoutAccountName', 'payoutUpiId', 'payoutBankDetails', 'status', 'isDemo', 'createdAt', 'updatedAt'])
         && isValidId(data.instructorId)
         && isValidOptionalString(data, 'uid', 128)
         && isValidString(data.name, 2, 120)
@@ -137,22 +137,52 @@ service cloud.firestore {
         && isValidString(data.qualification, 2, 200)
         && isValidOptionalString(data, 'specialization', 150)
         && isValidString(data.biography, 2, 2000)
+        && (!('commissionRate' in data) || (data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 100))
+        && isValidOptionalString(data, 'payoutAccountName', 120)
+        && isValidOptionalString(data, 'payoutUpiId', 120)
+        && isValidOptionalString(data, 'payoutBankDetails', 300)
         && data.status in ['active', 'inactive']
         && (!( 'isDemo' in data) || data.isDemo is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
+    function isValidInstructorPayout(data) {
+      return data.keys().hasAll(['payoutId', 'instructorId', 'instructorName', 'requestedByUid', 'requestedByRole', 'amount', 'grossRevenueSnapshot', 'commissionRateSnapshot', 'paymentMethod', 'accountDetails', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['payoutId', 'instructorId', 'instructorUid', 'instructorName', 'requestedByUid', 'requestedByRole', 'amount', 'grossRevenueSnapshot', 'commissionRateSnapshot', 'paymentMethod', 'accountDetails', 'notes', 'status', 'transactionRef', 'adminRemarks', 'paidAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.payoutId)
+        && isValidId(data.instructorId)
+        && isValidOptionalString(data, 'instructorUid', 128)
+        && isValidString(data.instructorName, 2, 120)
+        && isValidId(data.requestedByUid)
+        && data.requestedByRole in ['admin', 'instructor']
+        && data.amount is number && data.amount > 0 && data.amount <= 10000000
+        && data.grossRevenueSnapshot is number && data.grossRevenueSnapshot >= 0
+        && data.commissionRateSnapshot is number && data.commissionRateSnapshot >= 0 && data.commissionRateSnapshot <= 100
+        && data.paymentMethod in ['upi', 'bank_transfer', 'neft_imps', 'cheque']
+        && isValidString(data.accountDetails, 2, 300)
+        && isValidOptionalString(data, 'notes', 1000)
+        && data.status in ['requested', 'approved', 'paid', 'rejected']
+        && isValidOptionalString(data, 'transactionRef', 120)
+        && isValidOptionalString(data, 'adminRemarks', 1000)
+        && (!('paidAt' in data) || data.paidAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidCourse(data) {
       return data.keys().hasAll(['courseId', 'title', 'slug', 'shortDescription', 'description', 'categoryId', 'instructorId', 'price', 'discountedPrice', 'level', 'duration', 'language', 'featured', 'published', 'certificateEnabled', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['courseId', 'title', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'duration', 'language', 'learningObjectives', 'requirements', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
         && isValidId(data.courseId)
         && isValidString(data.title, 3, 180)
+        && isValidOptionalString(data, 'subtitle', 200)
         && isValidString(data.slug, 3, 200)
         && isValidString(data.shortDescription, 2, 400)
         && isValidString(data.description, 2, 12000)
         && isValidOptionalString(data, 'thumbnail', 1000)
         && isValidOptionalString(data, 'banner', 1000)
+        && isValidOptionalString(data, 'promoVideoUrl', 1000)
+        && isValidOptionalString(data, 'brochureUrl', 1000)
         && isValidId(data.categoryId)
         && isValidOptionalString(data, 'categoryName', 100)
         && isValidId(data.instructorId)
@@ -161,10 +191,18 @@ service cloud.firestore {
         && data.price is number && data.price >= 0
         && data.discountedPrice is number && data.discountedPrice >= 0 && data.discountedPrice <= data.price
         && data.level in ['Beginner', 'Intermediate', 'Advanced', 'All Levels']
+        && (!('deliveryMode' in data) || data.deliveryMode in ['Recorded', 'Live Cohort', 'Hybrid', 'Workshop'])
+        && isValidOptionalString(data, 'batchSchedule', 160)
+        && isValidOptionalString(data, 'accessValidity', 80)
+        && (!('maxSeats' in data) || (data.maxSeats is number && data.maxSeats >= 0))
+        && isValidOptionalString(data, 'enrollmentDeadline', 40)
         && isValidString(data.duration, 1, 60)
         && isValidString(data.language, 1, 60)
         && isValidBoundedList(data, 'learningObjectives', 30)
         && isValidBoundedList(data, 'requirements', 30)
+        && isValidBoundedList(data, 'targetAudience', 20)
+        && isValidBoundedList(data, 'whatsIncluded', 20)
+        && isValidBoundedList(data, 'tags', 15)
         && isValidBoundedList(data, 'faqs', 30)
         && data.featured is bool
         && data.published is bool
@@ -174,6 +212,27 @@ service cloud.firestore {
         && (!( 'reviewCount' in data) || data.reviewCount is number)
         && isValidOptionalString(data, 'seoTitle', 180)
         && isValidOptionalString(data, 'seoDescription', 400)
+        && (!( 'isDemo' in data) || data.isDemo is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourseBundle(data) {
+      return data.keys().hasAll(['bundleId', 'title', 'slug', 'shortDescription', 'description', 'courseIds', 'originalPrice', 'bundlePrice', 'featured', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['bundleId', 'title', 'slug', 'shortDescription', 'description', 'thumbnail', 'courseIds', 'courseTitles', 'originalPrice', 'bundlePrice', 'featured', 'published', 'enrollmentCount', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.bundleId)
+        && isValidString(data.title, 3, 180)
+        && isValidString(data.slug, 3, 200)
+        && isValidString(data.shortDescription, 2, 400)
+        && isValidString(data.description, 2, 12000)
+        && isValidOptionalString(data, 'thumbnail', 1000)
+        && data.courseIds is list && data.courseIds.size() >= 2 && data.courseIds.size() <= 20
+        && isValidBoundedList(data, 'courseTitles', 20)
+        && data.originalPrice is number && data.originalPrice >= 0
+        && data.bundlePrice is number && data.bundlePrice >= 0 && data.bundlePrice <= data.originalPrice
+        && data.featured is bool
+        && data.published is bool
+        && (!( 'enrollmentCount' in data) || data.enrollmentCount is number)
         && (!( 'isDemo' in data) || data.isDemo is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -220,7 +279,7 @@ service cloud.firestore {
 
     function isValidEnrollment(data) {
       return data.keys().hasAll(['enrollmentId', 'studentId', 'courseId', 'orderId', 'paymentStatus', 'enrollmentStatus', 'progress', 'enrolledAt', 'updatedAt'])
-        && data.keys().hasOnly(['enrollmentId', 'studentId', 'studentName', 'courseId', 'courseTitle', 'orderId', 'paymentStatus', 'enrollmentStatus', 'progress', 'lastLessonId', 'enrolledAt', 'updatedAt'])
+        && data.keys().hasOnly(['enrollmentId', 'studentId', 'studentName', 'courseId', 'courseTitle', 'orderId', 'paymentStatus', 'enrollmentStatus', 'progress', 'lastLessonId', 'bundleId', 'enrolledAt', 'updatedAt'])
         && isValidCompositeId(data.enrollmentId)
         && isValidId(data.studentId)
         && isValidOptionalString(data, 'studentName', 120)
@@ -231,6 +290,7 @@ service cloud.firestore {
         && data.enrollmentStatus in ['active', 'suspended', 'completed']
         && data.progress is number && data.progress >= 0 && data.progress <= 100
         && isValidOptionalString(data, 'lastLessonId', 128)
+        && isValidOptionalString(data, 'bundleId', 128)
         && data.enrolledAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -248,7 +308,7 @@ service cloud.firestore {
 
     function isValidOrder(data) {
       return data.keys().hasAll(['orderId', 'studentId', 'studentName', 'studentEmail', 'items', 'subtotal', 'discount', 'tax', 'totalAmount', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orderId', 'studentId', 'studentName', 'studentEmail', 'studentMobile', 'billingAddress', 'items', 'subtotal', 'discount', 'tax', 'totalAmount', 'couponCode', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderId', 'studentId', 'studentName', 'studentEmail', 'studentMobile', 'billingAddress', 'items', 'subtotal', 'discount', 'tax', 'taxableAmount', 'gstRate', 'gstMode', 'gstEnabled', 'sellerGstin', 'sacCode', 'totalAmount', 'couponCode', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
         && isValidId(data.orderId)
         && isValidId(data.studentId)
         && isValidString(data.studentName, 2, 120)
@@ -259,6 +319,12 @@ service cloud.firestore {
         && data.subtotal is number && data.subtotal >= 0
         && data.discount is number && data.discount >= 0
         && data.tax is number && data.tax >= 0
+        && (!('taxableAmount' in data) || (data.taxableAmount is number && data.taxableAmount >= 0))
+        && (!('gstRate' in data) || (data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28))
+        && (!('gstMode' in data) || data.gstMode in ['inclusive', 'exclusive'])
+        && (!('gstEnabled' in data) || data.gstEnabled is bool)
+        && isValidOptionalString(data, 'sellerGstin', 20)
+        && isValidOptionalString(data, 'sacCode', 20)
         && data.totalAmount is number && data.totalAmount >= 0
         && isValidOptionalString(data, 'couponCode', 40)
         && data.paymentStatus in ['pending', 'paid', 'failed', 'cancelled', 'refunded']
@@ -275,7 +341,7 @@ service cloud.firestore {
         && isValidId(data.studentId)
         && isValidOptionalString(data, 'studentName', 120)
         && isValidOptionalString(data, 'courseNames', 500)
-        && data.gateway in ['razorpay', 'free', 'manual_upi', 'bank_transfer']
+        && data.gateway in ['razorpay', 'cashfree', 'enkash', 'payu', 'easebuzz', 'phonepe', 'instamojo', 'stripe', 'paytm', 'free', 'manual_upi', 'bank_transfer', 'custom']
         && isValidOptionalString(data, 'gatewayOrderId', 150)
         && isValidOptionalString(data, 'gatewayTransactionId', 150)
         && isValidOptionalString(data, 'paymentMethod', 60)
@@ -451,6 +517,15 @@ service cloud.firestore {
       return data.keys().hasAll(['settingsId', 'siteName', 'tagline', 'updatedAt'])
         && data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120
         && data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200
+        && (!('currency' in data) || isValidString(data.currency, 3, 10))
+        && (!('gstEnabled' in data) || data.gstEnabled is bool)
+        && (!('gstRate' in data) || (data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28))
+        && (!('gstMode' in data) || data.gstMode in ['inclusive', 'exclusive'])
+        && isValidOptionalString(data, 'gstin', 20)
+        && isValidOptionalString(data, 'gstLegalName', 160)
+        && isValidOptionalString(data, 'gstSacCode', 20)
+        && isValidOptionalString(data, 'gstState', 80)
+        && (!('maintenanceMode' in data) || data.maintenanceMode is bool)
         && data.updatedAt is timestamp;
     }
 
@@ -475,6 +550,74 @@ service cloud.firestore {
         && isValidString(data.resourceId, 1, 128)
         && isValidOptionalString(data, 'details', 1000)
         && data.timestamp is timestamp;
+    }
+
+    function isValidTutorial(data) {
+      return data.keys().hasAll(['tutorialId', 'title', 'slug', 'description', 'videoUrl', 'price', 'mentorName', 'mentorRole', 'mentorBio', 'duration', 'views', 'likes', 'tags', 'category', 'publishedDate', 'keyPoints', 'prerequisites', 'resources', 'published', 'featured', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['tutorialId', 'title', 'slug', 'description', 'thumbnailUrl', 'videoUrl', 'price', 'mentorName', 'mentorAvatarUrl', 'mentorRole', 'mentorBio', 'duration', 'views', 'likes', 'tags', 'category', 'publishedDate', 'keyPoints', 'prerequisites', 'resources', 'published', 'featured', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.tutorialId)
+        && isValidString(data.title, 3, 180)
+        && isValidString(data.slug, 3, 200)
+        && isValidString(data.description, 2, 6000)
+        && isValidOptionalString(data, 'thumbnailUrl', 1000)
+        && isValidString(data.videoUrl, 4, 1000)
+        && data.price is number && data.price >= 0
+        && isValidString(data.mentorName, 2, 120)
+        && isValidOptionalString(data, 'mentorAvatarUrl', 1000)
+        && isValidString(data.mentorRole, 2, 140)
+        && isValidString(data.mentorBio, 2, 2000)
+        && isValidString(data.duration, 1, 40)
+        && data.views is number && data.views >= 0
+        && data.likes is number && data.likes >= 0
+        && data.tags is list && data.tags.size() <= 10
+        && isValidString(data.category, 2, 80)
+        && isValidString(data.publishedDate, 2, 60)
+        && data.keyPoints is list && data.keyPoints.size() <= 20
+        && data.prerequisites is list && data.prerequisites.size() <= 20
+        && data.resources is list && data.resources.size() <= 15
+        && data.published is bool
+        && data.featured is bool
+        && (!( 'isDemo' in data) || data.isDemo is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolFeePayment(data) {
+      return data.keys().hasAll(['feePaymentId', 'schoolId', 'schoolName', 'studentUniqueID', 'studentName', 'classGrade', 'feeTerm', 'parentMobile', 'dateOfBirth', 'tuitionFee', 'activityFee', 'totalAmount', 'paymentMethod', 'transactionRef', 'status', 'createdAt'])
+        && data.keys().hasOnly(['feePaymentId', 'schoolId', 'schoolName', 'studentUniqueID', 'studentName', 'classGrade', 'feeTerm', 'parentMobile', 'dateOfBirth', 'tuitionFee', 'activityFee', 'totalAmount', 'paymentMethod', 'transactionRef', 'status', 'userId', 'createdAt'])
+        && isValidId(data.feePaymentId)
+        && isValidString(data.schoolId, 2, 128)
+        && isValidString(data.schoolName, 2, 180)
+        && isValidString(data.studentUniqueID, 3, 64)
+        && isValidString(data.studentName, 2, 120)
+        && isValidString(data.classGrade, 1, 40)
+        && isValidString(data.feeTerm, 2, 80)
+        && isValidString(data.parentMobile, 6, 24)
+        && isValidString(data.dateOfBirth, 4, 32)
+        && data.tuitionFee is number && data.tuitionFee >= 0
+        && data.activityFee is number && data.activityFee >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.paymentMethod in ['upi', 'card', 'netbanking']
+        && isValidString(data.transactionRef, 3, 120)
+        && data.status in ['paid', 'pending', 'failed']
+        && isValidOptionalString(data, 'userId', 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidJobApplication(data) {
+      return data.keys().hasAll(['applicationId', 'jobId', 'jobTitle', 'department', 'fullName', 'email', 'phone', 'resumeUrl', 'coverLetter', 'status', 'createdAt'])
+        && data.keys().hasOnly(['applicationId', 'jobId', 'jobTitle', 'department', 'fullName', 'email', 'phone', 'resumeUrl', 'coverLetter', 'status', 'createdAt'])
+        && isValidId(data.applicationId)
+        && isValidString(data.jobId, 2, 128)
+        && isValidString(data.jobTitle, 2, 180)
+        && isValidString(data.department, 2, 120)
+        && isValidString(data.fullName, 2, 120)
+        && isValidString(data.email, 3, 254)
+        && isValidString(data.phone, 6, 24)
+        && isValidString(data.resumeUrl, 2, 1000)
+        && isValidString(data.coverLetter, 2, 3000)
+        && data.status in ['submitted', 'reviewed', 'shortlisted', 'rejected']
+        && data.createdAt is timestamp;
     }
 
     // 4. Collection Rules
@@ -519,7 +662,7 @@ service cloud.firestore {
       allow create: if isValidId(instructorId) && isAdmin() && isValidInstructor(incoming()) && incoming().instructorId == instructorId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(instructorId) && isValidInstructor(incoming()) && incoming().instructorId == existing().instructorId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
         isAdmin() ||
-        (isSignedIn() && existing().uid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['photo', 'qualification', 'specialization', 'biography', 'updatedAt']))
+        (isSignedIn() && existing().uid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['photo', 'qualification', 'specialization', 'biography', 'payoutAccountName', 'payoutUpiId', 'payoutBankDetails', 'updatedAt']))
       );
       allow delete: if isValidId(instructorId) && isAdmin();
     }
@@ -530,15 +673,23 @@ service cloud.firestore {
       allow create: if isValidId(courseId) && isCourseManager() && isValidCourse(incoming()) && incoming().courseId == courseId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(courseId) && isValidCourse(incoming()) && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
         isCourseManager() ||
-        (isSignedIn() && existing().instructorUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['shortDescription', 'description', 'learningObjectives', 'requirements', 'faqs', 'updatedAt']))
+        (isSignedIn() && existing().instructorUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['subtitle', 'shortDescription', 'description', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'updatedAt']))
       );
       allow delete: if isValidId(courseId) && isAdmin();
+    }
+
+    match /courseBundles/{bundleId} {
+      allow get: if isValidId(bundleId) && (existing().published == true || isStaff());
+      allow list: if resource.data.published == true || isStaff();
+      allow create: if isValidId(bundleId) && isCourseManager() && isValidCourseBundle(incoming()) && incoming().bundleId == bundleId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(bundleId) && isCourseManager() && isValidCourseBundle(incoming()) && incoming().bundleId == existing().bundleId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(bundleId) && isAdmin();
     }
 
     match /chapters/{chapterId} {
       allow get: if isValidId(chapterId);
       allow list: if resource.data.courseId is string;
-      allow create: if isValidId(chapterId) && isStaff() && isValidChapter(incoming()) && incoming().chapterId == chapterId && exists(/databases/$(database)/documents/courses/$(incoming().courseId)) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow create: if isValidId(chapterId) && isStaff() && isValidChapter(incoming()) && incoming().chapterId == chapterId && (exists(/databases/$(database)/documents/courses/$(incoming().courseId)) || existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId))) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(chapterId) && isStaff() && isValidChapter(incoming()) && incoming().chapterId == existing().chapterId && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isValidId(chapterId) && isCourseManager();
     }
@@ -546,7 +697,7 @@ service cloud.firestore {
     match /lessons/{lessonId} {
       allow get: if isValidId(lessonId) && (existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff();
-      allow create: if isValidId(lessonId) && isStaff() && isValidLesson(incoming()) && incoming().lessonId == lessonId && exists(/databases/$(database)/documents/courses/$(incoming().courseId)) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow create: if isValidId(lessonId) && isStaff() && isValidLesson(incoming()) && incoming().lessonId == lessonId && (exists(/databases/$(database)/documents/courses/$(incoming().courseId)) || existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId))) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(lessonId) && isStaff() && isValidLesson(incoming()) && incoming().lessonId == existing().lessonId && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isValidId(lessonId) && isCourseManager();
     }
@@ -569,8 +720,13 @@ service cloud.firestore {
           enrollmentId == (request.auth.uid + '_' + incoming().courseId) &&
           incoming().paymentStatus == 'free' &&
           incoming().enrollmentStatus == 'active' &&
-          incoming().progress == 0 &&
-          get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.discountedPrice == 0
+          incoming().progress == 0 && (
+            get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.discountedPrice == 0 ||
+            ('bundleId' in incoming() &&
+              get(/databases/$(database)/documents/courseBundles/$(incoming().bundleId)).data.published == true &&
+              get(/databases/$(database)/documents/courseBundles/$(incoming().bundleId)).data.bundlePrice == 0 &&
+              incoming().courseId in get(/databases/$(database)/documents/courseBundles/$(incoming().bundleId)).data.courseIds)
+          )
         )
       );
       allow update: if isValidCompositeId(enrollmentId) && isSignedIn() && isValidEnrollment(incoming()) && incoming().enrollmentId == existing().enrollmentId && incoming().studentId == existing().studentId && incoming().courseId == existing().courseId && incoming().enrolledAt == existing().enrolledAt && incoming().updatedAt == request.time && (
@@ -607,7 +763,7 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
       allow create: if isValidId(paymentId) && isSignedIn() && isValidPayment(incoming()) && incoming().paymentId == paymentId && incoming().createdAt == request.time && (
         isAdmin() ||
-        (incoming().studentId == request.auth.uid && incoming().status == 'pending' && incoming().gateway in ['razorpay', 'manual_upi', 'bank_transfer']) ||
+        (incoming().studentId == request.auth.uid && incoming().status == 'pending' && incoming().gateway in ['razorpay', 'cashfree', 'enkash', 'payu', 'easebuzz', 'phonepe', 'instamojo', 'stripe', 'paytm', 'manual_upi', 'bank_transfer', 'custom']) ||
         (incoming().studentId == request.auth.uid && incoming().gateway == 'free' && incoming().amount == 0 && incoming().status == 'paid')
       );
       allow update: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming()) && incoming().paymentId == existing().paymentId && incoming().orderId == existing().orderId && incoming().studentId == existing().studentId && incoming().createdAt == existing().createdAt;
@@ -633,7 +789,7 @@ service cloud.firestore {
     match /assignments/{assignmentId} {
       allow get: if isValidId(assignmentId) && (isStaff() || (existing().published == true && isEnrolled(existing().courseId)));
       allow list: if isStaff() || (isSignedIn() && resource.data.published == true && isEnrolled(resource.data.courseId));
-      allow create: if isValidId(assignmentId) && isStaff() && isValidAssignment(incoming()) && incoming().assignmentId == assignmentId && exists(/databases/$(database)/documents/courses/$(incoming().courseId)) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow create: if isValidId(assignmentId) && isStaff() && isValidAssignment(incoming()) && incoming().assignmentId == assignmentId && (exists(/databases/$(database)/documents/courses/$(incoming().courseId)) || existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId))) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(assignmentId) && isStaff() && isValidAssignment(incoming()) && incoming().assignmentId == existing().assignmentId && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isValidId(assignmentId) && isCourseManager();
     }
@@ -725,6 +881,43 @@ service cloud.firestore {
       allow create: if isValidId(statsId) && isAdmin() && isValidPublicStats(incoming()) && incoming().statsId == statsId && incoming().updatedAt == request.time;
       allow update: if isValidId(statsId) && isAdmin() && isValidPublicStats(incoming()) && incoming().statsId == existing().statsId && incoming().updatedAt == request.time;
       allow delete: if false;
+    }
+
+    match /tutorials/{tutorialId} {
+      allow get: if isValidId(tutorialId) && (existing().published == true || isStaff());
+      allow list: if resource.data.published == true || isStaff();
+      allow create: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == tutorialId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == existing().tutorialId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(tutorialId) && isAdmin();
+    }
+
+    match /feePayments/{feePaymentId} {
+      allow get: if isValidId(feePaymentId) && (isStaff() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(feePaymentId) && isValidSchoolFeePayment(incoming()) && incoming().feePaymentId == feePaymentId && incoming().status == 'paid' && incoming().createdAt == request.time && ((!('userId' in incoming()) || incoming().userId == '') || (isSignedIn() && incoming().userId == request.auth.uid));
+      allow update: if isValidId(feePaymentId) && isAdmin() && isValidSchoolFeePayment(incoming()) && incoming().feePaymentId == existing().feePaymentId && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(feePaymentId) && isSuperAdmin();
+    }
+
+    match /jobApplications/{applicationId} {
+      allow get: if isValidId(applicationId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(applicationId) && isValidJobApplication(incoming()) && incoming().applicationId == applicationId && incoming().status == 'submitted' && incoming().createdAt == request.time;
+      allow update: if isValidId(applicationId) && isStaff() && isValidJobApplication(incoming()) && incoming().applicationId == existing().applicationId && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(applicationId) && isAdmin();
+    }
+
+    match /instructorPayouts/{payoutId} {
+      allow get: if isValidId(payoutId) && (isAdmin() || (isSignedIn() && (existing().instructorUid == request.auth.uid || existing().requestedByUid == request.auth.uid)));
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.instructorUid == request.auth.uid || resource.data.requestedByUid == request.auth.uid));
+      allow create: if isValidId(payoutId) && isSignedIn() && isValidInstructorPayout(incoming()) && incoming().payoutId == payoutId && incoming().requestedByUid == request.auth.uid && exists(/databases/$(database)/documents/instructors/$(incoming().instructorId)) && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (incoming().requestedByRole == 'instructor' && incoming().status == 'requested' && incoming().instructorUid == request.auth.uid && get(/databases/$(database)/documents/instructors/$(incoming().instructorId)).data.uid == request.auth.uid)
+      );
+      allow update: if isValidId(payoutId) && isAdmin() && isValidInstructorPayout(incoming()) && incoming().payoutId == existing().payoutId && incoming().instructorId == existing().instructorId && incoming().requestedByUid == existing().requestedByUid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        !(existing().status in ['paid', 'rejected']) || isSuperAdmin()
+      );
+      allow delete: if isValidId(payoutId) && isSuperAdmin();
     }
 
     match /auditLogs/{logId} {

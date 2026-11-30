@@ -547,6 +547,10 @@ export async function enrollInFreeCourse(params: {
       subtotal: 0,
       discount: 0,
       tax: 0,
+      taxableAmount: 0,
+      gstRate: 0,
+      gstMode: 'inclusive',
+      gstEnabled: false,
       totalAmount: 0,
       paymentStatus: 'paid',
       orderStatus: 'completed',
@@ -621,6 +625,10 @@ export async function enrollInFreeBundle(params: {
       subtotal: 0,
       discount: 0,
       tax: 0,
+      taxableAmount: 0,
+      gstRate: 0,
+      gstMode: 'inclusive',
+      gstEnabled: false,
       totalAmount: 0,
       paymentStatus: 'paid',
       orderStatus: 'completed',
@@ -767,6 +775,12 @@ export async function createPendingOrderAndPayment(params: {
   subtotal: number;
   discount: number;
   tax: number;
+  taxableAmount?: number;
+  gstRate?: number;
+  gstMode?: 'inclusive' | 'exclusive';
+  gstEnabled?: boolean;
+  sellerGstin?: string;
+  sacCode?: string;
   totalAmount: number;
   couponCode?: string;
   gateway: PaymentGatewayProvider;
@@ -787,6 +801,12 @@ export async function createPendingOrderAndPayment(params: {
       subtotal: params.subtotal,
       discount: params.discount,
       tax: params.tax,
+      ...(typeof params.taxableAmount === 'number' ? { taxableAmount: params.taxableAmount } : {}),
+      ...(typeof params.gstRate === 'number' ? { gstRate: params.gstRate } : {}),
+      ...(params.gstMode ? { gstMode: params.gstMode } : {}),
+      ...(typeof params.gstEnabled === 'boolean' ? { gstEnabled: params.gstEnabled } : {}),
+      ...(params.sellerGstin ? { sellerGstin: params.sellerGstin.trim().toUpperCase().slice(0, 20) } : {}),
+      ...(params.sacCode ? { sacCode: params.sacCode.trim().slice(0, 20) } : {}),
       totalAmount: params.totalAmount,
       couponCode: params.couponCode || '',
       paymentStatus: 'pending',

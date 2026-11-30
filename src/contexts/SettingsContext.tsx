@@ -150,6 +150,17 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
             ...(remote.socialLinks || {}),
           },
           socialPlatforms: normalizeSocialPlatforms(remote),
+          gstEnabled: remote.gstEnabled !== false,
+          gstRate:
+            typeof remote.gstRate === 'number' && Number.isFinite(remote.gstRate)
+              ? Math.min(28, Math.max(0, remote.gstRate))
+              : DEFAULT_WEBSITE_SETTINGS.gstRate,
+          gstMode: remote.gstMode === 'exclusive' ? 'exclusive' : 'inclusive',
+          gstin: typeof remote.gstin === 'string' ? remote.gstin.trim().toUpperCase() : '',
+          gstLegalName:
+            remote.gstLegalName?.trim() || DEFAULT_WEBSITE_SETTINGS.gstLegalName,
+          gstSacCode: remote.gstSacCode?.trim() || DEFAULT_WEBSITE_SETTINGS.gstSacCode,
+          gstState: remote.gstState?.trim() || DEFAULT_WEBSITE_SETTINGS.gstState,
           certificateSettings: {
             ...DEFAULT_WEBSITE_SETTINGS.certificateSettings,
             ...(remote.certificateSettings || {}),

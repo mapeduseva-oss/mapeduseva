@@ -184,7 +184,7 @@ export function StudentOrdersPage() {
                     <td className="py-3 px-4 text-right">
                       <button
                         type="button"
-                        onClick={() => generateInvoicePdf(ord, settings.siteName)}
+                        onClick={() => generateInvoicePdf(ord, settings.siteName, settings)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
                       >
                         <Download className="w-3.5 h-3.5" />

@@ -28,6 +28,7 @@ import {
   validateCouponByCode,
 } from '../../services/firestoreService';
 import {
+  calculateOrderGst,
   formatINR,
   getPaymentGatewayConfig,
   type RazorpayConfigResponse,
@@ -252,13 +253,18 @@ export function CheckoutPage() {
         : Math.min(subtotal, appliedCoupon.discountValue);
   }
   const discountedBase = Math.max(0, subtotal - discount);
-  const gstRate = settings.gstRate || 0;
-  const tax =
-    discountedBase > 0 && gstRate > 0
-      ? Math.round((discountedBase * gstRate) / (100 + gstRate))
-      : 0;
-  const taxableValue = Math.max(0, discountedBase - tax);
-  const totalAmount = discountedBase;
+  const gstCalc = calculateOrderGst({
+    discountedBase,
+    gstEnabled: settings.gstEnabled,
+    gstRate: settings.gstRate,
+    gstMode: settings.gstMode,
+  });
+  const gstEnabled = gstCalc.gstEnabled;
+  const gstRate = gstCalc.gstRate;
+  const gstMode = gstCalc.gstMode;
+  const tax = gstCalc.tax;
+  const taxableValue = gstCalc.taxableAmount;
+  const totalAmount = gstCalc.totalAmount;
 
   const formattedBillingAddress = [
     streetAddress.trim(),
@@ -370,6 +376,10 @@ export function CheckoutPage() {
           subtotal,
           discount,
           tax: 0,
+          taxableAmount: 0,
+          gstRate: 0,
+          gstMode: 'inclusive',
+          gstEnabled: false,
           totalAmount: 0,
           couponCode: appliedCoupon?.code || '',
           paymentStatus: 'paid',
@@ -868,27 +878,35 @@ export function CheckoutPage() {
                     </div>
                   )}
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Subtotal (Incl. GST)</span>
+                    <span>
+                      {gstEnabled && tax > 0 && gstMode === 'inclusive'
+                        ? 'Subtotal (Incl. GST)'
+                        : 'Subtotal'}
+                    </span>
                     <span>{formatINR(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                     <span>Coupon Discount</span>
                     <span>- {formatINR(discount)}</span>
                   </div>
-                  {gstRate > 0 && totalAmount > 0 && (
+                  {gstEnabled && gstRate > 0 && tax > 0 && (
                     <>
                       <div className="flex justify-between text-slate-500 dark:text-slate-400 text-xs">
                         <span>Taxable Value</span>
                         <span>{formatINR(taxableValue)}</span>
                       </div>
                       <div className="flex justify-between text-slate-500 dark:text-slate-400 text-xs">
-                        <span>Included GST ({gstRate}%)</span>
+                        <span>
+                          {gstMode === 'exclusive'
+                            ? `Added GST (${gstRate}%)`
+                            : `Included GST (${gstRate}%)`}
+                        </span>
                         <span>{formatINR(tax)}</span>
                       </div>
                     </>
                   )}
                   <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-3 border-t border-slate-200 dark:border-slate-800">
-                    <span>Total Payable (Incl. GST)</span>
+                    <span>{tax > 0 ? 'Total Payable (Incl. GST)' : 'Total Payable'}</span>
                     <span>{formatINR(totalAmount)}</span>
                   </div>
                 </div>

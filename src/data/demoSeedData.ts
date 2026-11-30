@@ -411,7 +411,13 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
   seoDescription:
     'Learn Today, Lead Tomorrow. Explore structured courses across Competitive Exams, Banking, Web Development, Data Science, and AI.',
   currency: 'INR',
+  gstEnabled: true,
   gstRate: 18,
+  gstMode: 'inclusive',
+  gstin: '',
+  gstLegalName: 'M.A.P. Enterprises',
+  gstSacCode: '999293',
+  gstState: 'Uttar Pradesh',
   certificateSettings: {
     signerName: 'Dr. Arvind Raghavan',
     signerTitle: "Academic Director, Professional's Academy",

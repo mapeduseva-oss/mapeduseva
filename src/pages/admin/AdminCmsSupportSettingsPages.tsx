@@ -43,6 +43,7 @@ import {
   updateJobApplicationStatus,
   updateSupportTicket,
 } from '../../services/firestoreService';
+import { calculateOrderGst, formatINR } from '../../services/paymentService';
 import { uploadFileToStorage } from '../../services/storageService';
 import {
   SOCIAL_PLATFORM_OPTIONS,
@@ -1825,7 +1826,15 @@ export function AdminSettingsPage() {
   const [address, setAddress] = useState(settings.address);
   const [mapLat, setMapLat] = useState(settings.mapLat);
   const [mapLng, setMapLng] = useState(settings.mapLng);
+  const [gstEnabled, setGstEnabled] = useState(settings.gstEnabled !== false);
   const [gstRate, setGstRate] = useState(settings.gstRate);
+  const [gstMode, setGstMode] = useState<'inclusive' | 'exclusive'>(
+    settings.gstMode === 'exclusive' ? 'exclusive' : 'inclusive'
+  );
+  const [gstin, setGstin] = useState(settings.gstin || '');
+  const [gstLegalName, setGstLegalName] = useState(settings.gstLegalName || 'M.A.P. Enterprises');
+  const [gstSacCode, setGstSacCode] = useState(settings.gstSacCode || '999293');
+  const [gstState, setGstState] = useState(settings.gstState || 'Uttar Pradesh');
   const [signerName, setSignerName] = useState(settings.certificateSettings.signerName);
   const [signerTitle, setSignerTitle] = useState(settings.certificateSettings.signerTitle);
   const [minCompletionPercent, setMinCompletionPercent] = useState(
@@ -1841,6 +1850,7 @@ export function AdminSettingsPage() {
     settings.paymentGateways || []
   );
   const [socialError, setSocialError] = useState('');
+  const [gstError, setGstError] = useState('');
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -1855,7 +1865,13 @@ export function AdminSettingsPage() {
     setAddress(settings.address);
     setMapLat(settings.mapLat);
     setMapLng(settings.mapLng);
+    setGstEnabled(settings.gstEnabled !== false);
     setGstRate(settings.gstRate);
+    setGstMode(settings.gstMode === 'exclusive' ? 'exclusive' : 'inclusive');
+    setGstin(settings.gstin || '');
+    setGstLegalName(settings.gstLegalName || 'M.A.P. Enterprises');
+    setGstSacCode(settings.gstSacCode || '999293');
+    setGstState(settings.gstState || 'Uttar Pradesh');
     setSignerName(settings.certificateSettings.signerName);
     setSignerTitle(settings.certificateSettings.signerTitle);
     setMinCompletionPercent(settings.certificateSettings.minCompletionPercent);
@@ -1999,6 +2015,14 @@ export function AdminSettingsPage() {
         isDemo: Boolean(t.isDemo),
       }));
 
+    setGstError('');
+    const normalizedGstin = gstin.trim().toUpperCase();
+    if (normalizedGstin && !/^[0-9A-Z]{15}$/.test(normalizedGstin)) {
+      setGstError('GSTIN must be exactly 15 alphanumeric characters (or leave blank if unregistered).');
+      return;
+    }
+    const clampedGstRate = Math.min(28, Math.max(0, Number(gstRate) || 0));
+
     await saveWebsiteSettings({
       siteName: siteName.trim(),
       tagline: tagline.trim(),
@@ -2011,7 +2035,13 @@ export function AdminSettingsPage() {
       address: address.trim(),
       mapLat: Number(mapLat),
       mapLng: Number(mapLng),
-      gstRate: Number(gstRate),
+      gstEnabled,
+      gstRate: clampedGstRate,
+      gstMode,
+      gstin: normalizedGstin.slice(0, 20),
+      gstLegalName: gstLegalName.trim().slice(0, 160),
+      gstSacCode: gstSacCode.trim().slice(0, 20),
+      gstState: gstState.trim().slice(0, 80),
       socialLinks: syncedSocialLinks,
       socialPlatforms: cleanedPlatforms,
       partners: cleanedPartners,
@@ -2127,16 +2157,172 @@ export function AdminSettingsPage() {
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
           </div>
-          <div>
-            <label className="block font-semibold mb-1">GST Tax Rate (%)</label>
-            <input
-              type="number"
-              min={0}
-              max={28}
-              value={gstRate}
-              onChange={(e) => setGstRate(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-            />
+
+          <div className="md:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-bold text-slate-900 dark:text-white text-sm">
+                  GST Charges &amp; Tax Invoice Settings
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Configure how GST is calculated across courses, checkout, and downloadable PDF invoices.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={gstEnabled}
+                  onChange={(e) => setGstEnabled(e.target.checked)}
+                  className="rounded border-slate-300 text-[#1D4ED8]"
+                />
+                Enable GST Charges
+              </label>
+            </div>
+
+            {gstError && (
+              <p className="text-xs font-semibold text-red-600 dark:text-red-400">{gstError}</p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold">GST Rate (%)</label>
+                  <div className="flex items-center gap-1">
+                    {[0, 5, 12, 18, 28].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={!gstEnabled}
+                        onClick={() => setGstRate(preset)}
+                        className={`px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors ${
+                          gstRate === preset
+                            ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                            : 'border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800'
+                        } disabled:opacity-40`}
+                      >
+                        {preset}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  max={28}
+                  step="0.5"
+                  disabled={!gstEnabled}
+                  value={gstRate}
+                  onChange={(e) =>
+                    setGstRate(Math.min(28, Math.max(0, Number(e.target.value) || 0)))
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-50"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">GST Calculation Mode</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!gstEnabled}
+                    onClick={() => setGstMode('inclusive')}
+                    className={`px-3 py-2 rounded-lg border text-left transition-colors ${
+                      gstMode === 'inclusive'
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8]/10 text-[#1D4ED8] dark:text-blue-300 font-bold'
+                        : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950'
+                    } disabled:opacity-50`}
+                  >
+                    Inclusive (In Price)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!gstEnabled}
+                    onClick={() => setGstMode('exclusive')}
+                    className={`px-3 py-2 rounded-lg border text-left transition-colors ${
+                      gstMode === 'exclusive'
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8]/10 text-[#1D4ED8] dark:text-blue-300 font-bold'
+                        : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950'
+                    } disabled:opacity-50`}
+                  >
+                    Exclusive (+ Extra)
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Legal Entity Name (for Invoice)</label>
+                <input
+                  maxLength={160}
+                  value={gstLegalName}
+                  onChange={(e) => setGstLegalName(e.target.value)}
+                  placeholder="e.g. M.A.P. Enterprises"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Seller GSTIN (Optional, 15 chars)</label>
+                <input
+                  maxLength={15}
+                  value={gstin}
+                  onChange={(e) => {
+                    setGstError('');
+                    setGstin(e.target.value.toUpperCase());
+                  }}
+                  placeholder="e.g. 09AABCM1234A1Z5"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono uppercase"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">SAC Code (Education Services)</label>
+                <input
+                  maxLength={20}
+                  value={gstSacCode}
+                  onChange={(e) => setGstSacCode(e.target.value)}
+                  placeholder="999293"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Place of Supply / State</label>
+                <input
+                  maxLength={80}
+                  value={gstState}
+                  onChange={(e) => setGstState(e.target.value)}
+                  placeholder="Uttar Pradesh"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+
+            {(() => {
+              const preview = calculateOrderGst({
+                discountedBase: 1000,
+                gstEnabled,
+                gstRate,
+                gstMode,
+              });
+              return (
+                <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-[11px] tabular-nums">
+                  <span className="font-semibold text-slate-600 dark:text-slate-300">
+                    Live Preview (₹1,000 Course Price):
+                  </span>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span>
+                      Taxable Value: <strong>{formatINR(preview.taxableAmount)}</strong>
+                    </span>
+                    <span>
+                      GST ({preview.gstRate}%): <strong>{formatINR(preview.tax)}</strong>
+                    </span>
+                    <span className="text-[#1D4ED8] dark:text-blue-400">
+                      Total Payable: <strong>{formatINR(preview.totalAmount)}</strong>
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="md:col-span-2">

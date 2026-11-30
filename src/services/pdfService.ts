@@ -125,7 +125,21 @@ export async function generateCertificatePdf(
   doc.save(`${cert.certificateNumber}.pdf`);
 }
 
-export function generateInvoicePdf(order: Order, siteName = "Professional's Academy"): void {
+export interface InvoiceGstMetadata {
+  gstEnabled?: boolean;
+  gstRate?: number;
+  gstMode?: 'inclusive' | 'exclusive';
+  gstin?: string;
+  gstLegalName?: string;
+  gstSacCode?: string;
+  gstState?: string;
+}
+
+export function generateInvoicePdf(
+  order: Order,
+  siteName = "Professional's Academy",
+  gstMeta?: InvoiceGstMetadata
+): void {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -133,20 +147,37 @@ export function generateInvoicePdf(order: Order, siteName = "Professional's Acad
   });
 
   doc.setFillColor(11, 31, 58);
-  doc.rect(0, 0, 210, 36, 'F');
+  doc.rect(0, 0, 210, 38, 'F');
+
+  const legalName = gstMeta?.gstLegalName?.trim() || 'M.A.P. Enterprises';
+  const sellerGstin = (order.sellerGstin || gstMeta?.gstin || '').trim();
+  const sacCode = (order.sacCode || gstMeta?.gstSacCode || '999293').trim();
+  const placeOfSupply = gstMeta?.gstState?.trim() || '';
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.text(siteName.toUpperCase(), 16, 18);
+  doc.setFontSize(17);
+  doc.text(siteName.toUpperCase(), 16, 16);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.text('TAX INVOICE & ENROLLMENT RECEIPT', 16, 26);
+  doc.setFontSize(9.5);
+  doc.text(`TAX INVOICE & ENROLLMENT RECEIPT · ${legalName}`, 16, 23);
+  doc.setFontSize(8.5);
+  doc.text(
+    [
+      sellerGstin ? `GSTIN: ${sellerGstin}` : null,
+      sacCode ? `SAC: ${sacCode}` : null,
+      placeOfSupply ? `Place of Supply: ${placeOfSupply}` : null,
+    ]
+      .filter(Boolean)
+      .join('  |  '),
+    16,
+    30
+  );
 
   doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.text(`Invoice / Order ID: ${order.orderId}`, 16, 50);
+  doc.text(`Invoice / Order ID: ${order.orderId}`, 16, 52);
 
   const dateStr = order.createdAt?.toDate
     ? order.createdAt.toDate().toLocaleDateString('en-IN')
@@ -154,23 +185,23 @@ export function generateInvoicePdf(order: Order, siteName = "Professional's Acad
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text(`Date: ${dateStr}`, 16, 56);
-  doc.text(`Payment Status: ${order.paymentStatus.toUpperCase()}`, 16, 62);
+  doc.text(`Date: ${dateStr}`, 16, 58);
+  doc.text(`Payment Status: ${order.paymentStatus.toUpperCase()}`, 16, 64);
 
   // Billed To
   doc.setFont('helvetica', 'bold');
-  doc.text('Billed To:', 125, 50);
+  doc.text('Billed To:', 125, 52);
   doc.setFont('helvetica', 'normal');
-  doc.text(order.studentName, 125, 56);
-  doc.text(order.studentEmail, 125, 62);
-  if (order.studentMobile) doc.text(`Mobile: ${order.studentMobile}`, 125, 68);
+  doc.text(order.studentName, 125, 58);
+  doc.text(order.studentEmail, 125, 64);
+  if (order.studentMobile) doc.text(`Mobile: ${order.studentMobile}`, 125, 70);
   if (order.billingAddress) {
     const addr = doc.splitTextToSize(order.billingAddress, 68);
-    doc.text(addr, 125, 74);
+    doc.text(addr, 125, 76);
   }
 
   // Table header
-  let y = 96;
+  let y = 98;
   doc.setFillColor(241, 245, 249);
   doc.rect(16, y, 178, 9, 'F');
   doc.setFont('helvetica', 'bold');
@@ -192,40 +223,58 @@ export function generateInvoicePdf(order: Order, siteName = "Professional's Acad
   y += 8;
 
   const netAfterDiscount = Math.max(0, order.subtotal - order.discount);
-  const isInclusiveOrder = order.totalAmount <= netAfterDiscount;
+  const resolvedMode =
+    order.gstMode || (order.totalAmount > netAfterDiscount ? 'exclusive' : 'inclusive');
+  const isInclusiveOrder = resolvedMode === 'inclusive';
+  const resolvedRate =
+    typeof order.gstRate === 'number'
+      ? order.gstRate
+      : typeof gstMeta?.gstRate === 'number' && order.tax > 0
+      ? gstMeta.gstRate
+      : undefined;
+  const gstLabelSuffix = typeof resolvedRate === 'number' && resolvedRate > 0 ? ` (${resolvedRate}%)` : '';
 
-  doc.text(isInclusiveOrder ? 'Subtotal (Incl. GST):' : 'Subtotal:', 132, y);
+  doc.text(isInclusiveOrder && order.tax > 0 ? 'Subtotal (Incl. GST):' : 'Subtotal:', 126, y);
   doc.text(`INR ${order.subtotal.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
   y += 7;
 
-  doc.text('Discount:', 132, y);
+  doc.text('Discount:', 126, y);
   doc.text(`- INR ${order.discount.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
   y += 7;
 
-  if (isInclusiveOrder && order.tax > 0) {
-    const taxableValue = Math.max(0, order.totalAmount - order.tax);
-    doc.text('Taxable Value:', 132, y);
+  if (order.tax > 0) {
+    const taxableValue =
+      typeof order.taxableAmount === 'number'
+        ? order.taxableAmount
+        : isInclusiveOrder
+        ? Math.max(0, order.totalAmount - order.tax)
+        : netAfterDiscount;
+    doc.text('Taxable Value:', 126, y);
     doc.text(`INR ${taxableValue.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
     y += 7;
-    doc.text('Included GST / Tax:', 132, y);
+    doc.text(
+      `${isInclusiveOrder ? 'Included GST' : 'Added GST'}${gstLabelSuffix}:`,
+      126,
+      y
+    );
     doc.text(`INR ${order.tax.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
     y += 9;
   } else {
-    doc.text('GST / Tax:', 132, y);
-    doc.text(`INR ${order.tax.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
+    doc.text('GST / Tax:', 126, y);
+    doc.text('INR 0', 188, y, { align: 'right' });
     y += 9;
   }
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.text(isInclusiveOrder ? 'Total Paid (Incl. GST):' : 'Total Paid:', 132, y);
+  doc.text(order.tax > 0 ? 'Total Paid (Incl. GST):' : 'Total Paid:', 126, y);
   doc.text(`INR ${order.totalAmount.toLocaleString('en-IN')}`, 188, y, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    "This is a computer-generated invoice issued by Professional's Academy.",
+    `This is a computer-generated invoice issued by ${siteName} (${legalName}).`,
     105,
     278,
     { align: 'center' }
