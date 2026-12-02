@@ -470,8 +470,11 @@ export function ForgotPasswordPage() {
             Enter your registered email address to receive a Firebase password reset link.
           </p>
           {msg && (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-xs text-emerald-700 dark:text-emerald-300">
-              {msg}
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-xs text-emerald-700 dark:text-emerald-300 space-y-1.5">
+              <p>{msg}</p>
+              <Link to="/reset-password" className="inline-block font-semibold underline">
+                Open Password Reset Portal
+              </Link>
             </div>
           )}
           {error && (
@@ -496,9 +499,14 @@ export function ForgotPasswordPage() {
               {loading ? 'Sending...' : 'Send Reset Link'}
             </button>
           </form>
-          <Link to="/login" className="block text-center text-xs text-[#1D4ED8] hover:underline">
-            Back to Sign In
-          </Link>
+          <div className="flex items-center justify-between text-xs">
+            <Link to="/login" className="text-[#1D4ED8] hover:underline">
+              Back to Sign In
+            </Link>
+            <Link to="/reset-password" className="text-slate-500 hover:text-[#1D4ED8] hover:underline">
+              Have a reset link?
+            </Link>
+          </div>
         </div>
       </div>
     </PublicLayout>

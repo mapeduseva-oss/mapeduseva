@@ -612,6 +612,18 @@
             }
           }
         },
+        "tutorialsSectionTitle": { "type": "string", "maxLength": 200 },
+        "tutorialsSectionSubtitle": { "type": "string", "maxLength": 500 },
+        "whyChooseSectionTitle": { "type": "string", "maxLength": 200 },
+        "whyChooseSectionSubtitle": { "type": "string", "maxLength": 500 },
+        "whyChooseCards": { "type": "array" },
+        "learningJourneyTitle": { "type": "string", "maxLength": 200 },
+        "learningJourneySubtitle": { "type": "string", "maxLength": 500 },
+        "learningPathSteps": { "type": "array" },
+        "welcomeEmailEnabled": { "type": "boolean" },
+        "welcomeEmailFrom": { "type": "string", "maxLength": 254 },
+        "welcomeEmailSubject": { "type": "string", "maxLength": 200 },
+        "welcomeEmailBody": { "type": "string", "maxLength": 3000 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["settingsId", "siteName", "tagline", "updatedAt"]
@@ -722,6 +734,43 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["applicationId", "jobId", "jobTitle", "department", "fullName", "email", "phone", "resumeUrl", "coverLetter", "status", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Platform-wide user and system activity log.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 254 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["auth", "enrollment", "tutorial", "payment", "support", "admin", "email"] },
+        "resourceType": { "type": "string", "maxLength": 80 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "action", "category", "timestamp"]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Transactional email dispatch and queue record (welcome & notifications).",
+      "type": "object",
+      "properties": {
+        "emailId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "recipientEmail": { "type": "string", "maxLength": 254 },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "fromEmail": { "type": "string", "maxLength": 254 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "type": { "type": "string", "enum": ["welcome", "password_reset", "notification"] },
+        "status": { "type": "string", "enum": ["sent", "queued", "failed"] },
+        "provider": { "type": "string", "maxLength": 80 },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["emailId", "recipientEmail", "fromEmail", "subject", "type", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -848,6 +897,14 @@
     "/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Immutable admin audit log"
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Platform-wide user and academy activity log"
+    },
+    "/emailLogs/{emailId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Welcome and transactional email delivery records"
     }
   }
 }

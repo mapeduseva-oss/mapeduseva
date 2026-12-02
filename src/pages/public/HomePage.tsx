@@ -1,6 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, Building2, CheckCircle2, ExternalLink, Search, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  GraduationCap,
+  Laptop,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Users,
+} from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { CourseCard } from '../../components/CourseCard';
 import { BundleCard } from '../../components/BundleCard';
@@ -28,7 +42,38 @@ import {
   getPublishedTutorials,
   getStudentEnrollments,
 } from '../../services/firestoreService';
-import type { Category, Course, CourseBundle, PublicStats, TutorialItem } from '../../types/academy';
+import type {
+  Category,
+  Course,
+  CourseBundle,
+  PublicStats,
+  TutorialItem,
+  WhyChooseIconType,
+} from '../../types/academy';
+
+function WhyChooseCardIcon({ icon }: { icon: WhyChooseIconType }) {
+  const cls = 'w-10 h-10 text-[#3B4CCA] dark:text-blue-400 mx-auto';
+  switch (icon) {
+    case 'graduation':
+      return <GraduationCap className={cls} />;
+    case 'laptop':
+      return <Laptop className={cls} />;
+    case 'award':
+      return <Award className={cls} />;
+    case 'clock':
+      return <Clock className={cls} />;
+    case 'book':
+      return <BookOpen className={cls} />;
+    case 'shield':
+      return <ShieldCheck className={cls} />;
+    case 'sparkles':
+      return <Sparkles className={cls} />;
+    case 'users':
+      return <Users className={cls} />;
+    default:
+      return <GraduationCap className={cls} />;
+  }
+}
 
 function LearnerAvatar({ name, photoUrl }: { name: string; photoUrl?: string }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -161,7 +206,7 @@ export function HomePage() {
       tutorialCategory === 'All'
         ? tutorials
         : tutorials.filter((t) => t.category === tutorialCategory);
-    return list.slice(0, 6);
+    return list.slice(0, 8);
   }, [tutorials, tutorialCategory]);
 
   const liveMetrics = [
@@ -461,86 +506,124 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Interactive Tutor Materials / Video Tutorials Showcase */}
+      {/* Focused Video Tutorials — Dark Showcase Grid (Reference-matched) */}
       {tutorials.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800/80 pb-5">
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                Tutor Material &amp; Topic Workshops
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#0B1F3A] dark:text-white font-display">
-                Focused Video Tutorials
+        <section className="bg-[#0B1120] text-white py-16 lg:py-20 border-b border-slate-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="text-center max-w-2xl mx-auto space-y-3">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-white font-display tracking-tight">
+                {settings.tutorialsSectionTitle || 'Focused Video Tutorials'}
               </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                Master targeted exam topics, cloud workflows, and applied engineering concepts with downloadable handouts.
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+                {settings.tutorialsSectionSubtitle ||
+                  'The valuable tutorials crafted by our community of certified educators and industry experts'}
               </p>
             </div>
-            <Link
-              to="/tutorials"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
-            >
-              All Video Tutorials
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-            {tutorialCategories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setTutorialCategory(cat)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                  tutorialCategory === cat
-                    ? 'bg-[#0B1F3A] text-white'
-                    : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#1D4ED8]/50'
-                }`}
+            <div className="flex flex-wrap items-center justify-center gap-2.5 max-w-4xl mx-auto">
+              {tutorialCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setTutorialCategory(cat)}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 ${
+                    tutorialCategory === cat
+                      ? 'bg-amber-400 text-[#0B1120] shadow-sm font-bold'
+                      : 'bg-white/5 text-slate-200 border border-white/20 hover:bg-white/10 hover:border-amber-300/60'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {filteredTutorials.map((tut) => (
+                <TutorialCard key={tut.tutorialId} tutorial={tut} />
+              ))}
+            </div>
+
+            <div className="text-center pt-2">
+              <Link
+                to="/tutorials"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold bg-amber-400 text-[#0B1120] hover:bg-amber-300 transition-colors shadow-sm"
               >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredTutorials.map((tut) => (
-              <TutorialCard key={tut.tutorialId} tutorial={tut} />
-            ))}
+                Explore All Video Tutorials
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
         </section>
       )}
 
-      {/* 4-Step Learning Path */}
-      {(settings.learningPathSteps || []).length > 0 && (
-        <section className="border-y border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/35">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-10">
-            <div className="max-w-2xl space-y-1.5">
-              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                Structured Progression
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#0B1F3A] dark:text-white font-display">
-                Your 4-Step Learning Path
+      {/* Why Choose Professional's Academy (Reference-matched) */}
+      {(settings.whyChooseCards || []).length > 0 && (
+        <section className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 py-16 lg:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div className="text-center max-w-2xl mx-auto space-y-3">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#1E293B] dark:text-white font-display tracking-tight">
+                {settings.whyChooseSectionTitle || `Why Choose ${settings.siteName}?`}
               </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                A clear, disciplined sequence taking learners from enrollment to certified mastery.
+              <div className="w-14 h-1 bg-[#DC2626] mx-auto rounded-full" />
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+                {settings.whyChooseSectionSubtitle ||
+                  "We're committed to providing the best learning experience"}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {(settings.learningPathSteps || []).map((item) => (
+              {(settings.whyChooseCards || []).map((card) => (
                 <div
-                  key={item.step}
-                  className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 hover:border-[#1D4ED8]/50 transition-colors"
+                  key={card.id}
+                  className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 p-7 text-center space-y-3.5"
                 >
-                  <span className="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400 tabular-nums">
-                    {item.step}
-                  </span>
-                  <h3 className="text-base font-bold text-[#0B1F3A] dark:text-white font-display">
-                    {item.title}
+                  <div className="flex items-center justify-center">
+                    <WhyChooseCardIcon icon={card.icon} />
+                  </div>
+                  <h3 className="text-base font-bold text-[#1E293B] dark:text-white font-display">
+                    {card.title}
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {item.description}
+                    {card.description}
                   </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Your Learning Journey (Reference-matched) */}
+      {(settings.learningPathSteps || []).length > 0 && (
+        <section className="bg-[#EEF2FB] dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800/80 py-16 lg:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div className="text-center max-w-2xl mx-auto space-y-3">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#1E293B] dark:text-white font-display tracking-tight">
+                {settings.learningJourneyTitle || 'Your Learning Journey'}
+              </h2>
+              <div className="w-14 h-1 bg-[#DC2626] mx-auto rounded-full" />
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+                {settings.learningJourneySubtitle || 'Follow a structured path to success'}
+              </p>
+            </div>
+
+            <div className="max-w-5xl mx-auto space-y-4">
+              {(settings.learningPathSteps || []).map((item, idx) => (
+                <div
+                  key={`${item.step}-${idx}`}
+                  className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/75 dark:border-slate-800 shadow-sm px-6 py-5 flex items-center gap-5 hover:shadow-md transition-shadow"
+                >
+                  <div className="w-11 h-11 rounded-full bg-[#DC2626] text-white font-bold text-base flex items-center justify-center shrink-0 tabular-nums shadow-xs">
+                    {idx + 1}
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="text-base sm:text-lg font-bold text-[#1E293B] dark:text-white font-display">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>

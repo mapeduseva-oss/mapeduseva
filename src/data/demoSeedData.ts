@@ -5,6 +5,7 @@ import type {
   CareerOpening,
   Category,
   Course,
+  CourseBundle,
   Instructor,
   PartnerItem,
   PartnerSchoolItem,
@@ -16,6 +17,7 @@ import type {
   SubscriptionPlanItem,
   TutorialItem,
   WebsiteSettings,
+  WhyChooseCardItem,
 } from '../types/academy';
 
 export const PAYMENT_GATEWAY_CATALOG: Array<{
@@ -182,6 +184,44 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
   popupBannerImage: GENERATED_ASSETS.hero,
   popupBannerCtaText: 'Explore Courses',
   popupBannerCtaLink: '/courses',
+  tutorialsSectionTitle: 'Focused Video Tutorials',
+  tutorialsSectionSubtitle:
+    'The valuable tutorials crafted by our community of certified educators and industry experts',
+  whyChooseSectionTitle: "Why Choose Professional's Academy?",
+  whyChooseSectionSubtitle: "We're committed to providing the best learning experience",
+  whyChooseCards: [
+    {
+      id: 'wc-1',
+      icon: 'graduation',
+      title: 'Expert Instructors',
+      description: 'Learn from industry professionals with years of experience.',
+    },
+    {
+      id: 'wc-2',
+      icon: 'laptop',
+      title: 'Hands-on Projects',
+      description: 'Apply your knowledge with real-world projects and assignments.',
+    },
+    {
+      id: 'wc-3',
+      icon: 'award',
+      title: 'Certificates',
+      description: 'Earn certificates to showcase your skills to employers.',
+    },
+    {
+      id: 'wc-4',
+      icon: 'clock',
+      title: 'Learn at Your Pace',
+      description: 'Access course materials anytime, anywhere, at your convenience.',
+    },
+  ] satisfies WhyChooseCardItem[],
+  learningJourneyTitle: 'Your Learning Journey',
+  learningJourneySubtitle: 'Follow a structured path to success',
+  welcomeEmailEnabled: true,
+  welcomeEmailFrom: 'mapeducation@gmail.com',
+  welcomeEmailSubject: "Welcome to Professional's Academy — Your Learning Journey Begins!",
+  welcomeEmailBody:
+    "Welcome to Professional's Academy (A Unit of M.A.P. Enterprises). Your learner account is ready—explore structured courses, focused video tutorials, and mock tests anytime from your Student Dashboard.",
   aboutStory:
     "Professional's Academy was established to bridge the gap between theoretical coursework and real-world examination and industry readiness. We bring together academic scholars, banking specialists, and senior software architects to deliver structured, outcome-oriented learning.",
   aboutMission:
@@ -526,24 +566,24 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
   partners: [] satisfies PartnerItem[],
   learningPathSteps: [
     {
-      step: '01',
-      title: 'Select Your Career or Exam Track',
-      description: 'Choose from structured Competitive Exams, School Foundations, Finance, Cloud, or AI cohorts aligned to your goals.',
+      step: '1',
+      title: 'Choose Your Course',
+      description: 'Browse our catalog and find the perfect course that matches your goals and interests.',
     },
     {
-      step: '02',
-      title: 'Learn With Mentor-Led Lessons',
-      description: 'Follow chapter-by-chapter video lectures, annotated PDF handbooks, and interactive tutor workshops at your pace.',
+      step: '2',
+      title: 'Learn at Your Pace',
+      description: 'Access course materials anytime, anywhere, and learn at a pace that suits your schedule.',
     },
     {
-      step: '03',
-      title: 'Validate Speed via Timed Mock Tests',
-      description: 'Benchmark accuracy using diagnostic quizzes, case assignments, and chapter milestone reviews.',
+      step: '3',
+      title: 'Practice with Projects',
+      description: 'Apply your knowledge through hands-on projects and assignments designed for real-world scenarios.',
     },
     {
-      step: '04',
-      title: 'Earn QR-Verified Certification',
-      description: 'Graduate with verifiable academic and professional credentials accepted by institutions and hiring teams.',
+      step: '4',
+      title: 'Get Certified',
+      description: 'Earn a certificate upon completion to showcase your new skills to employers and advance your career.',
     },
   ],
 };
@@ -1471,6 +1511,51 @@ export const DEMO_TUTORIALS: Array<Omit<TutorialItem, 'createdAt' | 'updatedAt'>
   },
 ];
 
+export const DEMO_BUNDLES: Array<Omit<CourseBundle, 'createdAt' | 'updatedAt'>> = [
+  {
+    bundleId: 'bundle_tech_ai_pro',
+    title: 'Full-Stack Web Engineering & Applied AI Track',
+    slug: 'full-stack-web-applied-ai-bundle',
+    shortDescription:
+      'Combine Full-Stack TypeScript Engineering and Applied Machine Learning in a single discounted career track.',
+    description:
+      'Built for aspiring software and AI engineers who want end-to-end product engineering plus practical data modeling skills with verified certification.',
+    thumbnail: GENERATED_ASSETS.webEng,
+    courseIds: ['course_fullstack_ts', 'course_applied_ai'],
+    courseTitles: [
+      'Full-Stack Web Engineering with TypeScript & Cloud',
+      'Applied Data Science & Machine Learning Foundations',
+    ],
+    originalPrice: 7498,
+    bundlePrice: 5499,
+    featured: true,
+    published: true,
+    enrollmentCount: 0,
+    isDemo: true,
+  },
+  {
+    bundleId: 'bundle_banking_govt_combo',
+    title: 'Complete Banking, SSC & Quantitative Aptitude Combo',
+    slug: 'banking-ssc-quantitative-combo-bundle',
+    shortDescription:
+      'Integrated IBPS, SBI PO, SSC CGL, and Railway preparation with timed speed drills and formula compendiums.',
+    description:
+      'Covers every quantitative, reasoning, banking awareness, and English comprehension topic required across major national public-sector examinations.',
+    thumbnail: GENERATED_ASSETS.finance,
+    courseIds: ['course_banking_quant', 'course_govt_ssc'],
+    courseTitles: [
+      'Banking, Finance & Quantitative Mastery (IBPS / SBI / RBI)',
+      'Government Job Mastery: SSC CGL, Railways & State Exams',
+    ],
+    originalPrice: 4498,
+    bundlePrice: 3199,
+    featured: true,
+    published: true,
+    enrollmentCount: 0,
+    isDemo: true,
+  },
+];
+
 async function loadExistingCreatedAtMap(collectionName: string): Promise<Map<string, any>> {
   const map = new Map<string, any>();
   try {
@@ -1494,6 +1579,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     existingCats,
     existingInsts,
     existingCourses,
+    existingBundles,
     existingMats,
     existingTuts,
     existingChapters,
@@ -1504,6 +1590,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     loadExistingCreatedAtMap('categories'),
     loadExistingCreatedAtMap('instructors'),
     loadExistingCreatedAtMap('courses'),
+    loadExistingCreatedAtMap('courseBundles'),
     loadExistingCreatedAtMap('studyMaterials'),
     loadExistingCreatedAtMap('tutorials'),
     loadExistingCreatedAtMap('chapters'),
@@ -1512,7 +1599,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     loadExistingCreatedAtMap('coupons'),
   ]);
 
-  // Batch 1: Parent catalog entities, coupon, websiteSettings, and publicStats
+  // Batch 1: Parent catalog entities, bundles, coupon, websiteSettings, and publicStats
   const catalogBatch = writeBatch(db);
 
   for (const cat of DEMO_CATEGORIES) {
@@ -1533,6 +1620,13 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     catalogBatch.set(doc(db, 'courses', course.courseId), {
       ...course,
       createdAt: existingCourses.get(course.courseId) || now,
+      updatedAt: now,
+    });
+  }
+  for (const bundle of DEMO_BUNDLES) {
+    catalogBatch.set(doc(db, 'courseBundles', bundle.bundleId), {
+      ...bundle,
+      createdAt: existingBundles.get(bundle.bundleId) || now,
       updatedAt: now,
     });
   }
@@ -1566,13 +1660,17 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     updatedAt: now,
   });
 
-  // Seed default website settings
-  catalogBatch.set(doc(db, 'websiteSettings', 'main'), {
-    ...DEFAULT_WEBSITE_SETTINGS,
-    updatedAt: now,
-  });
+  // Seed default website settings (preserving existing admin customizations when present)
+  catalogBatch.set(
+    doc(db, 'websiteSettings', 'main'),
+    {
+      ...DEFAULT_WEBSITE_SETTINGS,
+      updatedAt: now,
+    },
+    { merge: true }
+  );
 
-  // Seed initial publicStats matching real catalog counts (0 fake students/enrollments!)
+  // Seed initial publicStats matching real catalog counts
   catalogBatch.set(doc(db, 'publicStats', 'main'), {
     statsId: 'main',
     totalCourses: DEMO_COURSES.length,
@@ -1703,6 +1801,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
 export async function removeDemoDataFromFirestore(): Promise<number> {
   const collectionsToClean = [
     'courses',
+    'courseBundles',
     'categories',
     'instructors',
     'studyMaterials',

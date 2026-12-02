@@ -21,22 +21,36 @@ import { SeoHead } from '../../components/SeoHead';
 import { useCart } from '../../contexts/CartContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEMO_TUTORIALS } from '../../data/demoSeedData';
-import { getTutorialByIdOrSlug } from '../../services/firestoreService';
+import { getTutorialByIdOrSlug, logUserActivity } from '../../services/firestoreService';
+import { useAuth } from '../../contexts/AuthContext';
 import { formatINR } from '../../services/paymentService';
 import type { TutorialItem, TutorialResource } from '../../types/academy';
 
 function toEmbedUrl(url: string): string | null {
   if (!url) return null;
   try {
-    const parsed = new URL(url);
-    if (parsed.hostname.includes('youtube.com') && parsed.searchParams.get('v')) {
-      return `https://www.youtube.com/embed/${parsed.searchParams.get('v')}`;
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes('youtube.com')) {
+      const v = parsed.searchParams.get('v');
+      if (v) return `https://www.youtube.com/embed/${v}`;
+      if (parsed.pathname.includes('/shorts/')) {
+        const shortId = parsed.pathname.split('/shorts/')[1]?.split('/')[0];
+        if (shortId) return `https://www.youtube.com/embed/${shortId}`;
+      }
+      if (parsed.pathname.includes('/embed/')) return url;
     }
-    if (parsed.hostname === 'youtu.be') {
-      return `https://www.youtube.com/embed/${parsed.pathname.replace('/', '')}`;
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (id) return `https://www.youtube.com/embed/${id}`;
     }
-    if (parsed.hostname.includes('youtube.com') && parsed.pathname.includes('/embed/')) {
-      return url;
+    if (host.includes('vimeo.com')) {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (id && /^\d+$/.test(id)) return `https://player.vimeo.com/video/${id}`;
+    }
+    if (host.includes('drive.google.com') && parsed.pathname.includes('/file/d/')) {
+      const id = parsed.pathname.split('/file/d/')[1]?.split('/')[0];
+      if (id) return `https://drive.google.com/file/d/${id}/preview`;
     }
   } catch {
     return null;
@@ -53,6 +67,7 @@ function ResourceIcon({ type }: { type: TutorialResource['type'] }) {
 
 export function TutorialDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { firebaseUser } = useAuth();
   const { settings } = useSettings();
   const { addTutorialToCart } = useCart();
   const navigate = useNavigate();
@@ -79,6 +94,19 @@ export function TutorialDetailPage() {
       })
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    if (firebaseUser && tutorial) {
+      void logUserActivity({
+        action: `Viewed Video Tutorial: ${tutorial.title}`,
+        category: 'tutorial',
+        userId: firebaseUser.uid,
+        resourceType: 'tutorial',
+        resourceId: tutorial.tutorialId,
+        details: tutorial.category,
+      });
+    }
+  }, [firebaseUser, tutorial?.tutorialId]);
 
   if (loading) {
     return (

@@ -22,9 +22,14 @@ import { AdminShell } from '../../components/AdminShell';
 import { LearnerOutcomesEditor } from '../../components/admin/LearnerOutcomesEditor';
 import { PartnersEditor } from '../../components/admin/PartnersEditor';
 import { PaymentGatewaysManager } from '../../components/admin/PaymentGatewaysManager';
+import {
+  WhyChooseAndJourneyEditor,
+  type LearningJourneyStep,
+} from '../../components/admin/WhyChooseAndJourneyEditor';
 import { SocialPlatformIcon, sanitizeSocialUrl } from '../../components/SocialLinksRow';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
+import { triggerManualWelcomeEmailTest } from '../../services/firebaseAuth';
 import {
   getAllContactMessages,
   getAllCourses,
@@ -34,6 +39,7 @@ import {
   getAllSupportTickets,
   getAllUsers,
   getPublicStats,
+  logUserActivity,
   makeId,
   saveWebsiteSettings,
   sendNotification,
@@ -42,10 +48,12 @@ import {
   updateContactMessageStatus,
   updateJobApplicationStatus,
   updateSupportTicket,
+  writeAuditLog,
 } from '../../services/firestoreService';
 import { calculateOrderGst, formatINR } from '../../services/paymentService';
 import { uploadFileToStorage } from '../../services/storageService';
 import {
+  DEFAULT_WEBSITE_SETTINGS,
   SOCIAL_PLATFORM_OPTIONS,
   removeDemoDataFromFirestore,
   seedDemoDataToFirestore,
@@ -63,6 +71,7 @@ import type {
   SupportTicket,
   TestimonialItem,
   UserProfile,
+  WhyChooseCardItem,
 } from '../../types/academy';
 
 export function AdminSupportAndContactsPage({ mode }: { mode: 'support' | 'contacts' }) {
@@ -399,6 +408,7 @@ const CMS_SECTION_META: Record<
 };
 
 export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection }) {
+  const { firebaseUser } = useAuth();
   const { settings, refreshSettings } = useSettings();
   const meta = CMS_SECTION_META[section];
 
@@ -421,6 +431,32 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   );
   const [popupBannerCtaLink, setPopupBannerCtaLink] = useState(
     settings.popupBannerCtaLink || '/courses'
+  );
+
+  // Focused Video Tutorials, Why Choose & Learning Journey
+  const [tutorialsSectionTitle, setTutorialsSectionTitle] = useState(
+    settings.tutorialsSectionTitle || DEFAULT_WEBSITE_SETTINGS.tutorialsSectionTitle || 'Focused Video Tutorials'
+  );
+  const [tutorialsSectionSubtitle, setTutorialsSectionSubtitle] = useState(
+    settings.tutorialsSectionSubtitle || DEFAULT_WEBSITE_SETTINGS.tutorialsSectionSubtitle || ''
+  );
+  const [whyChooseSectionTitle, setWhyChooseSectionTitle] = useState(
+    settings.whyChooseSectionTitle || DEFAULT_WEBSITE_SETTINGS.whyChooseSectionTitle || "Why Choose Professional's Academy?"
+  );
+  const [whyChooseSectionSubtitle, setWhyChooseSectionSubtitle] = useState(
+    settings.whyChooseSectionSubtitle || DEFAULT_WEBSITE_SETTINGS.whyChooseSectionSubtitle || ''
+  );
+  const [whyChooseCards, setWhyChooseCards] = useState<WhyChooseCardItem[]>(
+    settings.whyChooseCards || DEFAULT_WEBSITE_SETTINGS.whyChooseCards || []
+  );
+  const [learningJourneyTitle, setLearningJourneyTitle] = useState(
+    settings.learningJourneyTitle || DEFAULT_WEBSITE_SETTINGS.learningJourneyTitle || 'Your Learning Journey'
+  );
+  const [learningJourneySubtitle, setLearningJourneySubtitle] = useState(
+    settings.learningJourneySubtitle || DEFAULT_WEBSITE_SETTINGS.learningJourneySubtitle || ''
+  );
+  const [learningPathSteps, setLearningPathSteps] = useState<LearningJourneyStep[]>(
+    settings.learningPathSteps || DEFAULT_WEBSITE_SETTINGS.learningPathSteps || []
   );
 
   // About Us
@@ -493,6 +529,30 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setPopupBannerImage(settings.popupBannerImage || '');
     setPopupBannerCtaText(settings.popupBannerCtaText || '');
     setPopupBannerCtaLink(settings.popupBannerCtaLink || '/courses');
+    setTutorialsSectionTitle(
+      settings.tutorialsSectionTitle || DEFAULT_WEBSITE_SETTINGS.tutorialsSectionTitle || 'Focused Video Tutorials'
+    );
+    setTutorialsSectionSubtitle(
+      settings.tutorialsSectionSubtitle || DEFAULT_WEBSITE_SETTINGS.tutorialsSectionSubtitle || ''
+    );
+    setWhyChooseSectionTitle(
+      settings.whyChooseSectionTitle || DEFAULT_WEBSITE_SETTINGS.whyChooseSectionTitle || "Why Choose Professional's Academy?"
+    );
+    setWhyChooseSectionSubtitle(
+      settings.whyChooseSectionSubtitle || DEFAULT_WEBSITE_SETTINGS.whyChooseSectionSubtitle || ''
+    );
+    setWhyChooseCards(
+      settings.whyChooseCards || DEFAULT_WEBSITE_SETTINGS.whyChooseCards || []
+    );
+    setLearningJourneyTitle(
+      settings.learningJourneyTitle || DEFAULT_WEBSITE_SETTINGS.learningJourneyTitle || 'Your Learning Journey'
+    );
+    setLearningJourneySubtitle(
+      settings.learningJourneySubtitle || DEFAULT_WEBSITE_SETTINGS.learningJourneySubtitle || ''
+    );
+    setLearningPathSteps(
+      settings.learningPathSteps || DEFAULT_WEBSITE_SETTINGS.learningPathSteps || []
+    );
     setAboutStory(settings.aboutStory);
     setAboutMission(settings.aboutMission);
     setAboutVision(settings.aboutVision);
@@ -618,6 +678,23 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
           isDemo: Boolean(t.isDemo),
         }));
 
+      const cleanedWhyChoose: WhyChooseCardItem[] = whyChooseCards
+        .filter((c) => c.title.trim() || c.description.trim())
+        .map((c) => ({
+          id: c.id || makeId('wc'),
+          icon: c.icon || 'graduation',
+          title: c.title.trim().slice(0, 120),
+          description: c.description.trim().slice(0, 350),
+        }));
+
+      const cleanedJourneySteps: LearningJourneyStep[] = learningPathSteps
+        .filter((s) => s.title.trim() || s.description.trim())
+        .map((s, idx) => ({
+          step: String(idx + 1).padStart(2, '0'),
+          title: s.title.trim().slice(0, 120),
+          description: s.description.trim().slice(0, 400),
+        }));
+
       await saveWebsiteSettings({
         heroTitle: heroTitle.trim(),
         heroSubtitle: heroSubtitle.trim(),
@@ -630,6 +707,14 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         popupBannerImage: popupBannerImage.trim(),
         popupBannerCtaText: popupBannerCtaText.trim(),
         popupBannerCtaLink: popupBannerCtaLink.trim() || '/courses',
+        tutorialsSectionTitle: tutorialsSectionTitle.trim() || 'Focused Video Tutorials',
+        tutorialsSectionSubtitle: tutorialsSectionSubtitle.trim(),
+        whyChooseSectionTitle: whyChooseSectionTitle.trim() || "Why Choose Professional's Academy?",
+        whyChooseSectionSubtitle: whyChooseSectionSubtitle.trim(),
+        whyChooseCards: cleanedWhyChoose,
+        learningJourneyTitle: learningJourneyTitle.trim() || 'Your Learning Journey',
+        learningJourneySubtitle: learningJourneySubtitle.trim(),
+        learningPathSteps: cleanedJourneySteps,
         aboutStory: aboutStory.trim(),
         aboutMission: aboutMission.trim(),
         aboutVision: aboutVision.trim(),
@@ -673,6 +758,24 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         });
       }
 
+      if (firebaseUser) {
+        void writeAuditLog({
+          adminId: firebaseUser.uid,
+          adminEmail: firebaseUser.email || '',
+          action: `Updated Website CMS (${section})`,
+          resourceType: 'websiteSettings',
+          resourceId: 'main',
+        });
+        void logUserActivity({
+          action: `Saved CMS Section: ${section}`,
+          category: 'admin',
+          userId: firebaseUser.uid,
+          userEmail: firebaseUser.email || '',
+          resourceType: 'websiteSettings',
+          resourceId: 'main',
+        });
+      }
+
       await refreshSettings();
       setStatusMsg('Website CMS content published to Firestore.');
     } finally {
@@ -686,9 +789,29 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     try {
       await seedDemoDataToFirestore();
       await refreshSettings();
-      setStatusMsg('Sample catalog (10 categories, 5 instructors, 12 courses, chapters, lessons, mock tests, and WELCOME10 coupon) seeded successfully.');
+      if (firebaseUser) {
+        void writeAuditLog({
+          adminId: firebaseUser.uid,
+          adminEmail: firebaseUser.email || '',
+          action: 'Initialized Complete Firebase Database',
+          resourceType: 'database',
+          resourceId: 'full-catalog',
+          details: 'Seeded categories, instructors, courses, bundles, tutorials, study materials, chapters, lessons, mock tests, and settings.',
+        });
+        void logUserActivity({
+          action: 'Initialized Complete Firebase Database',
+          category: 'admin',
+          userId: firebaseUser.uid,
+          userEmail: firebaseUser.email || '',
+          resourceType: 'database',
+          resourceId: 'full-catalog',
+        });
+      }
+      setStatusMsg(
+        'Complete Firebase database initialized: categories, instructors, courses, course bundles, focused video tutorials, chapters, lessons, mock tests, study materials, WELCOME10 coupon, and homepage sections.'
+      );
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Unable to seed sample data.');
+      setStatusMsg(err instanceof Error ? err.message : 'Unable to initialize database.');
     } finally {
       setSeedBusy(false);
     }
@@ -715,10 +838,10 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 <Database className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" />
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Demo Course Catalog Controls
+                    Firebase Database Initialization &amp; Demo Catalog
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Populate initial courses, categories, chapters, lessons, and mock tests, or clear flagged demo records before launch.
+                    Initialize all Firestore collections (categories, instructors, courses, bundles, tutorials, curriculum, mock tests, settings, stats), or clear flagged demo records.
                   </p>
                 </div>
               </div>
@@ -729,7 +852,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   onClick={handleSeedDemo}
                   className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] disabled:opacity-50"
                 >
-                  {seedBusy ? 'Working...' : 'Seed Demo Catalog'}
+                  {seedBusy ? 'Initializing...' : 'Initialize Complete Firebase DB'}
                 </button>
                 <button
                   type="button"
@@ -1783,6 +1906,26 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 </div>
               </div>
 
+              {/* Focused Video Tutorials Header, Why Choose & Learning Journey Customizer */}
+              <WhyChooseAndJourneyEditor
+                tutorialsSectionTitle={tutorialsSectionTitle}
+                tutorialsSectionSubtitle={tutorialsSectionSubtitle}
+                onChangeTutorialsTitle={setTutorialsSectionTitle}
+                onChangeTutorialsSubtitle={setTutorialsSectionSubtitle}
+                whyChooseSectionTitle={whyChooseSectionTitle}
+                whyChooseSectionSubtitle={whyChooseSectionSubtitle}
+                whyChooseCards={whyChooseCards}
+                onChangeWhyChooseTitle={setWhyChooseSectionTitle}
+                onChangeWhyChooseSubtitle={setWhyChooseSectionSubtitle}
+                onChangeWhyChooseCards={setWhyChooseCards}
+                learningJourneyTitle={learningJourneyTitle}
+                learningJourneySubtitle={learningJourneySubtitle}
+                learningPathSteps={learningPathSteps}
+                onChangeJourneyTitle={setLearningJourneyTitle}
+                onChangeJourneySubtitle={setLearningJourneySubtitle}
+                onChangeJourneySteps={setLearningPathSteps}
+              />
+
               {/* Partners Management (with logo image upload) */}
               <PartnersEditor partners={partners} onChange={setPartners} />
 
@@ -1849,9 +1992,37 @@ export function AdminSettingsPage() {
   const [paymentGateways, setPaymentGateways] = useState<PaymentGatewayConfig[]>(
     settings.paymentGateways || []
   );
+  const [welcomeEmailEnabled, setWelcomeEmailEnabled] = useState(
+    settings.welcomeEmailEnabled !== false
+  );
+  const [welcomeEmailFrom, setWelcomeEmailFrom] = useState(
+    settings.welcomeEmailFrom || DEFAULT_WEBSITE_SETTINGS.welcomeEmailFrom || 'mapeducation@gmail.com'
+  );
+  const [welcomeEmailSubject, setWelcomeEmailSubject] = useState(
+    settings.welcomeEmailSubject || DEFAULT_WEBSITE_SETTINGS.welcomeEmailSubject || ''
+  );
+  const [welcomeEmailBody, setWelcomeEmailBody] = useState(
+    settings.welcomeEmailBody || DEFAULT_WEBSITE_SETTINGS.welcomeEmailBody || ''
+  );
+  const [smtpStatus, setSmtpStatus] = useState<{ configured: boolean; fromEmail: string } | null>(
+    null
+  );
+  const [testingMail, setTestingMail] = useState(false);
+  const [testMailMsg, setTestMailMsg] = useState<string | null>(null);
   const [socialError, setSocialError] = useState('');
   const [gstError, setGstError] = useState('');
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/email/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.configured === 'boolean') {
+          setSmtpStatus({ configured: data.configured, fromEmail: data.fromEmail || 'mapeducation@gmail.com' });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     setSiteName(settings.siteName);
@@ -1880,6 +2051,16 @@ export function AdminSettingsPage() {
     setPartners(settings.partners || []);
     setTestimonials(settings.testimonials || []);
     setPaymentGateways(settings.paymentGateways || []);
+    setWelcomeEmailEnabled(settings.welcomeEmailEnabled !== false);
+    setWelcomeEmailFrom(
+      settings.welcomeEmailFrom || DEFAULT_WEBSITE_SETTINGS.welcomeEmailFrom || 'mapeducation@gmail.com'
+    );
+    setWelcomeEmailSubject(
+      settings.welcomeEmailSubject || DEFAULT_WEBSITE_SETTINGS.welcomeEmailSubject || ''
+    );
+    setWelcomeEmailBody(
+      settings.welcomeEmailBody || DEFAULT_WEBSITE_SETTINGS.welcomeEmailBody || ''
+    );
   }, [settings]);
 
   const handleAddSocialPlatform = () => {
@@ -2047,6 +2228,10 @@ export function AdminSettingsPage() {
       partners: cleanedPartners,
       testimonials: cleanedTestimonials,
       paymentGateways: cleanedGateways,
+      welcomeEmailEnabled,
+      welcomeEmailFrom: welcomeEmailFrom.trim() || 'mapeducation@gmail.com',
+      welcomeEmailSubject: welcomeEmailSubject.trim(),
+      welcomeEmailBody: welcomeEmailBody.trim(),
       certificateSettings: {
         signerName: signerName.trim(),
         signerTitle: signerTitle.trim(),
@@ -2056,6 +2241,25 @@ export function AdminSettingsPage() {
     });
     await refreshSettings();
     setSaved(true);
+  };
+
+  const handleSendTestWelcomeMail = async () => {
+    setTestingMail(true);
+    setTestMailMsg(null);
+    try {
+      const res = await triggerManualWelcomeEmailTest();
+      if (res.sent) {
+        setTestMailMsg(`Test welcome email delivered via ${res.fromEmail}.`);
+      } else {
+        setTestMailMsg(
+          `Logged to Firestore emailLogs as queued (${res.reason || 'Configure SMTP_USER and SMTP_PASS server env vars to dispatch live Gmail SMTP mail.'}).`
+        );
+      }
+    } catch (err) {
+      setTestMailMsg(err instanceof Error ? err.message : 'Unable to trigger test mail.');
+    } finally {
+      setTestingMail(false);
+    }
   };
 
   return (
@@ -2515,6 +2719,94 @@ export function AdminSettingsPage() {
         {/* Learner Outcomes Management (with student photo upload) */}
         <div className="pt-5 border-t border-slate-200 dark:border-slate-800">
           <LearnerOutcomesEditor outcomes={testimonials} onChange={setTestimonials} />
+        </div>
+
+        {/* Welcome Email (mapeducation@gmail.com) Configuration */}
+        <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold font-display text-slate-900 dark:text-white">
+                <Mail className="w-4 h-4 text-[#1D4ED8]" />
+                Welcome Email Delivery ({welcomeEmailFrom || 'mapeducation@gmail.com'})
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Automatically dispatches a welcome email upon new learner registration and records delivery in Firebase emailLogs.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={welcomeEmailEnabled}
+                onChange={(e) => setWelcomeEmailEnabled(e.target.checked)}
+              />
+              Enable Welcome Email
+            </label>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span>
+              Server SMTP Status:{' '}
+              {smtpStatus ? (
+                smtpStatus.configured ? (
+                  <strong className="text-emerald-700 dark:text-emerald-400">
+                    Connected &amp; Ready ({smtpStatus.fromEmail})
+                  </strong>
+                ) : (
+                  <strong className="text-amber-700 dark:text-amber-400">
+                    Pending Secrets (Set SMTP_USER=mapeducation@gmail.com &amp; SMTP_PASS in server env)
+                  </strong>
+                )
+              ) : (
+                <span className="text-slate-500">Static hosting or awaiting server response (logs still saved to Firestore)</span>
+              )}
+            </span>
+            <button
+              type="button"
+              disabled={testingMail}
+              onClick={handleSendTestWelcomeMail}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold hover:border-[#1D4ED8] disabled:opacity-50"
+            >
+              {testingMail ? 'Sending Test...' : 'Send Test Welcome Mail'}
+            </button>
+          </div>
+
+          {testMailMsg && (
+            <p className="text-xs font-semibold text-[#1D4ED8] dark:text-blue-400">
+              {testMailMsg}
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Sender Email Address</label>
+              <input
+                type="email"
+                value={welcomeEmailFrom}
+                onChange={(e) => setWelcomeEmailFrom(e.target.value)}
+                placeholder="mapeducation@gmail.com"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Welcome Email Subject</label>
+              <input
+                value={welcomeEmailSubject}
+                maxLength={200}
+                onChange={(e) => setWelcomeEmailSubject(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block font-semibold mb-1">Welcome Email Message Body</label>
+              <textarea
+                rows={3}
+                maxLength={3000}
+                value={welcomeEmailBody}
+                onChange={(e) => setWelcomeEmailBody(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+          </div>
         </div>
 
         {/* Payment Gateways Management */}

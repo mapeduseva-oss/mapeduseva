@@ -145,6 +145,38 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
             Array.isArray(remote.learningPathSteps) && remote.learningPathSteps.length > 0
               ? remote.learningPathSteps
               : DEFAULT_WEBSITE_SETTINGS.learningPathSteps,
+          tutorialsSectionTitle:
+            remote.tutorialsSectionTitle?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.tutorialsSectionTitle,
+          tutorialsSectionSubtitle:
+            remote.tutorialsSectionSubtitle?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.tutorialsSectionSubtitle,
+          whyChooseSectionTitle:
+            remote.whyChooseSectionTitle?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.whyChooseSectionTitle,
+          whyChooseSectionSubtitle:
+            remote.whyChooseSectionSubtitle?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.whyChooseSectionSubtitle,
+          whyChooseCards:
+            Array.isArray(remote.whyChooseCards) && remote.whyChooseCards.length > 0
+              ? remote.whyChooseCards
+              : DEFAULT_WEBSITE_SETTINGS.whyChooseCards,
+          learningJourneyTitle:
+            remote.learningJourneyTitle?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.learningJourneyTitle,
+          learningJourneySubtitle:
+            remote.learningJourneySubtitle?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.learningJourneySubtitle,
+          welcomeEmailEnabled: remote.welcomeEmailEnabled !== false,
+          welcomeEmailFrom:
+            remote.welcomeEmailFrom?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.welcomeEmailFrom,
+          welcomeEmailSubject:
+            remote.welcomeEmailSubject?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.welcomeEmailSubject,
+          welcomeEmailBody:
+            remote.welcomeEmailBody?.trim() ||
+            DEFAULT_WEBSITE_SETTINGS.welcomeEmailBody,
           socialLinks: {
             ...DEFAULT_WEBSITE_SETTINGS.socialLinks,
             ...(remote.socialLinks || {}),

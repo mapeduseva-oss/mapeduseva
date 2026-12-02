@@ -526,6 +526,18 @@ service cloud.firestore {
         && isValidOptionalString(data, 'gstSacCode', 20)
         && isValidOptionalString(data, 'gstState', 80)
         && (!('maintenanceMode' in data) || data.maintenanceMode is bool)
+        && (!('welcomeEmailEnabled' in data) || data.welcomeEmailEnabled is bool)
+        && isValidOptionalString(data, 'welcomeEmailFrom', 254)
+        && isValidOptionalString(data, 'welcomeEmailSubject', 200)
+        && isValidOptionalString(data, 'welcomeEmailBody', 3000)
+        && isValidOptionalString(data, 'tutorialsSectionTitle', 200)
+        && isValidOptionalString(data, 'tutorialsSectionSubtitle', 500)
+        && isValidOptionalString(data, 'whyChooseSectionTitle', 200)
+        && isValidOptionalString(data, 'whyChooseSectionSubtitle', 500)
+        && isValidBoundedList(data, 'whyChooseCards', 20)
+        && isValidOptionalString(data, 'learningJourneyTitle', 200)
+        && isValidOptionalString(data, 'learningJourneySubtitle', 500)
+        && isValidBoundedList(data, 'learningPathSteps', 20)
         && data.updatedAt is timestamp;
     }
 
@@ -617,6 +629,37 @@ service cloud.firestore {
         && isValidString(data.resumeUrl, 2, 1000)
         && isValidString(data.coverLetter, 2, 3000)
         && data.status in ['submitted', 'reviewed', 'shortlisted', 'rejected']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['logId', 'action', 'category', 'timestamp'])
+        && data.keys().hasOnly(['logId', 'userId', 'userEmail', 'userName', 'action', 'category', 'resourceType', 'resourceId', 'details', 'timestamp'])
+        && isValidId(data.logId)
+        && isValidOptionalString(data, 'userId', 128)
+        && isValidOptionalString(data, 'userEmail', 254)
+        && isValidOptionalString(data, 'userName', 120)
+        && isValidString(data.action, 2, 160)
+        && data.category in ['auth', 'enrollment', 'tutorial', 'payment', 'support', 'admin', 'email']
+        && isValidOptionalString(data, 'resourceType', 80)
+        && isValidOptionalString(data, 'resourceId', 128)
+        && isValidOptionalString(data, 'details', 1000)
+        && data.timestamp is timestamp;
+    }
+
+    function isValidEmailLog(data) {
+      return data.keys().hasAll(['emailId', 'recipientEmail', 'fromEmail', 'subject', 'type', 'status', 'createdAt'])
+        && data.keys().hasOnly(['emailId', 'userId', 'recipientEmail', 'recipientName', 'fromEmail', 'subject', 'type', 'status', 'provider', 'errorMessage', 'createdAt'])
+        && isValidId(data.emailId)
+        && isValidOptionalString(data, 'userId', 128)
+        && isValidString(data.recipientEmail, 3, 254)
+        && isValidOptionalString(data, 'recipientName', 120)
+        && isValidString(data.fromEmail, 3, 254)
+        && isValidString(data.subject, 2, 200)
+        && data.type in ['welcome', 'password_reset', 'notification']
+        && data.status in ['sent', 'queued', 'failed']
+        && isValidOptionalString(data, 'provider', 80)
+        && isValidOptionalString(data, 'errorMessage', 500)
         && data.createdAt is timestamp;
     }
 
@@ -926,6 +969,28 @@ service cloud.firestore {
       allow create: if isValidId(logId) && isStaff() && isValidAuditLog(incoming()) && incoming().logId == logId && incoming().adminId == request.auth.uid && incoming().timestamp == request.time;
       allow update: if false;
       allow delete: if false;
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(logId) && isSignedIn() && isValidActivityLog(incoming()) && incoming().logId == logId && incoming().timestamp == request.time && (
+        isAdmin() ||
+        incoming().userId == request.auth.uid
+      );
+      allow update: if false;
+      allow delete: if isValidId(logId) && isSuperAdmin();
+    }
+
+    match /emailLogs/{emailId} {
+      allow get: if isValidId(emailId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(emailId) && isSignedIn() && isValidEmailLog(incoming()) && incoming().emailId == emailId && incoming().createdAt == request.time && (
+        isAdmin() ||
+        incoming().userId == request.auth.uid
+      );
+      allow update: if isValidId(emailId) && isAdmin() && isValidEmailLog(incoming()) && incoming().emailId == existing().emailId && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(emailId) && isSuperAdmin();
     }
   }
 }

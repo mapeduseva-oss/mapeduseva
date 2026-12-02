@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { Request, Response, NextFunction } from 'express';
+import nodemailer from 'nodemailer';
 import { createServer as createViteServer } from 'vite';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -97,6 +98,162 @@ async function requireFirebaseAuth(
 
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', service: "Professional's Academy API", timestamp: new Date().toISOString() });
+});
+
+function escapeHtml(text: string): string {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getMailConfig() {
+  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const port = Number(process.env.SMTP_PORT) || 465;
+  const secure =
+    process.env.SMTP_SECURE !== undefined
+      ? process.env.SMTP_SECURE !== 'false'
+      : port === 465;
+  const user = (process.env.SMTP_USER || '').trim();
+  const pass = (process.env.SMTP_PASS || '').trim();
+  const fromEmail = (process.env.WELCOME_FROM_EMAIL || 'mapeducation@gmail.com').trim();
+  return {
+    configured: Boolean(user && pass),
+    host,
+    port,
+    secure,
+    user,
+    pass,
+    fromEmail,
+  };
+}
+
+app.get('/api/email/status', (_req: Request, res: Response) => {
+  const cfg = getMailConfig();
+  res.json({
+    configured: cfg.configured,
+    fromEmail: cfg.fromEmail,
+    host: cfg.host,
+    port: cfg.port,
+  });
+});
+
+app.post('/api/auth/welcome-email', requireFirebaseAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const recipientEmail = (req.firebaseEmail || '').trim();
+  if (!recipientEmail) {
+    res.status(400).json({ sent: false, error: 'Authenticated account has no email address.' });
+    return;
+  }
+
+  const cfg = getMailConfig();
+  const body = (req.body || {}) as {
+    fullName?: string;
+    customSubject?: string;
+    customBody?: string;
+    fromEmail?: string;
+  };
+
+  const fullName =
+    typeof body.fullName === 'string' && body.fullName.trim()
+      ? body.fullName.trim().slice(0, 120)
+      : recipientEmail.split('@')[0] || 'Learner';
+  const subject =
+    typeof body.customSubject === 'string' && body.customSubject.trim()
+      ? body.customSubject.trim().slice(0, 200)
+      : "Welcome to Professional's Academy — Your Learning Journey Begins!";
+  const customBody =
+    typeof body.customBody === 'string' && body.customBody.trim()
+      ? body.customBody.trim().slice(0, 3000)
+      : "Welcome to Professional's Academy (A Unit of M.A.P. Enterprises). Your learner account is ready—explore structured courses, focused video tutorials, and mock tests anytime from your Student Dashboard.";
+  const displayFromEmail =
+    typeof body.fromEmail === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.fromEmail.trim())
+      ? body.fromEmail.trim()
+      : cfg.fromEmail;
+
+  if (!cfg.configured) {
+    res.json({
+      sent: false,
+      configured: false,
+      fromEmail: displayFromEmail,
+      recipientEmail,
+      subject,
+      reason: 'SMTP_USER and SMTP_PASS are not configured in server secrets.',
+    });
+    return;
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.secure,
+      auth: {
+        user: cfg.user,
+        pass: cfg.pass,
+      },
+    });
+
+    const appUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+    const dashboardLink = appUrl ? `${appUrl}/student/dashboard` : '';
+
+    const safeName = escapeHtml(fullName);
+    const safeCustomBody = escapeHtml(customBody).replace(/\n/g, '<br />');
+    const safeFromEmail = escapeHtml(displayFromEmail);
+
+    const html = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff;">
+        <div style="background: #0B1F3A; color: #ffffff; padding: 24px 28px; border-bottom: 3px solid #F59E0B;">
+          <p style="margin: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #FCD34D; font-weight: 700;">A Unit of M.A.P. Enterprises</p>
+          <h1 style="margin: 6px 0 0; font-size: 22px; font-weight: 800;">Professional's Academy</h1>
+        </div>
+        <div style="padding: 28px; color: #1e293b; font-size: 14px; line-height: 1.6;">
+          <p style="margin: 0 0 12px;">Dear <strong>${safeName}</strong>,</p>
+          <p style="margin: 0 0 16px;">${safeCustomBody}</p>
+          ${
+            dashboardLink
+              ? `<p style="margin: 20px 0;"><a href="${escapeHtml(dashboardLink)}" style="display: inline-block; background: #1D4ED8; color: #ffffff; text-decoration: none; padding: 11px 22px; border-radius: 8px; font-weight: 600;">Open Student Dashboard</a></p>`
+              : ''
+          }
+          <p style="margin: 18px 0 0; font-size: 12px; color: #64748b;">
+            If you need assistance with course selection, fees, or password recovery, reply directly to <a href="mailto:${safeFromEmail}" style="color: #1D4ED8;">${safeFromEmail}</a>.
+          </p>
+        </div>
+        <div style="background: #f8fafc; padding: 14px 28px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b;">
+          Sent by Professional's Academy (${safeFromEmail})
+        </div>
+      </div>
+    `;
+
+    const info = await transporter.sendMail({
+      from: `Professional's Academy <${cfg.user || displayFromEmail}>`,
+      replyTo: displayFromEmail,
+      to: recipientEmail,
+      subject,
+      text: `Dear ${fullName},\n\n${customBody}\n\n${dashboardLink ? `Student Dashboard: ${dashboardLink}\n\n` : ''}Warm regards,\nProfessional's Academy (${displayFromEmail})`,
+      html,
+    });
+
+    res.json({
+      sent: true,
+      configured: true,
+      fromEmail: displayFromEmail,
+      recipientEmail,
+      subject,
+      messageId: info.messageId,
+    });
+  } catch (err) {
+    console.error('Welcome email dispatch failed:', err);
+    res.status(200).json({
+      sent: false,
+      configured: true,
+      fromEmail: displayFromEmail,
+      recipientEmail,
+      subject,
+      reason: err instanceof Error ? err.message : 'SMTP transport failed.',
+    });
+  }
 });
 
 app.get('/api/payments/config', (_req: Request, res: Response) => {

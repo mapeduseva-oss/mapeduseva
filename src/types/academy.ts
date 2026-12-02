@@ -625,6 +625,50 @@ export interface PartnerItem {
   logoUrl?: string;
 }
 
+export type WhyChooseIconType =
+  | 'graduation'
+  | 'laptop'
+  | 'award'
+  | 'clock'
+  | 'book'
+  | 'shield'
+  | 'sparkles'
+  | 'users';
+
+export interface WhyChooseCardItem {
+  id: string;
+  title: string;
+  description: string;
+  icon: WhyChooseIconType;
+}
+
+export interface ActivityLogItem {
+  logId: string;
+  userId?: string;
+  userEmail?: string;
+  userName?: string;
+  action: string;
+  category: 'auth' | 'enrollment' | 'tutorial' | 'payment' | 'support' | 'admin' | 'email';
+  resourceType?: string;
+  resourceId?: string;
+  details?: string;
+  timestamp: any;
+}
+
+export interface EmailLogItem {
+  emailId: string;
+  userId?: string;
+  recipientEmail: string;
+  recipientName?: string;
+  fromEmail: string;
+  subject: string;
+  type: 'welcome' | 'password_reset' | 'notification';
+  status: 'sent' | 'queued' | 'failed';
+  provider?: string;
+  errorMessage?: string;
+  createdAt: any;
+}
+
 export interface WebsiteSettings {
   settingsId: string;
   siteName: string;
@@ -642,6 +686,17 @@ export interface WebsiteSettings {
   popupBannerImage?: string;
   popupBannerCtaText?: string;
   popupBannerCtaLink?: string;
+  tutorialsSectionTitle?: string;
+  tutorialsSectionSubtitle?: string;
+  whyChooseSectionTitle?: string;
+  whyChooseSectionSubtitle?: string;
+  whyChooseCards?: WhyChooseCardItem[];
+  learningJourneyTitle?: string;
+  learningJourneySubtitle?: string;
+  welcomeEmailEnabled?: boolean;
+  welcomeEmailFrom?: string;
+  welcomeEmailSubject?: string;
+  welcomeEmailBody?: string;
   aboutStory: string;
   aboutMission: string;
   aboutVision: string;

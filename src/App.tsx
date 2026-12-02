@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -48,6 +48,7 @@ import {
   LoginPage,
   RegisterPage,
 } from './pages/auth/AuthPages';
+import { ResetPasswordPage } from './pages/public/ResetPasswordPage';
 import { AuthModalProvider } from './contexts/AuthModalContext';
 import { AuthModal } from './components/AuthModal';
 import { PopupBannerModal } from './components/PopupBannerModal';
@@ -117,6 +118,27 @@ import {
   InstructorStudentsPage,
 } from './pages/instructor/InstructorPortalPages';
 
+function FirebaseActionHandler() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode');
+    const oobCode = params.get('oobCode');
+    if (
+      oobCode &&
+      (mode === 'resetPassword' || mode === 'verifyEmail') &&
+      location.pathname !== '/reset-password'
+    ) {
+      navigate(`/reset-password${window.location.search}`, { replace: true });
+    }
+  }, [location.pathname, navigate]);
+
+  return null;
+}
+
 export default function App() {
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
 
@@ -177,6 +199,7 @@ export default function App() {
               )}
 
               <RouterComponent {...routerProps}>
+                <FirebaseActionHandler />
                 <AuthModalProvider>
                   <PopupBannerModal />
                   <AuthModal />
@@ -209,6 +232,7 @@ export default function App() {
                   <Route path="/admin/login" element={<AdminLoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route path="/checkout" element={<CheckoutPage />} />
                   <Route path="/checkout/payment" element={<CheckoutPaymentPage />} />
                   <Route path="/checkout/confirmation" element={<CheckoutConfirmationPage />} />

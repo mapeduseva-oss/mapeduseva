@@ -14,8 +14,9 @@ import {
   onSnapshot,
   Unsubscribe,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import type {
+  ActivityLogItem,
   AdminUser,
   Assignment,
   AuditLog,
@@ -27,6 +28,7 @@ import type {
   Coupon,
   Course,
   CourseBundle,
+  EmailLogItem,
   Enrollment,
   Instructor,
   InstructorPayout,
@@ -587,6 +589,16 @@ export async function enrollInFreeCourse(params: {
       updatedAt: serverTimestamp(),
     };
     await setDoc(doc(db, 'enrollments', enrollmentId), enrollmentData);
+    void logUserActivity({
+      action: `Enrolled in free course: ${params.course.title}`,
+      category: 'enrollment',
+      userId: params.studentId,
+      userEmail: params.studentEmail,
+      userName: params.studentName,
+      resourceType: 'course',
+      resourceId: params.course.courseId,
+      details: `Order ${orderId}`,
+    });
     return enrollmentData;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `enrollments/${enrollmentId}`);
@@ -670,6 +682,16 @@ export async function enrollInFreeBundle(params: {
         updatedAt: serverTimestamp(),
       });
     }
+    void logUserActivity({
+      action: `Enrolled in free bundle: ${params.bundle.title}`,
+      category: 'enrollment',
+      userId: params.studentId,
+      userEmail: params.studentEmail,
+      userName: params.studentName,
+      resourceType: 'bundle',
+      resourceId: params.bundle.bundleId,
+      details: `${params.bundle.courseIds.length} courses unlocked`,
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`);
   }
@@ -913,6 +935,16 @@ export async function updateOrderAndApproveEnrollments(
           });
         }
       }
+      void logUserActivity({
+        action: `Order Paid & Enrolled (${order.items.map((i) => i.title).join(', ').slice(0, 80)})`,
+        category: 'payment',
+        userId: order.studentId,
+        userEmail: order.studentEmail,
+        userName: order.studentName,
+        resourceType: 'order',
+        resourceId: order.orderId,
+        details: `Total INR ${order.totalAmount}`,
+      });
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `orders/${order.orderId}`);
@@ -1630,6 +1662,17 @@ export async function createSchoolFeePayment(
       ...payment,
       createdAt: serverTimestamp(),
     });
+    if (payment.userId) {
+      void logUserActivity({
+        action: `School Fee Payment (${payment.schoolName})`,
+        category: 'payment',
+        userId: payment.userId,
+        userName: payment.studentName,
+        resourceType: 'feePayment',
+        resourceId: payment.feePaymentId,
+        details: `Student ID ${payment.studentUniqueID} · INR ${payment.totalAmount}`,
+      });
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `feePayments/${payment.feePaymentId}`);
   }
@@ -1776,5 +1819,98 @@ export async function updateInstructorPayoutStatus(
     handleFirestoreError(err, OperationType.UPDATE, `instructorPayouts/${payoutId}`);
   }
 }
+
+// ---------- Activity Logs & Email Delivery Logs ----------
+export async function logUserActivity(params: {
+  action: string;
+  category: ActivityLogItem['category'];
+  userId?: string;
+  userEmail?: string;
+  userName?: string;
+  resourceType?: string;
+  resourceId?: string;
+  details?: string;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  const effectiveUid = params.userId || currentUser?.uid;
+  if (!effectiveUid) return;
+
+  const logId = makeId('act');
+  const payload: Record<string, unknown> = {
+    logId,
+    userId: effectiveUid.slice(0, 128),
+    userEmail: (params.userEmail || currentUser?.email || '').trim().slice(0, 254),
+    userName: (params.userName || currentUser?.displayName || '').trim().slice(0, 120),
+    action: params.action.trim().slice(0, 200),
+    category: params.category,
+    resourceType: (params.resourceType || '').trim().slice(0, 120),
+    resourceId: (params.resourceId || '').trim().slice(0, 160),
+    details: (params.details || '').trim().slice(0, 2000),
+    timestamp: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'activityLogs', logId), payload);
+  } catch (err) {
+    console.warn('Activity log write skipped:', err);
+  }
+}
+
+export async function getAllActivityLogs(): Promise<ActivityLogItem[]> {
+  try {
+    const q = query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'), limit(250));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as ActivityLogItem);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'activityLogs');
+  }
+}
+
+export async function createEmailLog(params: Omit<EmailLogItem, 'createdAt'>): Promise<void> {
+  const currentUser = auth.currentUser;
+  const effectiveUid = params.userId || currentUser?.uid || '';
+  if (!effectiveUid) return;
+
+  const payload: Record<string, unknown> = {
+    emailId: params.emailId || makeId('eml'),
+    userId: effectiveUid.slice(0, 128),
+    recipientEmail: params.recipientEmail.trim().slice(0, 254),
+    recipientName: (params.recipientName || '').trim().slice(0, 120),
+    fromEmail: params.fromEmail.trim().slice(0, 254),
+    subject: params.subject.trim().slice(0, 300),
+    type: params.type,
+    status: params.status,
+    provider: (params.provider || 'smtp').trim().slice(0, 120),
+    ...(params.errorMessage ? { errorMessage: params.errorMessage.trim().slice(0, 1000) } : {}),
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'emailLogs', String(payload.emailId)), payload);
+  } catch (err) {
+    console.warn('Email log write skipped:', err);
+  }
+}
+
+export async function getAllEmailLogs(): Promise<EmailLogItem[]> {
+  try {
+    const q = query(collection(db, 'emailLogs'), orderBy('createdAt', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as EmailLogItem);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'emailLogs');
+  }
+}
+
+export async function getMyEmailLogs(uid: string): Promise<EmailLogItem[]> {
+  try {
+    const q = query(collection(db, 'emailLogs'), where('userId', '==', uid));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as EmailLogItem);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'emailLogs');
+  }
+}
+
 
 

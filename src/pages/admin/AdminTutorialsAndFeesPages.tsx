@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Edit3, Plus, Search, Trash2, Upload, Video } from 'lucide-react';
+import { Building2, Edit3, ExternalLink, Eye, Film, Plus, Search, Trash2, Upload, Video } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
 import { useSettings } from '../../contexts/SettingsContext';
 import { GENERATED_ASSETS } from '../../data/demoSeedData';
@@ -16,6 +16,57 @@ import { formatINR } from '../../services/paymentService';
 import { uploadFileToStorage } from '../../services/storageService';
 import type { PartnerSchoolItem, SchoolFeePayment, TutorialItem } from '../../types/academy';
 
+const TUTORIAL_CATEGORY_PRESETS = [
+  'Competitive Exams',
+  'School',
+  'Career Guidance',
+  'Industry Upskilling',
+  'Web Dev',
+  'Data Science',
+  'AI & ML',
+  'Design',
+  'Backend',
+  'Cloud',
+  'JavaScript',
+];
+
+function detectVideoSourceInfo(url: string): { label: string; embedUrl: string | null } {
+  const trimmed = url.trim();
+  if (!trimmed) return { label: 'No video URL provided', embedUrl: null };
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes('youtube.com')) {
+      const v = parsed.searchParams.get('v');
+      if (v) return { label: 'YouTube Embed', embedUrl: `https://www.youtube.com/embed/${v}` };
+      if (parsed.pathname.includes('/shorts/')) {
+        const shortId = parsed.pathname.split('/shorts/')[1]?.split('/')[0];
+        if (shortId) return { label: 'YouTube Shorts Embed', embedUrl: `https://www.youtube.com/embed/${shortId}` };
+      }
+      if (parsed.pathname.includes('/embed/')) {
+        return { label: 'YouTube Embed', embedUrl: trimmed };
+      }
+    }
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (id) return { label: 'YouTube Embed', embedUrl: `https://www.youtube.com/embed/${id}` };
+    }
+    if (host.includes('vimeo.com')) {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (id && /^\d+$/.test(id)) {
+        return { label: 'Vimeo Embed', embedUrl: `https://player.vimeo.com/video/${id}` };
+      }
+    }
+    if (host.includes('drive.google.com') && parsed.pathname.includes('/file/d/')) {
+      const id = parsed.pathname.split('/file/d/')[1]?.split('/')[0];
+      if (id) return { label: 'Google Drive Embed', embedUrl: `https://drive.google.com/file/d/${id}/preview` };
+    }
+    return { label: 'Direct Video Stream / MP4', embedUrl: null };
+  } catch {
+    return { label: 'Invalid URL format', embedUrl: null };
+  }
+}
+
 export function AdminTutorialsPage() {
   const [tutorials, setTutorials] = useState<TutorialItem[]>([]);
   const [editing, setEditing] = useState<TutorialItem | null>(null);
@@ -31,6 +82,7 @@ export function AdminTutorialsPage() {
   const [price, setPrice] = useState(399);
   const [duration, setDuration] = useState('45 min');
   const [mentorName, setMentorName] = useState('Dr. Arvind Raghavan');
+  const [mentorAvatarUrl, setMentorAvatarUrl] = useState<string>(GENERATED_ASSETS.instructor);
   const [mentorRole, setMentorRole] = useState('Academic Director');
   const [mentorBio, setMentorBio] = useState('');
   const [tagsText, setTagsText] = useState('');
@@ -39,6 +91,8 @@ export function AdminTutorialsPage() {
   const [published, setPublished] = useState(true);
   const [featured, setFeatured] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [showVideoPreview, setShowVideoPreview] = useState(false);
 
   const load = async () => {
     const list = await getAllTutorials();
@@ -62,6 +116,7 @@ export function AdminTutorialsPage() {
     setPrice(399);
     setDuration('45 min');
     setMentorName('Dr. Arvind Raghavan');
+    setMentorAvatarUrl(GENERATED_ASSETS.instructor);
     setMentorRole('Academic Director');
     setMentorBio('');
     setTagsText('Problem Solving, Study Notes');
@@ -69,6 +124,7 @@ export function AdminTutorialsPage() {
     setPrerequisitesText('');
     setPublished(true);
     setFeatured(true);
+    setShowVideoPreview(false);
   };
 
   const openEdit = (t: TutorialItem) => {
@@ -82,6 +138,7 @@ export function AdminTutorialsPage() {
     setPrice(t.price);
     setDuration(t.duration);
     setMentorName(t.mentorName);
+    setMentorAvatarUrl(t.mentorAvatarUrl || GENERATED_ASSETS.instructor);
     setMentorRole(t.mentorRole);
     setMentorBio(t.mentorBio);
     setTagsText((t.tags || []).join(', '));
@@ -89,11 +146,12 @@ export function AdminTutorialsPage() {
     setPrerequisitesText((t.prerequisites || []).join('\n'));
     setPublished(t.published);
     setFeatured(t.featured);
+    setShowVideoPreview(false);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || !videoUrl.trim()) return;
     setSaving(true);
     try {
       const tutorialId = isNew ? makeId('tut') : editing!.tutorialId;
@@ -107,7 +165,7 @@ export function AdminTutorialsPage() {
           videoUrl: videoUrl.trim(),
           price: Number(price),
           mentorName: mentorName.trim(),
-          mentorAvatarUrl: editing?.mentorAvatarUrl || GENERATED_ASSETS.instructor,
+          mentorAvatarUrl: mentorAvatarUrl.trim() || GENERATED_ASSETS.instructor,
           mentorRole: mentorRole.trim(),
           mentorBio: mentorBio.trim(),
           duration: duration.trim(),
@@ -141,12 +199,14 @@ export function AdminTutorialsPage() {
     }
   };
 
+  const videoInfo = detectVideoSourceInfo(videoUrl);
+
   return (
-    <AdminShell title="Tutor Material & Video Tutorials">
+    <AdminShell title="Focused Video Tutorials &amp; Tutor Material">
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Publish standalone video workshops, exam sprints, and mentor tutorials for learners.
+            Add or update video tutorial URLs (YouTube, Vimeo, Google Drive, or MP4 uploads) shown in Focused Video Tutorials.
           </p>
           <button
             type="button"
@@ -181,9 +241,25 @@ export function AdminTutorialsPage() {
                   required
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder="Competitive Exams, School, Career Guidance, Web Dev, AI & ML..."
+                  placeholder="Competitive Exams, School, Web Dev, AI & ML..."
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {TUTORIAL_CATEGORY_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setCategory(preset)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                        category === preset
+                          ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#1D4ED8]'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div>
                 <label className="block font-semibold mb-1">One-Time Access Price (INR)</label>
@@ -204,15 +280,90 @@ export function AdminTutorialsPage() {
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
-              <div>
-                <label className="block font-semibold mb-1">Video URL (YouTube or MP4) *</label>
-                <input
-                  required
-                  value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
+
+              <div className="md:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-semibold flex items-center gap-1.5 text-[#0B1F3A] dark:text-white">
+                    <Film className="w-4 h-4 text-[#1D4ED8]" />
+                    Video URL (YouTube, Vimeo, Google Drive, or Direct MP4) *
+                  </label>
+                  <span className="text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-400">
+                    Detected: {videoInfo.label}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    required
+                    type="url"
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=... or https://.../video.mp4"
+                    className="flex-1 min-w-[240px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer inline-flex items-center gap-1.5 font-semibold hover:border-[#1D4ED8]">
+                    <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                    {uploadingVideo ? 'Uploading Video...' : 'Upload MP4'}
+                    <input
+                      type="file"
+                      accept="video/*"
+                      className="hidden"
+                      disabled={uploadingVideo}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          setUploadingVideo(true);
+                          try {
+                            setVideoUrl(await uploadFileToStorage('tutorials/videos', f));
+                          } finally {
+                            setUploadingVideo(false);
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowVideoPreview((prev) => !prev)}
+                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center gap-1 font-semibold hover:border-[#1D4ED8]"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                    {showVideoPreview ? 'Hide Preview' : 'Preview Video'}
+                  </button>
+                  {videoUrl.trim() && (
+                    <a
+                      href={videoUrl.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center gap-1 font-semibold hover:border-[#1D4ED8]"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Open
+                    </a>
+                  )}
+                </div>
+
+                {showVideoPreview && videoUrl.trim() && (
+                  <div className="aspect-video max-w-xl rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black mt-2">
+                    {videoInfo.embedUrl ? (
+                      <iframe
+                        src={videoInfo.embedUrl}
+                        title={title || 'Video preview'}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="w-full h-full"
+                      />
+                    ) : (
+                      <video
+                        src={videoUrl.trim()}
+                        poster={thumbnailUrl}
+                        controls
+                        className="w-full h-full object-contain"
+                      />
+                    )}
+                  </div>
+                )}
               </div>
+
               <div>
                 <label className="block font-semibold mb-1">Thumbnail URL</label>
                 <div className="flex gap-2">
@@ -235,6 +386,30 @@ export function AdminTutorialsPage() {
                   </label>
                 </div>
               </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Mentor Avatar URL</label>
+                <div className="flex gap-2">
+                  <input
+                    value={mentorAvatarUrl}
+                    onChange={(e) => setMentorAvatarUrl(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer inline-flex items-center gap-1">
+                    <Upload className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (f) setMentorAvatarUrl(await uploadFileToStorage('instructors', f));
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
               <div>
                 <label className="block font-semibold mb-1">Mentor Name *</label>
                 <input
@@ -343,72 +518,89 @@ export function AdminTutorialsPage() {
         )}
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Tutorial</th>
-                <th className="px-4 py-3 font-semibold">Category</th>
-                <th className="px-4 py-3 font-semibold">Mentor</th>
-                <th className="px-4 py-3 font-semibold">Price</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {tutorials.map((t) => (
-                <tr key={t.tutorialId}>
-                  <td className="px-4 py-3 font-semibold text-[#0B1F3A] dark:text-white">
-                    <div className="flex items-center gap-2">
-                      <Video className="w-4 h-4 text-[#1D4ED8] shrink-0" />
-                      <span className="line-clamp-1">{t.title}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">{t.category}</td>
-                  <td className="px-4 py-3">{t.mentorName}</td>
-                  <td className="px-4 py-3 tabular-nums">
-                    {t.price === 0 ? 'Free' : formatINR(t.price)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {t.published ? (
-                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                        Published
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">Draft</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right space-x-2">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(t)}
-                      aria-label={`Edit ${t.title}`}
-                      className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#1D4ED8]"
-                    >
-                      <Edit3 className="w-4 h-4 inline" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await deleteTutorial(t.tutorialId);
-                        await load();
-                      }}
-                      aria-label={`Delete ${t.title}`}
-                      className="p-1.5 text-slate-500 hover:text-red-600"
-                    >
-                      <Trash2 className="w-4 h-4 inline" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {tutorials.length === 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                    No tutorials published in Firestore yet. Click Add Video Tutorial or Seed Demo Catalog in Homepage CMS.
-                  </td>
+                  <th className="px-4 py-3 font-semibold">Tutorial</th>
+                  <th className="px-4 py-3 font-semibold">Category</th>
+                  <th className="px-4 py-3 font-semibold">Video Source</th>
+                  <th className="px-4 py-3 font-semibold">Mentor</th>
+                  <th className="px-4 py-3 font-semibold">Price</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {tutorials.map((t) => {
+                  const src = detectVideoSourceInfo(t.videoUrl || '');
+                  return (
+                    <tr key={t.tutorialId}>
+                      <td className="px-4 py-3 font-semibold text-[#0B1F3A] dark:text-white">
+                        <div className="flex items-center gap-2">
+                          <Video className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+                          <span className="line-clamp-1">{t.title}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">{t.category}</td>
+                      <td className="px-4 py-3 text-slate-500">
+                        <a
+                          href={t.videoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
+                        >
+                          {src.label}
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </td>
+                      <td className="px-4 py-3">{t.mentorName}</td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {t.price === 0 ? 'Free' : formatINR(t.price)}
+                      </td>
+                      <td className="px-4 py-3">
+                        {t.published ? (
+                          <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                            Published
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Draft</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(t)}
+                          aria-label={`Edit ${t.title}`}
+                          className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#1D4ED8]"
+                        >
+                          <Edit3 className="w-4 h-4 inline" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteTutorial(t.tutorialId);
+                            await load();
+                          }}
+                          aria-label={`Delete ${t.title}`}
+                          className="p-1.5 text-slate-500 hover:text-red-600"
+                        >
+                          <Trash2 className="w-4 h-4 inline" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {tutorials.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                      No tutorials published in Firestore yet. Click Add Video Tutorial or Initialize Complete Firebase Database in Homepage CMS.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </AdminShell>

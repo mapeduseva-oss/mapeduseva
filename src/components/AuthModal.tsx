@@ -453,13 +453,25 @@ export function AuthModal() {
               </form>
 
               {mode === 'forgot' && (
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className="block w-full text-center text-xs font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline"
-                >
-                  Back to Sign In
-                </button>
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline"
+                  >
+                    Back to Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeAuthModal();
+                      navigate('/reset-password');
+                    }}
+                    className="text-slate-500 dark:text-slate-400 hover:text-[#1D4ED8] hover:underline"
+                  >
+                    Open Reset Portal
+                  </button>
+                </div>
               )}
             </div>
           </motion.div>

@@ -6,7 +6,9 @@ import {
   adminUpdateUser,
   assignStaffRole,
   deleteInstructor,
+  getAllActivityLogs,
   getAllAdmins,
+  getAllEmailLogs,
   getAllEnrollments,
   getAllInstructors,
   getAllOrders,
@@ -20,8 +22,10 @@ import {
 import { uploadFileToStorage } from '../../services/storageService';
 import { formatINR } from '../../services/paymentService';
 import type {
+  ActivityLogItem,
   AdminUser,
   AuditLog,
+  EmailLogItem,
   Enrollment,
   Instructor,
   Order,
@@ -673,46 +677,190 @@ export function AdminRolesPage() {
 }
 
 export function AdminAuditLogsPage() {
+  const [tab, setTab] = useState<'activity' | 'email' | 'audit'>('activity');
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>([]);
+  const [emailLogs, setEmailLogs] = useState<EmailLogItem[]>([]);
 
   useEffect(() => {
-    getAuditLogs().then(setLogs);
+    Promise.all([
+      getAuditLogs().catch(() => []),
+      getAllActivityLogs().catch(() => []),
+      getAllEmailLogs().catch(() => []),
+    ]).then(([a, act, eml]) => {
+      setLogs(a);
+      setActivityLogs(act);
+      setEmailLogs(eml);
+    });
   }, []);
 
   return (
-    <AdminShell title="Security &amp; Action Audit Logs">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/70">
-              <tr>
-                <th className="py-3 px-4 font-semibold">Admin</th>
-                <th className="py-3 px-4 font-semibold">Action</th>
-                <th className="py-3 px-4 font-semibold">Resource</th>
-                <th className="py-3 px-4 font-semibold">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {logs.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-8 text-center text-slate-500">
-                    No administrative actions logged yet.
-                  </td>
-                </tr>
-              ) : (
-                logs.map((l) => (
-                  <tr key={l.logId}>
-                    <td className="py-3 px-4 font-mono">{l.adminEmail}</td>
-                    <td className="py-3 px-4 font-semibold">{l.action}</td>
-                    <td className="py-3 px-4 font-mono">
-                      {l.resourceType}:{l.resourceId}
-                    </td>
-                    <td className="py-3 px-4 text-slate-500">{l.details || '—'}</td>
+    <AdminShell title="Security, Activity &amp; Welcome Email Logs">
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('activity')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+              tab === 'activity'
+                ? 'bg-[#0B1F3A] text-white'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            Platform Activity Logs ({activityLogs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('email')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+              tab === 'email'
+                ? 'bg-[#0B1F3A] text-white'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            Welcome &amp; Email Logs ({emailLogs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('audit')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+              tab === 'audit'
+                ? 'bg-[#0B1F3A] text-white'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            Admin Audit Logs ({logs.length})
+          </button>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            {tab === 'activity' && (
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/70">
+                  <tr>
+                    <th className="py-3 px-4 font-semibold">User</th>
+                    <th className="py-3 px-4 font-semibold">Category</th>
+                    <th className="py-3 px-4 font-semibold">Action</th>
+                    <th className="py-3 px-4 font-semibold">Resource</th>
+                    <th className="py-3 px-4 font-semibold">Details</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {activityLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-500">
+                        No platform activity recorded yet. Sign-ins, enrollments, tutorial views, and payments appear here automatically.
+                      </td>
+                    </tr>
+                  ) : (
+                    activityLogs.map((item) => (
+                      <tr key={item.logId}>
+                        <td className="py-3 px-4">
+                          <p className="font-semibold">{item.userName || 'Learner'}</p>
+                          <p className="text-[11px] text-slate-500 font-mono">
+                            {item.userEmail || item.userId}
+                          </p>
+                        </td>
+                        <td className="py-3 px-4 uppercase font-mono text-[11px] text-[#1D4ED8] dark:text-blue-400">
+                          {item.category}
+                        </td>
+                        <td className="py-3 px-4 font-semibold">{item.action}</td>
+                        <td className="py-3 px-4 font-mono text-slate-500">
+                          {item.resourceType ? `${item.resourceType}:${item.resourceId}` : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-slate-500">{item.details || '—'}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            )}
+
+            {tab === 'email' && (
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/70">
+                  <tr>
+                    <th className="py-3 px-4 font-semibold">Recipient</th>
+                    <th className="py-3 px-4 font-semibold">From</th>
+                    <th className="py-3 px-4 font-semibold">Type</th>
+                    <th className="py-3 px-4 font-semibold">Subject</th>
+                    <th className="py-3 px-4 font-semibold">Status &amp; Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {emailLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-500">
+                        No welcome or password reset email logs recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    emailLogs.map((e) => (
+                      <tr key={e.emailId}>
+                        <td className="py-3 px-4">
+                          <p className="font-semibold">{e.recipientName || 'Learner'}</p>
+                          <p className="text-[11px] text-slate-500 font-mono">{e.recipientEmail}</p>
+                        </td>
+                        <td className="py-3 px-4 font-mono">{e.fromEmail}</td>
+                        <td className="py-3 px-4 capitalize font-mono">{e.type.replace('_', ' ')}</td>
+                        <td className="py-3 px-4">{e.subject}</td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`font-semibold capitalize ${
+                              e.status === 'sent'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : e.status === 'queued'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-red-600'
+                            }`}
+                          >
+                            {e.status}
+                          </span>
+                          {e.errorMessage && (
+                            <p className="text-[11px] text-slate-500 mt-0.5">{e.errorMessage}</p>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            )}
+
+            {tab === 'audit' && (
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/70">
+                  <tr>
+                    <th className="py-3 px-4 font-semibold">Admin</th>
+                    <th className="py-3 px-4 font-semibold">Action</th>
+                    <th className="py-3 px-4 font-semibold">Resource</th>
+                    <th className="py-3 px-4 font-semibold">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {logs.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-slate-500">
+                        No administrative actions logged yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    logs.map((l) => (
+                      <tr key={l.logId}>
+                        <td className="py-3 px-4 font-mono">{l.adminEmail}</td>
+                        <td className="py-3 px-4 font-semibold">{l.action}</td>
+                        <td className="py-3 px-4 font-mono">
+                          {l.resourceType}:{l.resourceId}
+                        </td>
+                        <td className="py-3 px-4 text-slate-500">{l.details || '—'}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
       </div>
     </AdminShell>
