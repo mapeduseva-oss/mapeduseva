@@ -306,7 +306,7 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
     {
       question: 'How do I access a course after enrollment?',
       answer:
-        'Once your free enrollment or verified payment is confirmed, the course appears immediately under My Courses in your Student Dashboard with full access to videos, notes, and assessments.',
+        'Once your payment is completed and verified, the course appears immediately under My Courses in your Student Dashboard with full access to video lectures, study notes, and assessments.',
     },
     {
       question: 'Do courses include completion certificates?',
@@ -316,22 +316,146 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
     {
       question: 'What payment methods are accepted?',
       answer:
-        'We support UPI, debit and credit cards, and net banking through Razorpay when configured, along with free access to complimentary foundation courses.',
+        'We support UPI, debit and credit cards, net banking, wallets, and bank transfers through our integrated payment gateways with GST-compliant invoicing.',
     },
     {
-      question: 'Can I preview lessons before purchasing?',
+      question: 'Can I access course videos before completing payment?',
       answer:
-        'Yes. Many courses include Free Preview lessons accessible directly from the Course Details syllabus section.',
+        'Full course curriculum outlines are visible on every course detail page. Video lectures, downloadable notes, and assessments unlock once payment is completed.',
     },
   ],
-  privacyPolicy:
-    "Professional's Academy collects only the profile information necessary to manage your learning account, course enrollments, invoices, and verified certificates. We never store payment card numbers, UPI PINs, or banking passwords. Account data is isolated under strict role-based security rules.",
-  termsConditions:
-    "By enrolling at Professional's Academy, learners receive a non-transferable single-user license to view course videos, download permitted study materials, and take mock examinations for personal educational advancement. Redistribution or commercial resale of course materials is prohibited.",
-  refundPolicy:
-    'Learners may request a refund within 7 days of purchase if less than 20% of the course curriculum has been accessed. Approved refunds are processed back to the original payment method within 5–7 business days.',
-  cancellationPolicy:
-    'Pending unpaid orders may be cancelled anytime prior to payment confirmation. Enrolled learners wishing to cancel a subscription or cohort seat should raise a support ticket from the Student Dashboard.',
+  privacyPolicy: `1. Introduction
+Welcome to Professional's Academy (A Unit of M.A.P. Enterprises). We are committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, store, disclose, and safeguard your information when you visit our platform, register for an account, enroll in paid courses, or use our learning services.
+
+2. Information We Collect
+We collect only the information necessary to provide a secure and personalized learning experience:
+- Account & Profile Details: Full name, email address, mobile number, profile picture, and login credentials.
+- Billing & Transaction Details: Billing address, state, optional company GSTIN for tax invoices, order IDs, and payment reference numbers.
+- Learning & Activity Data: Enrolled courses, lesson completion progress, quiz/assignment submissions, and issued certificate records.
+- Technical & Usage Information: Browser type, device information, IP address, and session timestamps used strictly for security and platform reliability.
+
+3. How We Use Your Information
+We process your personal information for the following legitimate educational and operational purposes:
+- Creating and managing your student or instructor account.
+- Processing course purchases, generating GST-compliant invoices, and verifying enrollments.
+- Delivering video lessons, study materials, assessments, and QR-verified completion certificates.
+- Sending transactional emails including account confirmations, password resets, payment receipts, and support updates.
+- Preventing unauthorized access, fraud, account sharing, and copyright violations.
+
+4. Payment Security & Third-Party Gateways
+All online payments are processed through authorized third-party payment gateways using encrypted connections. Professional's Academy never stores your full debit/credit card number, CVV, UPI PIN, or net-banking passwords on our servers.
+
+5. Cookies & Local Storage
+We use essential browser storage and cookies to maintain active sign-in sessions, preserve your shopping cart, remember theme preferences, and keep the platform fast and responsive.
+
+6. Data Sharing & Disclosure
+We do not sell, rent, or trade your personal data to third parties. Information may be shared only with:
+- Payment gateway partners solely to process and verify your transactions.
+- Cloud infrastructure and email delivery providers operating under strict confidentiality obligations.
+- Regulatory or legal authorities when required to comply with applicable Indian law or court orders.
+
+7. Data Retention & Security Measures
+Your account, enrollment, and certificate verification records are retained for as long as your account remains active or as required by tax and legal regulations. Access to user data is strictly isolated through role-based security rules and encrypted transport.
+
+8. Your Rights & Choices
+You may review and update your profile information from your Student Dashboard at any time. To request account updates, data access, or account deletion, please write to our official support email listed below.
+
+9. Eligibility & Minor Privacy
+Our services are intended for learners aged 18 years and above, or minors accessing the platform under the direct supervision and consent of a parent or legal guardian.
+
+10. Grievance Officer & Contact Information
+If you have any questions, concerns, or grievances regarding this Privacy Policy or how your data is handled, please contact our support desk using the official email, phone number, and registered address provided below.
+
+11. Updates to This Policy
+We may update this Privacy Policy periodically to reflect operational, legal, or regulatory changes. The updated version becomes effective immediately upon publication on this page.`,
+  termsConditions: `1. Acceptance of Terms
+By accessing, browsing, registering on, or purchasing any course, bundle, or tutorial from Professional's Academy (A Unit of M.A.P. Enterprises), you agree to be legally bound by these Terms & Conditions and our Privacy Policy and Refund & Returns Policy.
+
+2. Eligibility
+You must be at least 18 years of age to create an account and purchase courses independently. Learners under 18 may use the platform only with the involvement, consent, and supervision of a parent or legal guardian who agrees to be bound by these Terms.
+
+3. User Accounts & Account Security
+- You agree to provide accurate, complete, and current registration and billing information.
+- You are solely responsible for maintaining the confidentiality of your login credentials.
+- Each enrollment grants a strictly personal, single-user account. Sharing login credentials with others is prohibited and may result in suspension without refund.
+
+4. Course Enrollment, Payments & GST
+- Access to any course, video tutorial, downloadable resource, or assessment requires completed and verified payment of the listed fee.
+- Prices are listed in Indian Rupees (INR) and are subject to applicable Goods and Services Tax (GST) as configured at checkout.
+- GST-compliant invoices are generated for verified paid orders using the billing details provided by you.
+- We reserve the right to update course fees, launch promotional offers, or discontinue specific bundles at any time prior to purchase.
+
+5. Intellectual Property Rights
+All platform content—including video lectures, live session recordings, PDF notes, source code, mock tests, graphics, branding, and software—is the exclusive intellectual property of Professional's Academy or its licensed educators and is protected under applicable Indian copyright laws.
+- Upon verified payment, you receive a limited, non-exclusive, non-transferable license to access the content strictly for personal, non-commercial educational use.
+- Recording, downloading unauthorized copies, redistributing, reselling, or publicly sharing course material is strictly prohibited.
+
+6. Acceptable Use & Prohibited Conduct
+You agree not to:
+- Attempt to bypass payment gates, security controls, or access restrictions.
+- Reverse engineer, scrape, mirror, or disrupt platform services.
+- Post unlawful, abusive, defamatory, or infringing content in reviews, assignments, or support tickets.
+
+7. Course Access, Updates & Certificates
+- Course validity follows the access duration displayed on the respective course page at the time of purchase.
+- Completion certificates with unique verification IDs and QR codes are issued only after meeting the course's completion criteria.
+- Certificates verify completion of our academy curriculum and do not represent a university degree unless explicitly stated.
+
+8. Disclaimers & Limitation of Liability
+All courses and services are provided on an "as is" and "as available" basis without warranties of any kind, whether express or implied. While we strive for academic excellence, we do not guarantee specific exam ranks, job placements, or earnings outcomes. To the maximum extent permitted by law, our total aggregate liability for any claim arising out of or relating to the platform is strictly limited to the fee actually paid by you for the specific course in question.
+
+9. Indemnification
+You agree to indemnify and hold harmless Professional's Academy, M.A.P. Enterprises, its leadership, instructors, and staff from any claims, damages, or expenses arising from your violation of these Terms or misuse of platform content.
+
+10. Governing Law & Jurisdiction
+These Terms & Conditions are governed by and construed in accordance with the laws of India. Any disputes arising under or in connection with these Terms shall be subject to the exclusive jurisdiction of the competent courts in India at the location of our registered office.
+
+11. Modifications to Terms
+We reserve the right to revise these Terms & Conditions at any time. Continued use of the platform after updated Terms are posted constitutes your acceptance of the revised Terms.
+
+12. Contact Information
+For any questions regarding these Terms & Conditions, please contact our admissions and support team using the official contact details listed below.`,
+  refundPolicy: `1. Overview & Digital Course Policy
+At Professional's Academy (A Unit of M.A.P. Enterprises), we are committed to delivering high-quality, structured online education and transparent billing. Because our courses, bundles, and tutorials are digital educational products, refunds and returns are governed strictly by the guidelines outlined below.
+
+2. Eligibility for Refund
+A learner may submit a refund request only if all of the following conditions are satisfied:
+- The request is raised within 7 calendar days of the original verified payment date.
+- Less than 20% of the total course curriculum (videos, modules, or assessments) has been accessed or completed.
+- No downloadable course resources, mock test packs, or completion certificates have been downloaded or issued.
+
+3. Non-Refundable Items & Conditions
+Refunds or returns are not applicable in the following cases:
+- Refund requests submitted after 7 calendar days from the date of purchase.
+- Courses where 20% or more of the lessons have been viewed or completed.
+- Individual short-format video tutorials, downloadable PDF study materials, or already issued certificates.
+- Promotional combo bundles once content from any included course exceeds the eligibility threshold.
+- Accounts suspended due to credential sharing, unauthorized recording, piracy, or violation of our Terms & Conditions.
+
+4. How to Request a Refund
+To request a refund review, please submit a request through one of the following official channels:
+- Raise a billing support ticket from your Student Dashboard, or
+- Email our official support address listed below with your registered email, Order ID, payment transaction/UTR reference, course name, and reason for request.
+
+5. Refund Review & Processing Timeline
+- Every request is reviewed by our billing team within 2–3 business days of receiving complete order details.
+- Once approved, the corresponding course enrollment is deactivated immediately.
+- Approved refunds are processed back to the original payment method (bank account, UPI, or card) within 5–7 business days, subject to banking and payment gateway settlement timelines.
+- Applicable payment gateway transaction charges or non-recoverable bank fees may be deducted where required.
+
+6. Duplicate Payments & Technical Errors
+If you were charged twice for the same order due to a payment gateway or network error, please share both transaction references with our support team. Verified duplicate payments are refunded in full within 5–7 business days.
+
+7. Physical Goods & Shipping
+All courses, tutorials, and certificates on this platform are delivered digitally online. No physical shipments or courier returns apply unless explicitly stated on a specific program page.`,
+  cancellationPolicy: `1. Unpaid & Pending Orders
+Orders with pending or incomplete payments may be cancelled prior to payment confirmation without any penalty. Unverified pending orders do not grant access to course content.
+
+2. Cohort & Live Batch Cancellations
+Enrolled learners wishing to cancel a scheduled cohort seat prior to batch commencement may submit a request via email or the Student Dashboard support desk. Approved cancellations follow the refund eligibility rules above.
+
+3. Platform-Initiated Cancellations
+In the rare event that a scheduled live cohort is cancelled or rescheduled by the academy, affected paid learners will be offered either a transfer to an equivalent batch or a full refund of the paid fee.`,
   contactHeadline: 'Contact Admissions & Support',
   contactSubtitle:
     'Have a question about a course syllabus, institutional cohort, or enrollment? Reach us directly.',
@@ -758,16 +882,16 @@ export const DEMO_COURSES: Array<Omit<Course, 'createdAt' | 'updatedAt'>> = [
     courseId: 'course_career_free',
     title: 'Career Readiness, Quantitative Logic & Interview Prep',
     slug: 'career-readiness-quantitative-logic-free',
-    shortDescription: 'Complimentary foundation program covering structured problem solving, resume architecture, and interview frameworks.',
-    description: 'Designed as an open foundation track for students and early-career professionals preparing for campus placements and competitive screening tests.',
+    shortDescription: 'Structured foundation program covering problem solving, resume architecture, and interview frameworks.',
+    description: 'Designed as a practical foundation track for students and early-career professionals preparing for campus placements and competitive screening tests.',
     thumbnail: GENERATED_ASSETS.hero,
     banner: GENERATED_ASSETS.hero,
     categoryId: 'cat_prof_skills',
     categoryName: 'Professional Skills',
     instructorId: 'inst_arvind',
     instructorName: 'Dr. Arvind Raghavan',
-    price: 0,
-    discountedPrice: 0,
+    price: 1999,
+    discountedPrice: 999,
     level: 'Beginner',
     duration: '12 Hours',
     language: 'English',
@@ -1455,7 +1579,7 @@ export const DEMO_TUTORIALS: Array<Omit<TutorialItem, 'createdAt' | 'updatedAt'>
       'Transform generic resume bullets into measurable impact statements and master structured STAR interview storytelling.',
     thumbnailUrl: GENERATED_ASSETS.hero,
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-    price: 0,
+    price: 499,
     mentorName: 'Vikramaditya Sen',
     mentorAvatarUrl: GENERATED_ASSETS.instructor,
     mentorRole: 'Career & Leadership Mentor',
@@ -1718,10 +1842,10 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     });
 
     const lessons = [
-      { id: `${cId}_l1`, ch: ch1, title: '1.1 Program Orientation & Study Architecture', dur: '14:20', free: true, order: 1 },
-      { id: `${cId}_l2`, ch: ch1, title: '1.2 Core Frameworks & Problem Decomposition', dur: '22:45', free: false, order: 2 },
-      { id: `${cId}_l3`, ch: ch2, title: '2.1 Guided Walkthrough & Practice Case', dur: '28:10', free: false, order: 3 },
-      { id: `${cId}_l4`, ch: ch2, title: '2.2 Review Checklist & Assessment Preparation', dur: '18:00', free: false, order: 4 },
+      { id: `${cId}_l1`, ch: ch1, title: '1.1 Program Orientation & Study Architecture', dur: '14:20', order: 1 },
+      { id: `${cId}_l2`, ch: ch1, title: '1.2 Core Frameworks & Problem Decomposition', dur: '22:45', order: 2 },
+      { id: `${cId}_l3`, ch: ch2, title: '2.1 Guided Walkthrough & Practice Case', dur: '28:10', order: 3 },
+      { id: `${cId}_l4`, ch: ch2, title: '2.2 Review Checklist & Assessment Preparation', dur: '18:00', order: 4 },
     ];
 
     for (const l of lessons) {
@@ -1731,7 +1855,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
         chapterId: l.ch,
         title: l.title,
         duration: l.dur,
-        isFreePreview: l.free,
+        isFreePreview: false,
         published: true,
         sortOrder: l.order,
         createdAt: existingLessons.get(l.id) || now,
@@ -1740,7 +1864,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
       curriculumBatch.set(doc(db, 'lessonContent', l.id), {
         lessonId: l.id,
         courseId: cId,
-        isFreePreview: l.free,
+        isFreePreview: false,
         description: `Structured lesson notes for "${l.title}". Review key takeaways, work through the companion examples, and mark this lesson complete to advance your progress.`,
         videoURL: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
         notesURL: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',

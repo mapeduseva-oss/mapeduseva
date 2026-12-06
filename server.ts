@@ -5,6 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { Request, Response, NextFunction } from 'express';
 import nodemailer from 'nodemailer';
+import {
+  App as AdminApp,
+  applicationDefault,
+  getApp,
+  getApps,
+  initializeApp as initializeAdminApp,
+} from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { createServer as createViteServer } from 'vite';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,6 +22,92 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.set('trust proxy', true);
+
+interface FirebaseClientConfigFile {
+  apiKey?: string;
+  projectId?: string;
+  authDomain?: string;
+  firestoreDatabaseId?: string;
+}
+
+function loadFirebaseAppletConfig(): FirebaseClientConfigFile | null {
+  try {
+    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (!fs.existsSync(configPath)) return null;
+    return JSON.parse(fs.readFileSync(configPath, 'utf-8')) as FirebaseClientConfigFile;
+  } catch {
+    return null;
+  }
+}
+
+function getOrInitAdminApp(): AdminApp | null {
+  if (getApps().length > 0) {
+    return getApp();
+  }
+  const cfg = loadFirebaseAppletConfig();
+  if (!cfg?.projectId || cfg.projectId === 'remixed-project-id') {
+    return null;
+  }
+  return initializeAdminApp({
+    credential: applicationDefault(),
+    projectId: cfg.projectId,
+  });
+}
+
+// Initialize Firebase Admin SDK once at server startup using Application Default Credentials
+const adminAppInstance = getOrInitAdminApp();
+
+// Explicit origin allowlist for API requests (supports static GitHub Pages + APP_URL + localhost)
+function getAllowedOrigins(req: Request): Set<string> {
+  const allowed = new Set<string>([
+    'https://mapeduseva-oss.github.io',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+  ]);
+  const appUrl = (process.env.APP_URL || '').trim();
+  if (appUrl) {
+    try {
+      allowed.add(new URL(appUrl).origin);
+    } catch {
+      // Ignore malformed APP_URL
+    }
+  }
+  const extraOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  for (const origin of extraOrigins) {
+    try {
+      allowed.add(new URL(origin).origin);
+    } catch {
+      // Ignore invalid origin entries
+    }
+  }
+  const hostHeader = req.get('x-forwarded-host') || req.get('host');
+  const protoHeader = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  if (hostHeader) {
+    allowed.add(`${protoHeader}://${hostHeader}`);
+  }
+  return allowed;
+}
+
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    const allowedOrigins = getAllowedOrigins(req);
+    if (allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    }
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
 
 // Raw body capture for Razorpay webhook signature verification
 app.use(
@@ -28,7 +122,7 @@ interface AuthenticatedRequest extends Request {
   firebaseEmail?: string;
 }
 
-// Verify Firebase ID token using Google's public tokeninfo / JWKS-free Identity Toolkit lookup or JWT decode + project check
+// Verify Firebase ID token via Firebase Admin SDK first (verifyIdToken requires no IAM), falling back to Identity Toolkit lookup
 async function requireFirebaseAuth(
   req: AuthenticatedRequest,
   res: Response,
@@ -47,19 +141,24 @@ async function requireFirebaseAuth(
   }
 
   try {
-    // Load Firebase Web API Key from firebase-applet-config.json to verify token via Firebase Auth REST API
-    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    if (!fs.existsSync(configPath)) {
-      res.status(503).json({ error: 'Firebase configuration missing on server.' });
-      return;
+    const adminApp = getOrInitAdminApp();
+    if (adminApp) {
+      try {
+        const decoded = await getAdminAuth(adminApp).verifyIdToken(idToken);
+        if (decoded?.uid) {
+          req.firebaseUid = decoded.uid;
+          req.firebaseEmail = decoded.email;
+          next();
+          return;
+        }
+      } catch {
+        // Fall through to REST lookup check
+      }
     }
-    const firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
-      apiKey?: string;
-      projectId?: string;
-    };
 
-    if (!firebaseConfig.apiKey) {
-      res.status(503).json({ error: 'Firebase API key unavailable.' });
+    const firebaseConfig = loadFirebaseAppletConfig();
+    if (!firebaseConfig?.apiKey) {
+      res.status(503).json({ error: 'Firebase configuration unavailable on server.' });
       return;
     }
 
@@ -130,14 +229,317 @@ function getMailConfig() {
   };
 }
 
+function getHostingerResetMailConfig() {
+  const hostingerUser = (process.env.HOSTINGER_SMTP_USER || '').trim();
+  const hostingerPass = (process.env.HOSTINGER_SMTP_PASS || '').trim();
+  const fallbackHost = (process.env.SMTP_HOST || '').trim();
+  const useFallbackHostinger =
+    !hostingerUser &&
+    Boolean(process.env.SMTP_USER && process.env.SMTP_PASS) &&
+    fallbackHost.includes('hostinger');
+
+  const host = (
+    process.env.HOSTINGER_SMTP_HOST ||
+    (useFallbackHostinger ? fallbackHost : '') ||
+    'smtp.hostinger.com'
+  ).trim();
+  const port =
+    Number(
+      process.env.HOSTINGER_SMTP_PORT ||
+        (useFallbackHostinger ? process.env.SMTP_PORT : '')
+    ) || 465;
+  const secure =
+    process.env.HOSTINGER_SMTP_SECURE !== undefined
+      ? process.env.HOSTINGER_SMTP_SECURE !== 'false'
+      : useFallbackHostinger && process.env.SMTP_SECURE !== undefined
+      ? process.env.SMTP_SECURE !== 'false'
+      : port === 465;
+
+  const user = hostingerUser || (useFallbackHostinger ? (process.env.SMTP_USER || '').trim() : '');
+  const pass = hostingerPass || (useFallbackHostinger ? (process.env.SMTP_PASS || '').trim() : '');
+  const fromEmail = (
+    process.env.HOSTINGER_FROM_EMAIL ||
+    user ||
+    'no-reply@mapeduseva.co.in'
+  ).trim();
+
+  return {
+    configured: Boolean(host && user && pass),
+    host,
+    port,
+    secure,
+    user,
+    pass,
+    fromEmail,
+    senderName: 'MAP EduSeva Team',
+  };
+}
+
+// Sliding-window rate limiter for password reset requests (protects SMTP & Firebase Auth quota)
+const resetRateBuckets = new Map<string, number[]>();
+function isResetRateLimited(key: string, maxRequests = 5, windowMs = 15 * 60 * 1000): boolean {
+  const now = Date.now();
+  const recent = (resetRateBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (recent.length >= maxRequests) {
+    resetRateBuckets.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  resetRateBuckets.set(key, recent);
+  if (resetRateBuckets.size > 2000) {
+    for (const [k, list] of resetRateBuckets.entries()) {
+      if (list.every((ts) => now - ts >= windowMs)) {
+        resetRateBuckets.delete(k);
+      }
+    }
+  }
+  return false;
+}
+
+function resolveSafeResetContinueUrl(rawContinueUrl: unknown, req: Request): string {
+  const allowedOrigins = getAllowedOrigins(req);
+  if (typeof rawContinueUrl === 'string' && rawContinueUrl.trim()) {
+    try {
+      const parsed = new URL(rawContinueUrl.trim());
+      if (
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        allowedOrigins.has(parsed.origin)
+      ) {
+        return parsed.toString();
+      }
+    } catch {
+      // Fall back to server origin
+    }
+  }
+  const appUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (appUrl) {
+    return `${appUrl}/reset-password`;
+  }
+  const hostHeader = req.get('x-forwarded-host') || req.get('host');
+  const protoHeader = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  if (hostHeader) {
+    return `${protoHeader}://${hostHeader}/reset-password`;
+  }
+  return 'https://mapeduseva-oss.github.io/mapeduseva/#/reset-password';
+}
+
+function buildPasswordResetHtml(recipientEmail: string, resetLink: string): string {
+  const safeResetUrl = escapeHtml(resetLink);
+  const safeEmail = escapeHtml(recipientEmail);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reset Your MAP EduSeva Password</title>
+</head>
+<body style="margin:0;padding:0;background-color:#EFF6FF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EFF6FF;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #DBEAFE;box-shadow:0 8px 24px rgba(11,31,58,0.08);">
+          <tr>
+            <td style="background:linear-gradient(135deg,#0B1F3A 0%,#1D4ED8 100%);padding:28px 32px;text-align:left;border-bottom:4px solid #3B82F6;">
+              <p style="margin:0;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#BFDBFE;font-weight:700;">
+                MAP EduSeva · Professional's Academy
+              </p>
+              <h1 style="margin:8px 0 0;font-size:22px;line-height:1.3;color:#FFFFFF;font-weight:800;">
+                Reset Your Password
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;background-color:#FFFFFF;">
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1E293B;">
+                Hello,
+              </p>
+              <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#334155;">
+                We received a request to reset the password for your <strong>MAP EduSeva</strong> account (<strong>${safeEmail}</strong>). Click the button below to choose a new password securely.
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:28px 0;">
+                <tr>
+                  <td align="center">
+                    <a href="${safeResetUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#1D4ED8;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:700;letter-spacing:0.6px;padding:15px 30px;border-radius:10px;border:1px solid #1E40AF;">
+                      CLICK HERE TO RESET PASSWORD
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <div style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px 18px;margin-top:8px;">
+                <p style="margin:0;font-size:13px;line-height:1.55;color:#475569;">
+                  For your security, this password-reset button is valid for a limited time and can only be used once. If you did not request a password reset, you can safely ignore this email—your account password will remain unchanged.
+                </p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#F1F5F9;padding:18px 32px;border-top:1px solid #E2E8F0;text-align:center;">
+              <p style="margin:0;font-size:12px;color:#475569;font-weight:600;">
+                MAP EduSeva Team
+              </p>
+              <p style="margin:4px 0 0;font-size:11px;color:#64748B;">
+                Professional's Academy · A Unit of M.A.P. Enterprises
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 app.get('/api/email/status', (_req: Request, res: Response) => {
-  const cfg = getMailConfig();
+  const welcomeCfg = getMailConfig();
+  const resetCfg = getHostingerResetMailConfig();
+  const adminReady = Boolean(getOrInitAdminApp());
   res.json({
-    configured: cfg.configured,
-    fromEmail: cfg.fromEmail,
-    host: cfg.host,
-    port: cfg.port,
+    configured: welcomeCfg.configured,
+    fromEmail: welcomeCfg.fromEmail,
+    host: welcomeCfg.host,
+    port: welcomeCfg.port,
+    passwordReset: {
+      adminSdkReady: adminReady,
+      smtpConfigured: resetCfg.configured,
+      host: resetCfg.host,
+      port: resetCfg.port,
+      fromEmail: resetCfg.fromEmail,
+      senderName: resetCfg.senderName,
+    },
   });
+});
+
+app.post('/api/auth/password-reset', async (req: Request, res: Response) => {
+  const rawEmail = (req.body as { email?: unknown; continueUrl?: unknown })?.email;
+  const rawContinueUrl = (req.body as { email?: unknown; continueUrl?: unknown })?.continueUrl;
+
+  if (typeof rawEmail !== 'string') {
+    res.status(400).json({ error: 'A valid email address is required.' });
+    return;
+  }
+
+  const trimmedEmail = rawEmail.trim().toLowerCase();
+  if (
+    !trimmedEmail ||
+    trimmedEmail.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+  ) {
+    res.status(400).json({ error: 'Please enter a valid email address.' });
+    return;
+  }
+
+  const clientIp = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+  if (isResetRateLimited(`ip:${clientIp}`, 10) || isResetRateLimited(`email:${trimmedEmail}`, 5)) {
+    res.status(429).json({
+      error: 'Too many password reset attempts. Please wait a few minutes and try again.',
+    });
+    return;
+  }
+
+  const adminApp = getOrInitAdminApp();
+  if (!adminApp) {
+    res.status(503).json({
+      error: 'Firebase Admin SDK is not initialized on the server.',
+    });
+    return;
+  }
+
+  const mailCfg = getHostingerResetMailConfig();
+  if (!mailCfg.configured) {
+    res.status(503).json({
+      error:
+        'Hostinger SMTP credentials are not configured on the server. Set HOSTINGER_SMTP_USER and HOSTINGER_SMTP_PASS in server secrets.',
+    });
+    return;
+  }
+
+  const safeContinueUrl = resolveSafeResetContinueUrl(rawContinueUrl, req);
+
+  let resetLink = '';
+  try {
+    const adminAuth = getAdminAuth(adminApp);
+    try {
+      resetLink = await adminAuth.generatePasswordResetLink(trimmedEmail, {
+        url: safeContinueUrl,
+        handleCodeInApp: false,
+      });
+    } catch (linkErr) {
+      const code = (linkErr as { code?: string })?.code || '';
+      if (
+        code === 'auth/unauthorized-continue-uri' ||
+        code === 'auth/invalid-continue-uri'
+      ) {
+        resetLink = await adminAuth.generatePasswordResetLink(trimmedEmail);
+      } else {
+        throw linkErr;
+      }
+    }
+  } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    const msg = err instanceof Error ? err.message : String(err);
+
+    // Prevent user enumeration: return uniform success if no Firebase user exists for this email
+    if (code === 'auth/user-not-found') {
+      res.json({
+        sent: true,
+        message: 'If an account exists for this email address, password reset instructions have been sent.',
+      });
+      return;
+    }
+
+    if (
+      msg.includes('PERMISSION_DENIED') ||
+      msg.includes('403') ||
+      code === 'auth/insufficient-permission'
+    ) {
+      console.error('Firebase Admin generatePasswordResetLink IAM error:', msg);
+      res.status(500).json({
+        error:
+          'Backend service account lacks Firebase Auth Admin permission (roles/firebaseauth.admin) on this Firebase project.',
+      });
+      return;
+    }
+
+    console.error('Firebase Admin generatePasswordResetLink error:', err);
+    res.status(500).json({ error: 'Unable to generate password reset link. Please try again.' });
+    return;
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: mailCfg.host,
+      port: mailCfg.port,
+      secure: mailCfg.secure,
+      auth: {
+        user: mailCfg.user,
+        pass: mailCfg.pass,
+      },
+    });
+
+    const html = buildPasswordResetHtml(trimmedEmail, resetLink);
+    const subject = 'Reset Your MAP EduSeva Password';
+
+    const info = await transporter.sendMail({
+      from: `"${mailCfg.senderName}" <${mailCfg.fromEmail}>`,
+      replyTo: mailCfg.fromEmail,
+      to: trimmedEmail,
+      subject,
+      text: `Hello,\n\nWe received a request to reset your MAP EduSeva password. Please open the HTML version of this email and click "CLICK HERE TO RESET PASSWORD".\n\nIf you did not request a password reset, you can safely ignore this message.\n\nMAP EduSeva Team`,
+      html,
+    });
+
+    res.json({
+      sent: true,
+      message: 'Password reset email sent. Please check your inbox and spam folder.',
+      messageId: info.messageId,
+    });
+  } catch (smtpErr) {
+    console.error('Hostinger SMTP password reset dispatch failed:', smtpErr);
+    res.status(502).json({
+      error: 'Failed to send password reset email via Hostinger SMTP. Check SMTP host, port, and credentials.',
+    });
+  }
 });
 
 app.post('/api/auth/welcome-email', requireFirebaseAuth, async (req: AuthenticatedRequest, res: Response) => {

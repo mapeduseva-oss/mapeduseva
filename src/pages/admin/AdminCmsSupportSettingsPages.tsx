@@ -6,6 +6,7 @@ import {
   Building2,
   Database,
   ExternalLink,
+  Eye,
   FileText,
   Mail,
   Newspaper,
@@ -27,9 +28,10 @@ import {
   type LearningJourneyStep,
 } from '../../components/admin/WhyChooseAndJourneyEditor';
 import { SocialPlatformIcon, sanitizeSocialUrl } from '../../components/SocialLinksRow';
+import { parsePolicySections } from '../public/InfoPages';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
-import { triggerManualWelcomeEmailTest } from '../../services/firebaseAuth';
+import { resolveApiUrl, triggerManualWelcomeEmailTest } from '../../services/firebaseAuth';
 import {
   getAllContactMessages,
   getAllCourses,
@@ -466,6 +468,13 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [aboutMethodology, setAboutMethodology] = useState(settings.aboutMethodology);
   const [aboutApproach, setAboutApproach] = useState(settings.aboutApproach);
   const [whyChooseUs, setWhyChooseUs] = useState<string[]>(settings.whyChooseUs || []);
+  const [achievements, setAchievements] = useState<Array<{ label: string; value: string }>>(
+    settings.achievements || []
+  );
+  const [teamMembers, setTeamMembers] = useState<
+    Array<{ id: string; name: string; role: string; bio: string; photo?: string }>
+  >(settings.teamMembers || []);
+  const [policyPreview, setPolicyPreview] = useState(false);
 
   // Homepage Impact Counters, Partners & Learner Outcomes
   const [statCourses, setStatCourses] = useState(0);
@@ -559,6 +568,8 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setAboutMethodology(settings.aboutMethodology);
     setAboutApproach(settings.aboutApproach);
     setWhyChooseUs(settings.whyChooseUs || []);
+    setAchievements(settings.achievements || []);
+    setTeamMembers(settings.teamMembers || []);
     setContactHeadline(settings.contactHeadline || '');
     setContactSubtitle(settings.contactSubtitle || '');
     setOfficeHours(settings.officeHours || '');
@@ -721,6 +732,18 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         aboutMethodology: aboutMethodology.trim(),
         aboutApproach: aboutApproach.trim(),
         whyChooseUs: whyChooseUs.map((w) => w.trim()).filter(Boolean),
+        achievements: achievements
+          .map((a) => ({ label: a.label.trim(), value: a.value.trim() }))
+          .filter((a) => a.label && a.value),
+        teamMembers: teamMembers
+          .map((m) => ({
+            id: m.id || makeId('team'),
+            name: m.name.trim(),
+            role: m.role.trim(),
+            bio: m.bio.trim(),
+            photo: (m.photo || '').trim(),
+          }))
+          .filter((m) => m.name),
         subscriptionPlans: [],
         partners: cleanedPartners,
         testimonials: cleanedTestimonials,
@@ -927,52 +950,232 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
           {/* SECTION: REFUND & RETURNS POLICY */}
           {section === 'refund-policy' && (
             <div className="space-y-5">
-              <div>
-                <label className="block font-semibold mb-1.5">Refund &amp; Returns Policy</label>
-                <textarea
-                  rows={10}
-                  value={refundPolicy}
-                  onChange={(e) => setRefundPolicy(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
-                />
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Use numbered headings (<code className="font-mono">1. Section Title</code>) or{' '}
+                  <code className="font-mono">## Heading</code> for the automatic Table of Contents, and{' '}
+                  <code className="font-mono">- </code> for bullet points.
+                </p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRefundPolicy(DEFAULT_WEBSITE_SETTINGS.refundPolicy);
+                      setCancellationPolicy(DEFAULT_WEBSITE_SETTINGS.cancellationPolicy);
+                      setStatusMsg(
+                        'Loaded structured Refund & Returns reference template. Click Save Changes to publish.'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[11px] font-semibold hover:bg-amber-100"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Load Reference Template
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPolicyPreview((p) => !p)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold"
+                  >
+                    <Eye className="w-3 h-3" />
+                    {policyPreview ? 'Edit Text' : 'Preview Layout'}
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="block font-semibold mb-1.5">
-                  Cancellation Policy (Displayed on Refund &amp; Returns Page)
-                </label>
-                <textarea
-                  rows={6}
-                  value={cancellationPolicy}
-                  onChange={(e) => setCancellationPolicy(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
-                />
-              </div>
+
+              {policyPreview ? (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 divide-y divide-slate-200 dark:divide-slate-800">
+                  {parsePolicySections(
+                    cancellationPolicy.trim()
+                      ? `${refundPolicy}\n\n## Cancellation Policy\n${cancellationPolicy}`
+                      : refundPolicy,
+                    'Refund & Returns Policy'
+                  ).map((sec) => (
+                    <div key={sec.id} className="p-4 space-y-2">
+                      <h4 className="text-sm font-bold text-[#0B1F3A] dark:text-white font-display">
+                        {sec.heading}
+                      </h4>
+                      {sec.blocks.map((b, bi) =>
+                        b.type === 'paragraph' ? (
+                          <p key={bi} className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            {b.text}
+                          </p>
+                        ) : (
+                          <ul key={bi} className="list-disc pl-5 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                            {b.items.map((it, ii) => (
+                              <li key={ii}>{it}</li>
+                            ))}
+                          </ul>
+                        )
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block font-semibold mb-1.5">Refund &amp; Returns Policy</label>
+                    <textarea
+                      rows={16}
+                      value={refundPolicy}
+                      onChange={(e) => setRefundPolicy(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed font-sans"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1.5">
+                      Cancellation Policy (Displayed on Refund &amp; Returns Page)
+                    </label>
+                    <textarea
+                      rows={8}
+                      value={cancellationPolicy}
+                      onChange={(e) => setCancellationPolicy(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed font-sans"
+                    />
+                  </div>
+                </>
+              )}
             </div>
           )}
 
           {/* SECTION: TERMS & CONDITIONS */}
           {section === 'terms' && (
-            <div>
-              <label className="block font-semibold mb-1.5">Terms &amp; Conditions</label>
-              <textarea
-                rows={14}
-                value={termsConditions}
-                onChange={(e) => setTermsConditions(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
-              />
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Use numbered headings (<code className="font-mono">1. Section Title</code>) or{' '}
+                  <code className="font-mono">## Heading</code> for the automatic Table of Contents, and{' '}
+                  <code className="font-mono">- </code> for bullet points.
+                </p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTermsConditions(DEFAULT_WEBSITE_SETTINGS.termsConditions);
+                      setStatusMsg(
+                        'Loaded structured Terms & Conditions reference template. Click Save Changes to publish.'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[11px] font-semibold hover:bg-amber-100"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Load Reference Template
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPolicyPreview((p) => !p)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold"
+                  >
+                    <Eye className="w-3 h-3" />
+                    {policyPreview ? 'Edit Text' : 'Preview Layout'}
+                  </button>
+                </div>
+              </div>
+
+              {policyPreview ? (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 divide-y divide-slate-200 dark:divide-slate-800">
+                  {parsePolicySections(termsConditions, 'Terms & Conditions').map((sec) => (
+                    <div key={sec.id} className="p-4 space-y-2">
+                      <h4 className="text-sm font-bold text-[#0B1F3A] dark:text-white font-display">
+                        {sec.heading}
+                      </h4>
+                      {sec.blocks.map((b, bi) =>
+                        b.type === 'paragraph' ? (
+                          <p key={bi} className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            {b.text}
+                          </p>
+                        ) : (
+                          <ul key={bi} className="list-disc pl-5 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                            {b.items.map((it, ii) => (
+                              <li key={ii}>{it}</li>
+                            ))}
+                          </ul>
+                        )
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-semibold mb-1.5">Terms &amp; Conditions</label>
+                  <textarea
+                    rows={20}
+                    value={termsConditions}
+                    onChange={(e) => setTermsConditions(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed font-sans"
+                  />
+                </div>
+              )}
             </div>
           )}
 
           {/* SECTION: PRIVACY POLICY */}
           {section === 'privacy-policy' && (
-            <div>
-              <label className="block font-semibold mb-1.5">Privacy Policy</label>
-              <textarea
-                rows={14}
-                value={privacyPolicy}
-                onChange={(e) => setPrivacyPolicy(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
-              />
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Use numbered headings (<code className="font-mono">1. Section Title</code>) or{' '}
+                  <code className="font-mono">## Heading</code> for the automatic Table of Contents, and{' '}
+                  <code className="font-mono">- </code> for bullet points.
+                </p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrivacyPolicy(DEFAULT_WEBSITE_SETTINGS.privacyPolicy);
+                      setStatusMsg(
+                        'Loaded structured Privacy Policy reference template. Click Save Changes to publish.'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[11px] font-semibold hover:bg-amber-100"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Load Reference Template
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPolicyPreview((p) => !p)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold"
+                  >
+                    <Eye className="w-3 h-3" />
+                    {policyPreview ? 'Edit Text' : 'Preview Layout'}
+                  </button>
+                </div>
+              </div>
+
+              {policyPreview ? (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 divide-y divide-slate-200 dark:divide-slate-800">
+                  {parsePolicySections(privacyPolicy, 'Privacy Policy').map((sec) => (
+                    <div key={sec.id} className="p-4 space-y-2">
+                      <h4 className="text-sm font-bold text-[#0B1F3A] dark:text-white font-display">
+                        {sec.heading}
+                      </h4>
+                      {sec.blocks.map((b, bi) =>
+                        b.type === 'paragraph' ? (
+                          <p key={bi} className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            {b.text}
+                          </p>
+                        ) : (
+                          <ul key={bi} className="list-disc pl-5 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                            {b.items.map((it, ii) => (
+                              <li key={ii}>{it}</li>
+                            ))}
+                          </ul>
+                        )
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-semibold mb-1.5">Privacy Policy</label>
+                  <textarea
+                    rows={20}
+                    value={privacyPolicy}
+                    onChange={(e) => setPrivacyPolicy(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed font-sans"
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -1065,6 +1268,190 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                     </button>
                   </div>
                 ))}
+              </div>
+
+              {/* Achievements / Impact Metrics */}
+              <div className="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold">Key Achievements / Impact Metrics</label>
+                  <button
+                    type="button"
+                    onClick={() => setAchievements((prev) => [...prev, { value: '', label: '' }])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1D4ED8] text-white font-semibold"
+                  >
+                    <Plus className="w-3 h-3" /> Add Metric
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {achievements.map((ach, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        placeholder="e.g. 10,000+"
+                        value={ach.value}
+                        onChange={(e) =>
+                          setAchievements((prev) =>
+                            prev.map((v, i) => (i === idx ? { ...v, value: e.target.value } : v))
+                          )
+                        }
+                        className="w-28 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold"
+                      />
+                      <input
+                        placeholder="Label (e.g. Learners Trained)"
+                        value={ach.label}
+                        onChange={(e) =>
+                          setAchievements((prev) =>
+                            prev.map((v, i) => (i === idx ? { ...v, label: e.target.value } : v))
+                          )
+                        }
+                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setAchievements((prev) => prev.filter((_, i) => i !== idx))}
+                        aria-label="Remove metric"
+                        className="p-2 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Academic Leadership & Faculty */}
+              <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold">Academic Leadership &amp; Faculty Cards</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTeamMembers((prev) => [
+                        ...prev,
+                        { id: makeId('team'), name: '', role: '', bio: '', photo: '' },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1D4ED8] text-white font-semibold"
+                  >
+                    <Plus className="w-3 h-3" /> Add Member
+                  </button>
+                </div>
+                <div className="space-y-3">
+                  {teamMembers.map((member, idx) => (
+                    <div
+                      key={member.id || idx}
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5"
+                    >
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                        <input
+                          placeholder="Full Name"
+                          value={member.name}
+                          onChange={(e) =>
+                            setTeamMembers((prev) =>
+                              prev.map((m, i) => (i === idx ? { ...m, name: e.target.value } : m))
+                            )
+                          }
+                          className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold"
+                        />
+                        <input
+                          placeholder="Role / Designation"
+                          value={member.role}
+                          onChange={(e) =>
+                            setTeamMembers((prev) =>
+                              prev.map((m, i) => (i === idx ? { ...m, role: e.target.value } : m))
+                            )
+                          }
+                          className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <div className="flex items-center gap-2">
+                          <input
+                            placeholder="Photo URL (optional)"
+                            value={member.photo}
+                            onChange={(e) =>
+                              setTeamMembers((prev) =>
+                                prev.map((m, i) => (i === idx ? { ...m, photo: e.target.value } : m))
+                              )
+                            }
+                            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTeamMembers((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            aria-label="Remove team member"
+                            className="p-2 text-slate-400 hover:text-red-600"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <textarea
+                        rows={2}
+                        placeholder="Short faculty bio..."
+                        value={member.bio}
+                        onChange={(e) =>
+                          setTeamMembers((prev) =>
+                            prev.map((m, i) => (i === idx ? { ...m, bio: e.target.value } : m))
+                          )
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Official Organization Contact Card (shared with About & Policy footers) */}
+              <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="font-semibold">
+                  Corporate &amp; Support Contact Details (Shown on About Us &amp; All Policy Pages)
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      Official Email
+                    </label>
+                    <input
+                      type="email"
+                      value={contactEmail}
+                      onChange={(e) => setContactEmail(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      Official Phone
+                    </label>
+                    <input
+                      type="text"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      Support Hours
+                    </label>
+                    <input
+                      type="text"
+                      value={officeHours}
+                      onChange={(e) => setOfficeHours(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                    Registered Office Address
+                  </label>
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -2004,9 +2391,18 @@ export function AdminSettingsPage() {
   const [welcomeEmailBody, setWelcomeEmailBody] = useState(
     settings.welcomeEmailBody || DEFAULT_WEBSITE_SETTINGS.welcomeEmailBody || ''
   );
-  const [smtpStatus, setSmtpStatus] = useState<{ configured: boolean; fromEmail: string } | null>(
-    null
-  );
+  const [smtpStatus, setSmtpStatus] = useState<{
+    configured: boolean;
+    fromEmail: string;
+    passwordReset?: {
+      adminSdkReady: boolean;
+      smtpConfigured: boolean;
+      host: string;
+      port: number;
+      fromEmail: string;
+      senderName: string;
+    };
+  } | null>(null);
   const [testingMail, setTestingMail] = useState(false);
   const [testMailMsg, setTestMailMsg] = useState<string | null>(null);
   const [socialError, setSocialError] = useState('');
@@ -2014,11 +2410,15 @@ export function AdminSettingsPage() {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    fetch('/api/email/status')
+    fetch(resolveApiUrl('/api/email/status'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && typeof data.configured === 'boolean') {
-          setSmtpStatus({ configured: data.configured, fromEmail: data.fromEmail || 'mapeducation@gmail.com' });
+          setSmtpStatus({
+            configured: data.configured,
+            fromEmail: data.fromEmail || 'mapeducation@gmail.com',
+            passwordReset: data.passwordReset,
+          });
         }
       })
       .catch(() => {});
@@ -2743,31 +3143,49 @@ export function AdminSettingsPage() {
             </label>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span>
-              Server SMTP Status:{' '}
-              {smtpStatus ? (
-                smtpStatus.configured ? (
-                  <strong className="text-emerald-700 dark:text-emerald-400">
-                    Connected &amp; Ready ({smtpStatus.fromEmail})
-                  </strong>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Welcome Mail SMTP Status:{' '}
+                {smtpStatus ? (
+                  smtpStatus.configured ? (
+                    <strong className="text-emerald-700 dark:text-emerald-400">
+                      Connected &amp; Ready ({smtpStatus.fromEmail})
+                    </strong>
+                  ) : (
+                    <strong className="text-amber-700 dark:text-amber-400">
+                      Pending Secrets (Set SMTP_USER=mapeducation@gmail.com &amp; SMTP_PASS in server env)
+                    </strong>
+                  )
                 ) : (
-                  <strong className="text-amber-700 dark:text-amber-400">
-                    Pending Secrets (Set SMTP_USER=mapeducation@gmail.com &amp; SMTP_PASS in server env)
-                  </strong>
-                )
-              ) : (
-                <span className="text-slate-500">Static hosting or awaiting server response (logs still saved to Firestore)</span>
-              )}
-            </span>
-            <button
-              type="button"
-              disabled={testingMail}
-              onClick={handleSendTestWelcomeMail}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold hover:border-[#1D4ED8] disabled:opacity-50"
-            >
-              {testingMail ? 'Sending Test...' : 'Send Test Welcome Mail'}
-            </button>
+                  <span className="text-slate-500">Static hosting or awaiting server response (logs still saved to Firestore)</span>
+                )}
+              </span>
+              <button
+                type="button"
+                disabled={testingMail}
+                onClick={handleSendTestWelcomeMail}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold hover:border-[#1D4ED8] disabled:opacity-50"
+              >
+                {testingMail ? 'Sending Test...' : 'Send Test Welcome Mail'}
+              </button>
+            </div>
+            {smtpStatus?.passwordReset && (
+              <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Password Reset Mail ({smtpStatus.passwordReset.senderName} · {smtpStatus.passwordReset.host}):{' '}
+                  {smtpStatus.passwordReset.adminSdkReady && smtpStatus.passwordReset.smtpConfigured ? (
+                    <strong className="text-emerald-700 dark:text-emerald-400">
+                      Ready ({smtpStatus.passwordReset.fromEmail})
+                    </strong>
+                  ) : (
+                    <strong className="text-amber-700 dark:text-amber-400">
+                      Pending Hostinger Secrets (Set HOSTINGER_SMTP_USER &amp; HOSTINGER_SMTP_PASS in server env)
+                    </strong>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
 
           {testMailMsg && (

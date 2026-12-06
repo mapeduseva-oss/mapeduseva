@@ -36,20 +36,19 @@ import {
 } from '../../data/demoSeedData';
 import {
   addCourseReview,
-  enrollInFreeCourse,
   getCourseBySlug,
   getCourseChapters,
   getCourseLessons,
   getCourseReviews,
   getInstructorById,
-  getProtectedLessonContent,
   getSingleEnrollment,
   getUserWishlist,
+  isPaidActiveEnrollment,
   makeId,
   toggleWishlistItem,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
-import type { Chapter, Course, Instructor, Lesson, LessonContent, Review } from '../../types/academy';
+import type { Chapter, Course, Instructor, Lesson, Review } from '../../types/academy';
 
 export function CourseDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -67,16 +66,11 @@ export function CourseDetailPage() {
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [previewLesson, setPreviewLesson] = useState<{
-    lesson: Lesson;
-    content: LessonContent | null;
-  } | null>(null);
   const [promoOpen, setPromoOpen] = useState(false);
 
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [reviewMsg, setReviewMsg] = useState('');
-  const [enrollingFree, setEnrollingFree] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -112,22 +106,12 @@ export function CourseDetailPage() {
   useEffect(() => {
     if (!firebaseUser || !course) return;
     getSingleEnrollment(firebaseUser.uid, course.courseId)
-      .then((e) => setIsEnrolled(Boolean(e && e.enrollmentStatus === 'active')))
+      .then((e) => setIsEnrolled(isPaidActiveEnrollment(e)))
       .catch(() => {});
     getUserWishlist(firebaseUser.uid)
       .then((w) => setIsWishlisted(w.some((item) => item.courseId === course.courseId)))
       .catch(() => {});
   }, [firebaseUser, course]);
-
-  const handleOpenPreview = async (lesson: Lesson) => {
-    if (!lesson.isFreePreview && !isEnrolled) return;
-    try {
-      const content = await getProtectedLessonContent(lesson.lessonId);
-      setPreviewLesson({ lesson, content });
-    } catch {
-      setPreviewLesson({ lesson, content: null });
-    }
-  };
 
   const handleBuyOrEnroll = async () => {
     if (!course) return;
@@ -135,24 +119,7 @@ export function CourseDetailPage() {
       navigate(`/student/learning/${course.courseId}`);
       return;
     }
-    if (course.discountedPrice === 0) {
-      if (!firebaseUser) {
-        openAuthModal('login', `/courses/${course.slug}`);
-        return;
-      }
-      setEnrollingFree(true);
-      try {
-        await enrollInFreeCourse({
-          studentId: firebaseUser.uid,
-          studentName: profile?.fullName || firebaseUser.displayName || 'Student',
-          studentEmail: firebaseUser.email || '',
-          course,
-        });
-        setIsEnrolled(true);
-        navigate(`/student/learning/${course.courseId}`);
-      } finally {
-        setEnrollingFree(false);
-      }
+    if (course.discountedPrice <= 0) {
       return;
     }
     await addToCart(course);
@@ -427,49 +394,39 @@ export function CourseDetailPage() {
             </div>
             <div className="p-6 space-y-5">
               <div className="flex items-baseline gap-3 tabular-nums">
-                {course.discountedPrice === 0 ? (
-                  <span className="text-3xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                    Free
-                  </span>
-                ) : (
+                <span className="text-3xl font-extrabold text-[#0B1F3A] dark:text-white">
+                  {course.discountedPrice > 0 ? formatINR(course.discountedPrice) : 'Fee Pending'}
+                </span>
+                {course.discountedPrice > 0 && discountPct > 0 && (
                   <>
-                    <span className="text-3xl font-extrabold text-[#0B1F3A] dark:text-white">
-                      {formatINR(course.discountedPrice)}
+                    <span className="text-sm text-slate-400 line-through">
+                      {formatINR(course.price)}
                     </span>
-                    {discountPct > 0 && (
-                      <>
-                        <span className="text-sm text-slate-400 line-through">
-                          {formatINR(course.price)}
-                        </span>
-                        <span className="text-xs font-bold text-amber-700 dark:text-amber-400">
-                          {discountPct}% OFF
-                        </span>
-                      </>
-                    )}
-                    {settings.gstEnabled !== false && settings.gstRate > 0 && (
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        {settings.gstMode === 'exclusive'
-                          ? `(+ ${settings.gstRate}% GST)`
-                          : '(Incl. GST)'}
-                      </span>
-                    )}
+                    <span className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                      {discountPct}% OFF
+                    </span>
                   </>
+                )}
+                {course.discountedPrice > 0 && settings.gstEnabled !== false && settings.gstRate > 0 && (
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {settings.gstMode === 'exclusive'
+                      ? `(+ ${settings.gstRate}% GST)`
+                      : '(Incl. GST)'}
+                  </span>
                 )}
               </div>
 
               <div className="space-y-2.5">
                 <button
                   type="button"
-                  disabled={enrollingFree}
+                  disabled={!isEnrolled && course.discountedPrice <= 0}
                   onClick={handleBuyOrEnroll}
-                  className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 disabled:opacity-50"
+                  className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isEnrolled
                     ? 'Go to Course Player'
-                    : enrollingFree
-                    ? 'Enrolling...'
-                    : course.discountedPrice === 0
-                    ? 'Enroll for Free'
+                    : course.discountedPrice <= 0
+                    ? 'Contact Admin for Fee'
                     : 'Buy Now'}
                 </button>
 
@@ -572,7 +529,7 @@ export function CourseDetailPage() {
                       </div>
                       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                         {chLessons.map((lesson) => {
-                          const canPlay = lesson.isFreePreview || isEnrolled;
+                          const canPlay = isEnrolled;
                           return (
                             <li
                               key={lesson.lessonId}
@@ -589,15 +546,6 @@ export function CourseDetailPage() {
                                 </span>
                               </div>
                               <div className="flex items-center gap-3 shrink-0 text-xs">
-                                {lesson.isFreePreview && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenPreview(lesson)}
-                                    className="text-[#1D4ED8] font-semibold hover:underline"
-                                  >
-                                    Free Preview
-                                  </button>
-                                )}
                                 <span className="text-slate-500 tabular-nums">{lesson.duration}</span>
                               </div>
                             </li>
@@ -767,41 +715,6 @@ export function CourseDetailPage() {
         </aside>
       </div>
 
-      {/* Free Preview Modal */}
-      {previewLesson && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
-          <div className="max-w-3xl w-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                Free Preview: {previewLesson.lesson.title}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPreviewLesson(null)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              {previewLesson.content?.videoURL ? (
-                <video
-                  src={previewLesson.content.videoURL}
-                  controls
-                  className="w-full aspect-video rounded-lg bg-black"
-                />
-              ) : (
-                <div className="aspect-video rounded-lg bg-slate-900 text-slate-300 flex items-center justify-center text-sm">
-                  Preview video unavailable for this sample lesson.
-                </div>
-              )}
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                {previewLesson.content?.description}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Promo Video Modal */}
       {promoOpen && course.promoVideoUrl && (

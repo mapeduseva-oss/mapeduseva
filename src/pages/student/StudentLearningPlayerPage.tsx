@@ -149,7 +149,11 @@ export function StudentLearningPlayerPage() {
   const minCertPct = settings.certificateSettings?.minCompletionPercent ?? 80;
   const canClaimCert =
     Boolean(course?.certificateEnabled) &&
-    Boolean(enrollment && enrollment.enrollmentStatus !== 'suspended') &&
+    Boolean(
+      enrollment &&
+        enrollment.paymentStatus === 'paid' &&
+        (enrollment.enrollmentStatus === 'active' || enrollment.enrollmentStatus === 'completed')
+    ) &&
     (lessons.length === 0 || progressPercent >= minCertPct);
 
   const handleToggleComplete = async () => {
@@ -207,7 +211,12 @@ export function StudentLearningPlayerPage() {
   };
 
   const hasAccess =
-    isStaff || Boolean(enrollment && enrollment.enrollmentStatus !== 'suspended');
+    isStaff ||
+    Boolean(
+      enrollment &&
+        enrollment.paymentStatus === 'paid' &&
+        (enrollment.enrollmentStatus === 'active' || enrollment.enrollmentStatus === 'completed')
+    );
 
   if (loading) {
     return (
@@ -238,16 +247,16 @@ export function StudentLearningPlayerPage() {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-4">
           <Lock className="w-10 h-10 text-amber-600 mx-auto" />
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-            Active Enrollment Required
+            Complete Payment Required
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-            Enroll in this course to unlock the full curriculum, video lectures, notes, and certification.
+            Complete your course payment to unlock the full curriculum, video lectures, notes, and certification.
           </p>
           <Link
             to={`/courses/${course.slug}`}
             className="inline-flex px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#0B1F3A] text-white"
           >
-            View Course Details
+            Complete Payment &amp; Enroll
           </Link>
         </div>
       </StudentShell>

@@ -20,11 +20,6 @@ import { useCart } from '../../contexts/CartContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
 import {
-  enrollInFreeBundle,
-  enrollInFreeCourse,
-  getBundleById,
-  getCourseById,
-  makeId,
   validateCouponByCode,
 } from '../../services/firestoreService';
 import {
@@ -247,10 +242,11 @@ export function CheckoutPage() {
 
   let discount = 0;
   if (appliedCoupon && subtotal >= appliedCoupon.minPurchaseAmount) {
-    discount =
+    const rawDiscount =
       appliedCoupon.discountType === 'percentage'
         ? Math.round((subtotal * appliedCoupon.discountValue) / 100)
-        : Math.min(subtotal, appliedCoupon.discountValue);
+        : appliedCoupon.discountValue;
+    discount = subtotal > 0 ? Math.min(Math.max(0, subtotal - 1), rawDiscount) : 0;
   }
   const discountedBase = Math.max(0, subtotal - discount);
   const gstCalc = calculateOrderGst({
@@ -329,79 +325,10 @@ export function CheckoutPage() {
       return;
     }
 
-    // Free Enrollment Path -> Complete immediately & go to Confirmation page
-    if (totalAmount === 0) {
-      setProcessing(true);
-      const orderId = makeId('ord');
-      try {
-        for (const item of items) {
-          if (item.itemType === 'tutorial' || item.itemType === 'plan') {
-            continue;
-          } else if (item.itemType === 'bundle') {
-            const liveBundle = await getBundleById(item.courseId);
-            if (!liveBundle) {
-              throw new Error(`Course bundle "${item.title}" is no longer available.`);
-            }
-            await enrollInFreeBundle({
-              studentId: firebaseUser.uid,
-              studentName,
-              studentEmail,
-              bundle: liveBundle,
-              courseTitles: item.includedCourseTitles || liveBundle.courseTitles || [],
-            });
-          } else {
-            const liveCourse = await getCourseById(item.courseId);
-            if (!liveCourse) {
-              throw new Error(
-                `Course "${item.title}" is not yet published in live Firestore. Please ask Admin to initialize the catalog first.`
-              );
-            }
-            await enrollInFreeCourse({
-              studentId: firebaseUser.uid,
-              studentName,
-              studentEmail,
-              course: liveCourse,
-            });
-          }
-        }
-
-        const freeOrder: Order = {
-          orderId,
-          studentId: firebaseUser.uid,
-          studentName,
-          studentEmail,
-          studentMobile,
-          billingAddress: formattedBillingAddress,
-          items,
-          subtotal,
-          discount,
-          tax: 0,
-          taxableAmount: 0,
-          gstRate: 0,
-          gstMode: 'inclusive',
-          gstEnabled: false,
-          totalAmount: 0,
-          couponCode: appliedCoupon?.code || '',
-          paymentStatus: 'paid',
-          orderStatus: 'completed',
-          createdAt: null,
-          updatedAt: null,
-        };
-
-        const receiptState: ConfirmedReceiptState = {
-          order: freeOrder,
-          usedGatewayLabel: 'Complimentary Enrollment',
-          usedModeLabel: 'Free Course Access',
-        };
-        sessionStorage.setItem(CHECKOUT_CONFIRMATION_KEY, JSON.stringify(receiptState));
-        sessionStorage.removeItem(CHECKOUT_SESSION_KEY);
-        await clearCart();
-        navigate('/checkout/confirmation', { state: receiptState });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to complete free enrollment.');
-      } finally {
-        setProcessing(false);
-      }
+    if (subtotal <= 0 || totalAmount <= 0 || items.some((i) => i.discountedPrice <= 0)) {
+      setError(
+        'Complete payment is required to access any course. Please remove any unpriced item from your cart or contact support.'
+      );
       return;
     }
 
@@ -751,14 +678,12 @@ export function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={processing}
+                disabled={processing || totalAmount <= 0}
                 className="w-full py-3.5 px-6 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 <CreditCard className="w-4 h-4" />
                 {processing
-                  ? 'Completing Enrollment...'
-                  : totalAmount === 0
-                  ? 'Complete Free Enrollment'
+                  ? 'Preparing Payment...'
                   : `Proceed for Payment (${formatINR(totalAmount)})`}
                 {!processing && totalAmount > 0 && <ArrowRight className="w-4 h-4" />}
               </button>
@@ -812,7 +737,7 @@ export function CheckoutPage() {
                         )}
                         <div className="flex items-center gap-2 mt-1 tabular-nums">
                           <span className="text-xs font-bold text-slate-900 dark:text-white">
-                            {item.discountedPrice === 0 ? 'Free' : formatINR(item.discountedPrice)}
+                            {formatINR(item.discountedPrice)}
                           </span>
                           {item.price > item.discountedPrice && (
                             <span className="text-[11px] text-slate-400 line-through">

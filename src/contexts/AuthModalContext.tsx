@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
 
-export type AuthModalMode = 'login' | 'register' | 'admin' | 'forgot';
+export type AuthModalMode = 'login' | 'register' | 'forgot';
 
 interface AuthModalContextValue {
   isOpen: boolean;

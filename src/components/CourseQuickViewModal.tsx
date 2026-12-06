@@ -157,21 +157,13 @@ export function CourseQuickViewModal({
               )}
 
               <div className="flex items-baseline gap-2.5 pt-1 tabular-nums">
-                {course.discountedPrice === 0 ? (
-                  <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                    Free
+                <span className="text-2xl font-extrabold text-[#0B1F3A] dark:text-white">
+                  {formatINR(course.discountedPrice)}
+                </span>
+                {hasDiscount && (
+                  <span className="text-sm text-slate-400 line-through">
+                    {formatINR(course.price)}
                   </span>
-                ) : (
-                  <>
-                    <span className="text-2xl font-extrabold text-[#0B1F3A] dark:text-white">
-                      {formatINR(course.discountedPrice)}
-                    </span>
-                    {hasDiscount && (
-                      <span className="text-sm text-slate-400 line-through">
-                        {formatINR(course.price)}
-                      </span>
-                    )}
-                  </>
                 )}
               </div>
             </div>
@@ -291,11 +283,7 @@ export function CourseQuickViewModal({
                 onClick={handleBuyOrContinue}
                 className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] transition-colors"
               >
-                {enrolled
-                  ? 'Continue Learning'
-                  : course.discountedPrice === 0
-                  ? 'Enroll Free Now'
-                  : 'Buy Now'}
+                {enrolled ? 'Continue Learning' : 'Buy Now'}
               </button>
             </div>
           </div>

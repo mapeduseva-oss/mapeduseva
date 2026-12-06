@@ -33,7 +33,7 @@ export function AdminEnrollmentsPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [studentId, setStudentId] = useState('');
   const [courseId, setCourseId] = useState('');
-  const [paymentStatus, setPaymentStatus] = useState<'free' | 'paid'>('paid');
+  const [paymentStatus] = useState<'paid'>('paid');
 
   const load = async () => {
     const [e, u, c] = await Promise.all([getAllEnrollments(), getAllUsers(), getAllCourses()]);
@@ -105,14 +105,9 @@ export function AdminEnrollmentsPage() {
           </div>
           <div>
             <label className="block font-semibold mb-1">Grant Type</label>
-            <select
-              value={paymentStatus}
-              onChange={(e) => setPaymentStatus(e.target.value as 'free' | 'paid')}
-              className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-            >
-              <option value="paid">Paid / Verified</option>
-              <option value="free">Complimentary / Free</option>
-            </select>
+            <div className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-emerald-700 dark:text-emerald-400">
+              Paid / Verified Only
+            </div>
           </div>
           <button
             type="submit"

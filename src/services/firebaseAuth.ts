@@ -53,6 +53,12 @@ export function getActionContinueUrl(path: string): string | undefined {
   return `${window.location.origin}${normalizedBase}${cleanPath}`;
 }
 
+export function resolveApiUrl(apiPath: string): string {
+  const clean = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+  const base = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/+$/, '');
+  return base ? `${base}${clean}` : clean;
+}
+
 export async function dispatchWelcomeEmailForUser(
   user: User,
   fullNameOverride?: string
@@ -93,7 +99,7 @@ export async function dispatchWelcomeEmailForUser(
 
   try {
     const idToken = await user.getIdToken();
-    const res = await fetch('/api/auth/welcome-email', {
+    const res = await fetch(resolveApiUrl('/api/auth/welcome-email'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -347,10 +353,10 @@ export async function resendVerificationEmail(): Promise<void> {
   await sendEmailVerification(auth.currentUser);
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
-  const trimmedEmail = email.trim();
-  const continueUrl = getActionContinueUrl('/reset-password');
-
+async function sendClientPasswordResetFallback(
+  trimmedEmail: string,
+  continueUrl: string | undefined
+): Promise<void> {
   try {
     if (continueUrl && !continueUrl.includes('#')) {
       const actionSettings: ActionCodeSettings = {
@@ -369,6 +375,54 @@ export async function requestPasswordReset(email: string): Promise<void> {
       throw err;
     }
   }
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const trimmedEmail = email.trim().toLowerCase();
+  if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    throw new Error('Please enter a valid email address.');
+  }
+
+  const continueUrl = getActionContinueUrl('/reset-password');
+  let usedBackendReset = false;
+
+  try {
+    const res = await fetch(resolveApiUrl('/api/auth/password-reset'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: trimmedEmail,
+        continueUrl,
+      }),
+    });
+
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const payload = (await res.json()) as {
+        sent?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !payload.sent) {
+        throw new Error(
+          payload.error || 'Unable to send password reset email right now. Please try again.'
+        );
+      }
+      usedBackendReset = true;
+    } else {
+      // Static hosting (e.g., GitHub Pages) returns HTML 404 when no backend API is hosted at this origin
+      await sendClientPasswordResetFallback(trimmedEmail, continueUrl);
+    }
+  } catch (err) {
+    // Network unreachable (offline/CORS/static host without API) -> fallback to Firebase Auth client reset
+    if (err instanceof TypeError) {
+      await sendClientPasswordResetFallback(trimmedEmail, continueUrl);
+    } else {
+      throw err;
+    }
+  }
 
   if (auth.currentUser) {
     void createEmailLog({
@@ -376,11 +430,11 @@ export async function requestPasswordReset(email: string): Promise<void> {
       userId: auth.currentUser.uid,
       recipientEmail: trimmedEmail,
       recipientName: auth.currentUser.displayName || '',
-      fromEmail: DEFAULT_WELCOME_FROM_EMAIL,
-      subject: "Password Reset Instructions — Professional's Academy",
+      fromEmail: usedBackendReset ? 'MAP EduSeva Team' : DEFAULT_WELCOME_FROM_EMAIL,
+      subject: 'Reset Your MAP EduSeva Password',
       type: 'password_reset',
       status: 'sent',
-      provider: 'firebase-auth',
+      provider: usedBackendReset ? 'hostinger-smtp' : 'firebase-auth',
     });
     void logUserActivity({
       action: 'Password Reset Requested',
@@ -447,7 +501,7 @@ export function formatAuthErrorMessage(error: unknown): string {
   const code = (error as { code?: string })?.code || '';
   switch (code) {
     case 'auth/operation-not-allowed':
-      return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication -> Sign-in method). Please use Google Sign-In or enable Email/Password in Firebase Console.';
+      return 'Email/Password sign-in is not enabled yet. Please use Google Sign-In or contact support.';
     case 'auth/email-already-in-use':
       return 'An account with this email address already exists. Please sign in instead.';
     case 'auth/invalid-credential':
@@ -464,7 +518,15 @@ export function formatAuthErrorMessage(error: unknown): string {
       return 'Google sign-in popup was closed before completing authentication.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a few minutes and try again.';
-    default:
-      return error instanceof Error ? error.message : 'Authentication failed. Please try again.';
+    default: {
+      const raw = error instanceof Error ? error.message : 'Authentication failed. Please try again.';
+      // Never expose internal Firebase project numbers, database IDs, or raw SDK prefixes to users
+      return raw
+        .replace(/^Firebase:\s*/i, '')
+        .replace(/\(auth\/[^)]+\)\.?/gi, '')
+        .replace(/gen-lang-client-\d+(\.firebaseapp\.com)?/gi, 'MAP EduSeva')
+        .replace(/ai-studio-[a-z0-9-]+/gi, 'account')
+        .trim() || 'Authentication failed. Please try again.';
+    }
   }
 }

@@ -37,9 +37,16 @@ export const isFirebaseConfigured = Boolean(
     firebaseConfig.projectId !== 'remixed-project-id'
 );
 
+const envAuthDomain = (
+  import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined
+)?.trim();
+const resolvedFirebaseConfig = envAuthDomain
+  ? { ...firebaseConfig, authDomain: envAuthDomain }
+  : firebaseConfig;
+
 let app: FirebaseApp;
 if (getApps().length === 0) {
-  app = initializeApp(firebaseConfig);
+  app = initializeApp(resolvedFirebaseConfig);
 } else {
   app = getApps()[0];
 }

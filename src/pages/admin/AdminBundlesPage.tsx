@@ -150,6 +150,10 @@ export function AdminBundlesPage() {
       return;
     }
     const cleanBundlePrice = Math.max(0, Number(bundlePrice));
+    if (cleanBundlePrice <= 0) {
+      setError('Bundle price must be at least ₹1. Free bundles are disabled.');
+      return;
+    }
     const cleanOriginalPrice = Math.max(cleanBundlePrice, computedOriginalPrice);
 
     if (cleanBundlePrice > cleanOriginalPrice) {

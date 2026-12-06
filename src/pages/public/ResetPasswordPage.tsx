@@ -133,7 +133,7 @@ export function ResetPasswordPage() {
             <div className="py-8 text-center space-y-3">
               <div className="w-8 h-8 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin mx-auto" />
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                Verifying your secure link with Firebase Authentication...
+                Verifying your secure password reset link...
               </p>
             </div>
           ) : completed ? (
@@ -224,7 +224,7 @@ export function ResetPasswordPage() {
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {oobCode
                     ? 'Request a fresh password reset email below to receive a new verification link.'
-                    : 'Enter your registered email address and we will send a secure password reset link via Firebase.'}
+                    : 'Enter your registered email address and we will send you a secure password reset email.'}
                 </p>
               </div>
 

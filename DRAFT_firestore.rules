@@ -68,7 +68,10 @@ service cloud.firestore {
     }
 
     function isEnrolled(courseId) {
-      return isSignedIn() && exists(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + courseId));
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + courseId))
+        && get(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + courseId)).data.paymentStatus == 'paid'
+        && get(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + courseId)).data.enrollmentStatus in ['active', 'completed'];
     }
 
     function isValidString(val, minLen, maxLen) {
@@ -746,8 +749,8 @@ service cloud.firestore {
     }
 
     match /lessonContent/{lessonId} {
-      allow get: if isValidId(lessonId) && (existing().isFreePreview == true || isStaff() || isEnrolled(existing().courseId));
-      allow list: if isStaff() || resource.data.isFreePreview == true;
+      allow get: if isValidId(lessonId) && (isStaff() || isEnrolled(existing().courseId));
+      allow list: if isStaff();
       allow create: if isValidId(lessonId) && isStaff() && isValidLessonContent(incoming()) && incoming().lessonId == lessonId && incoming().updatedAt == request.time;
       allow update: if isValidId(lessonId) && isStaff() && isValidLessonContent(incoming()) && incoming().lessonId == existing().lessonId && incoming().courseId == existing().courseId && incoming().updatedAt == request.time;
       allow delete: if isValidId(lessonId) && isCourseManager();
@@ -756,25 +759,10 @@ service cloud.firestore {
     match /enrollments/{enrollmentId} {
       allow get: if isValidCompositeId(enrollmentId) && (isStaff() || (isSignedIn() && existing().studentId == request.auth.uid));
       allow list: if isStaff() || (isSignedIn() && resource.data.studentId == request.auth.uid);
-      allow create: if isValidCompositeId(enrollmentId) && isSignedIn() && isValidEnrollment(incoming()) && incoming().enrollmentId == enrollmentId && incoming().enrolledAt == request.time && incoming().updatedAt == request.time && (
-        isAdmin() ||
-        (
-          incoming().studentId == request.auth.uid &&
-          enrollmentId == (request.auth.uid + '_' + incoming().courseId) &&
-          incoming().paymentStatus == 'free' &&
-          incoming().enrollmentStatus == 'active' &&
-          incoming().progress == 0 && (
-            get(/databases/$(database)/documents/courses/$(incoming().courseId)).data.discountedPrice == 0 ||
-            ('bundleId' in incoming() &&
-              get(/databases/$(database)/documents/courseBundles/$(incoming().bundleId)).data.published == true &&
-              get(/databases/$(database)/documents/courseBundles/$(incoming().bundleId)).data.bundlePrice == 0 &&
-              incoming().courseId in get(/databases/$(database)/documents/courseBundles/$(incoming().bundleId)).data.courseIds)
-          )
-        )
-      );
+      allow create: if isValidCompositeId(enrollmentId) && isAdmin() && isValidEnrollment(incoming()) && incoming().enrollmentId == enrollmentId && incoming().paymentStatus == 'paid' && incoming().enrolledAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidCompositeId(enrollmentId) && isSignedIn() && isValidEnrollment(incoming()) && incoming().enrollmentId == existing().enrollmentId && incoming().studentId == existing().studentId && incoming().courseId == existing().courseId && incoming().enrolledAt == existing().enrolledAt && incoming().updatedAt == request.time && (
         isAdmin() ||
-        (existing().studentId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'lastLessonId', 'updatedAt']))
+        (existing().studentId == request.auth.uid && existing().paymentStatus == 'paid' && existing().enrollmentStatus in ['active', 'completed'] && incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'lastLessonId', 'updatedAt']))
       );
       allow delete: if isValidCompositeId(enrollmentId) && isAdmin();
     }
@@ -792,10 +780,7 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
       allow create: if isValidId(orderId) && isSignedIn() && isValidOrder(incoming()) && incoming().orderId == orderId && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
         isAdmin() ||
-        (incoming().studentId == request.auth.uid && (
-          (incoming().paymentStatus == 'pending' && incoming().orderStatus == 'pending') ||
-          (incoming().totalAmount == 0 && incoming().paymentStatus == 'paid' && incoming().orderStatus == 'completed')
-        ))
+        (incoming().studentId == request.auth.uid && incoming().totalAmount > 0 && incoming().paymentStatus == 'pending' && incoming().orderStatus == 'pending')
       );
       allow update: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) && incoming().orderId == existing().orderId && incoming().studentId == existing().studentId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isValidId(orderId) && isSuperAdmin();
@@ -806,8 +791,7 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
       allow create: if isValidId(paymentId) && isSignedIn() && isValidPayment(incoming()) && incoming().paymentId == paymentId && incoming().createdAt == request.time && (
         isAdmin() ||
-        (incoming().studentId == request.auth.uid && incoming().status == 'pending' && incoming().gateway in ['razorpay', 'cashfree', 'enkash', 'payu', 'easebuzz', 'phonepe', 'instamojo', 'stripe', 'paytm', 'manual_upi', 'bank_transfer', 'custom']) ||
-        (incoming().studentId == request.auth.uid && incoming().gateway == 'free' && incoming().amount == 0 && incoming().status == 'paid')
+        (incoming().studentId == request.auth.uid && incoming().amount > 0 && incoming().status == 'pending' && incoming().gateway in ['razorpay', 'cashfree', 'enkash', 'payu', 'easebuzz', 'phonepe', 'instamojo', 'stripe', 'paytm', 'manual_upi', 'bank_transfer', 'custom'])
       );
       allow update: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming()) && incoming().paymentId == existing().paymentId && incoming().orderId == existing().orderId && incoming().studentId == existing().studentId && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(paymentId) && isSuperAdmin();

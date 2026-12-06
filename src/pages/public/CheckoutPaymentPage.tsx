@@ -352,6 +352,11 @@ export function CheckoutPaymentPage() {
       return;
     }
 
+    if (totalAmount <= 0 || items.some((i) => i.discountedPrice <= 0)) {
+      setError('Complete payment of a valid course fee is required before enrollment.');
+      return;
+    }
+
     // Basic mode-detail validation
     if (!liveModalCheckoutSupported) {
       if (selectedMode === 'upi' && !studentUpiId.trim() && !selectedGateway.upiId && !transactionRef.trim()) {

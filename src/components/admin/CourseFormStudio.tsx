@@ -857,16 +857,6 @@ export function CourseFormStudio({
                     Fee Structure &amp; Quick Presets
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPrice(0);
-                        setDiscountedPrice(0);
-                      }}
-                      className="px-2.5 py-1 rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold"
-                    >
-                      Make Free Course (₹0)
-                    </button>
                     {[999, 1999, 2999, 4999, 9999].map((amt) => (
                       <button
                         key={amt}
@@ -888,17 +878,17 @@ export function CourseFormStudio({
                     <label className="block font-semibold mb-1">Original MRP (INR) *</label>
                     <input
                       type="number"
-                      min={0}
+                      min={1}
                       required
                       value={price}
-                      onChange={(e) => setPrice(Math.max(0, Number(e.target.value)))}
+                      onChange={(e) => setPrice(Math.max(1, Number(e.target.value)))}
                       className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums font-semibold"
                     />
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="font-semibold">Selling Price (INR, 0 = Free) *</label>
+                      <label className="font-semibold">Selling Price (INR, Min ₹1) *</label>
                       <div className="flex items-center gap-1">
                         {[20, 35, 50].map((pct) => (
                           <button
@@ -914,10 +904,10 @@ export function CourseFormStudio({
                     </div>
                     <input
                       type="number"
-                      min={0}
+                      min={1}
                       required
                       value={discountedPrice}
-                      onChange={(e) => setDiscountedPrice(Math.max(0, Number(e.target.value)))}
+                      onChange={(e) => setDiscountedPrice(Math.max(1, Number(e.target.value)))}
                       className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums font-semibold"
                     />
                   </div>
@@ -927,7 +917,7 @@ export function CourseFormStudio({
                   <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     <p className="text-[11px] text-slate-500">Student Price</p>
                     <p className="text-base font-bold text-[#0B1F3A] dark:text-white">
-                      {discountedPrice === 0 ? 'Free' : formatINR(discountedPrice)}
+                      {formatINR(discountedPrice)}
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -1662,30 +1652,22 @@ export function CourseFormStudio({
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 tabular-nums">
                 <div className="flex items-baseline gap-1.5">
-                  {discountedPrice === 0 ? (
-                    <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
-                      Free
-                    </span>
-                  ) : (
+                  <span className="text-lg font-bold text-[#0B1F3A] dark:text-white">
+                    {formatINR(discountedPrice)}
+                  </span>
+                  {discountPct > 0 && (
                     <>
-                      <span className="text-lg font-bold text-[#0B1F3A] dark:text-white">
-                        {formatINR(discountedPrice)}
+                      <span className="text-xs text-slate-400 line-through">
+                        {formatINR(price)}
                       </span>
-                      {discountPct > 0 && (
-                        <>
-                          <span className="text-xs text-slate-400 line-through">
-                            {formatINR(price)}
-                          </span>
-                          <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                            {discountPct}% off
-                          </span>
-                        </>
-                      )}
+                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                        {discountPct}% off
+                      </span>
                     </>
                   )}
                 </div>
                 <span className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#0B1F3A] text-white">
-                  {discountedPrice === 0 ? 'Enroll Free' : 'Buy Now'}
+                  Buy Now
                 </span>
               </div>
             </div>

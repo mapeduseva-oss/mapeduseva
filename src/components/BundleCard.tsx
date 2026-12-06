@@ -117,21 +117,13 @@ export const BundleCard: React.FC<BundleCardProps> = ({
 
         <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2 tabular-nums">
-            {bundle.bundlePrice === 0 ? (
-              <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
-                Free
+            <span className="text-lg font-bold text-[#0B1F3A] dark:text-slate-100">
+              {formatINR(bundle.bundlePrice)}
+            </span>
+            {hasDiscount && (
+              <span className="text-xs text-slate-400 line-through">
+                {formatINR(bundle.originalPrice)}
               </span>
-            ) : (
-              <>
-                <span className="text-lg font-bold text-[#0B1F3A] dark:text-slate-100">
-                  {formatINR(bundle.bundlePrice)}
-                </span>
-                {hasDiscount && (
-                  <span className="text-xs text-slate-400 line-through">
-                    {formatINR(bundle.originalPrice)}
-                  </span>
-                )}
-              </>
             )}
           </div>
 
@@ -151,11 +143,7 @@ export const BundleCard: React.FC<BundleCardProps> = ({
               onClick={handleBuyBundle}
               className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] hover:shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
             >
-              {enrolled
-                ? 'Enrolled'
-                : bundle.bundlePrice === 0
-                ? 'Enroll Free'
-                : 'Buy Bundle'}
+              {enrolled ? 'Enrolled' : 'Buy Bundle'}
             </button>
           </div>
         </div>

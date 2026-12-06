@@ -519,182 +519,12 @@ export async function getSingleEnrollment(
   }
 }
 
-export async function enrollInFreeCourse(params: {
-  studentId: string;
-  studentName: string;
-  studentEmail: string;
-  course: Course;
-}): Promise<Enrollment> {
-  const enrollmentId = `${params.studentId}_${params.course.courseId}`;
-  const orderId = makeId('ord');
-  const paymentId = makeId('pay');
-
-  try {
-    // 1. Record ₹0 Order
-    await setDoc(doc(db, 'orders', orderId), {
-      orderId,
-      studentId: params.studentId,
-      studentName: params.studentName,
-      studentEmail: params.studentEmail,
-      items: [
-        {
-          courseId: params.course.courseId,
-          title: params.course.title,
-          slug: params.course.slug,
-          price: params.course.price,
-          discountedPrice: 0,
-          thumbnail: params.course.thumbnail || '',
-        },
-      ],
-      subtotal: 0,
-      discount: 0,
-      tax: 0,
-      taxableAmount: 0,
-      gstRate: 0,
-      gstMode: 'inclusive',
-      gstEnabled: false,
-      totalAmount: 0,
-      paymentStatus: 'paid',
-      orderStatus: 'completed',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    // 2. Record ₹0 Payment
-    await setDoc(doc(db, 'payments', paymentId), {
-      paymentId,
-      orderId,
-      studentId: params.studentId,
-      studentName: params.studentName,
-      courseNames: params.course.title,
-      gateway: 'free',
-      amount: 0,
-      currency: 'INR',
-      status: 'paid',
-      createdAt: serverTimestamp(),
-    });
-
-    // 3. Create Enrollment
-    const enrollmentData: Enrollment = {
-      enrollmentId,
-      studentId: params.studentId,
-      studentName: params.studentName,
-      courseId: params.course.courseId,
-      courseTitle: params.course.title,
-      orderId,
-      paymentStatus: 'free',
-      enrollmentStatus: 'active',
-      progress: 0,
-      enrolledAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    await setDoc(doc(db, 'enrollments', enrollmentId), enrollmentData);
-    void logUserActivity({
-      action: `Enrolled in free course: ${params.course.title}`,
-      category: 'enrollment',
-      userId: params.studentId,
-      userEmail: params.studentEmail,
-      userName: params.studentName,
-      resourceType: 'course',
-      resourceId: params.course.courseId,
-      details: `Order ${orderId}`,
-    });
-    return enrollmentData;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `enrollments/${enrollmentId}`);
-  }
-}
-
-export async function enrollInFreeBundle(params: {
-  studentId: string;
-  studentName: string;
-  studentEmail: string;
-  bundle: CourseBundle;
-  courseTitles: string[];
-}): Promise<void> {
-  const orderId = makeId('ord');
-  const paymentId = makeId('pay');
-
-  try {
-    await setDoc(doc(db, 'orders', orderId), {
-      orderId,
-      studentId: params.studentId,
-      studentName: params.studentName,
-      studentEmail: params.studentEmail,
-      items: [
-        {
-          courseId: params.bundle.bundleId,
-          itemType: 'bundle',
-          includedCourseIds: params.bundle.courseIds,
-          includedCourseTitles: params.courseTitles,
-          title: params.bundle.title,
-          slug: params.bundle.slug,
-          price: params.bundle.originalPrice,
-          discountedPrice: 0,
-          thumbnail: params.bundle.thumbnail || '',
-        },
-      ],
-      subtotal: 0,
-      discount: 0,
-      tax: 0,
-      taxableAmount: 0,
-      gstRate: 0,
-      gstMode: 'inclusive',
-      gstEnabled: false,
-      totalAmount: 0,
-      paymentStatus: 'paid',
-      orderStatus: 'completed',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    await setDoc(doc(db, 'payments', paymentId), {
-      paymentId,
-      orderId,
-      studentId: params.studentId,
-      studentName: params.studentName,
-      courseNames: params.bundle.title,
-      gateway: 'free',
-      amount: 0,
-      currency: 'INR',
-      status: 'paid',
-      createdAt: serverTimestamp(),
-    });
-
-    for (let idx = 0; idx < params.bundle.courseIds.length; idx++) {
-      const courseId = params.bundle.courseIds[idx];
-      const enrollmentId = `${params.studentId}_${courseId}`;
-      const existing = await getDoc(doc(db, 'enrollments', enrollmentId));
-      if (existing.exists()) continue;
-
-      await setDoc(doc(db, 'enrollments', enrollmentId), {
-        enrollmentId,
-        studentId: params.studentId,
-        studentName: params.studentName,
-        courseId,
-        courseTitle: params.courseTitles[idx] || params.bundle.title,
-        orderId,
-        bundleId: params.bundle.bundleId,
-        paymentStatus: 'free',
-        enrollmentStatus: 'active',
-        progress: 0,
-        enrolledAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    void logUserActivity({
-      action: `Enrolled in free bundle: ${params.bundle.title}`,
-      category: 'enrollment',
-      userId: params.studentId,
-      userEmail: params.studentEmail,
-      userName: params.studentName,
-      resourceType: 'bundle',
-      resourceId: params.bundle.bundleId,
-      details: `${params.bundle.courseIds.length} courses unlocked`,
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`);
-  }
+export function isPaidActiveEnrollment(enrollment: Enrollment | null | undefined): boolean {
+  return Boolean(
+    enrollment &&
+      enrollment.paymentStatus === 'paid' &&
+      (enrollment.enrollmentStatus === 'active' || enrollment.enrollmentStatus === 'completed')
+  );
 }
 
 export async function adminCreateOrActivateEnrollment(params: {
@@ -703,7 +533,7 @@ export async function adminCreateOrActivateEnrollment(params: {
   courseId: string;
   courseTitle: string;
   orderId: string;
-  paymentStatus: 'free' | 'paid' | 'pending' | 'refunded';
+  paymentStatus: 'paid' | 'pending' | 'refunded';
 }): Promise<void> {
   const enrollmentId = `${params.studentId}_${params.courseId}`;
   try {

@@ -127,7 +127,6 @@ export function AdminCoursesPage() {
 
   const publishedCount = courses.filter((c) => c.published).length;
   const featuredCount = courses.filter((c) => c.featured).length;
-  const freeCount = courses.filter((c) => c.discountedPrice === 0).length;
 
   return (
     <AdminShell title="Manage Courses">
@@ -149,10 +148,6 @@ export function AdminCoursesPage() {
             <span aria-hidden="true">·</span>
             <span>
               Featured: <strong className="text-[#1D4ED8] dark:text-blue-400">{featuredCount}</strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Free: <strong className="text-slate-900 dark:text-white">{freeCount}</strong>
             </span>
           </div>
 
@@ -262,20 +257,14 @@ export function AdminCoursesPage() {
                       </td>
                       <td className="py-3 px-4">{c.instructorName || '—'}</td>
                       <td className="py-3 px-4 tabular-nums">
-                        {c.discountedPrice === 0 ? (
-                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                            Free
-                          </span>
-                        ) : (
-                          <div>
-                            <span className="font-semibold">{formatINR(c.discountedPrice)}</span>
-                            {c.price > c.discountedPrice && (
-                              <span className="ml-1.5 text-[11px] text-slate-400 line-through">
-                                {formatINR(c.price)}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                        <div>
+                          <span className="font-semibold">{formatINR(c.discountedPrice)}</span>
+                          {c.price > c.discountedPrice && (
+                            <span className="ml-1.5 text-[11px] text-slate-400 line-through">
+                              {formatINR(c.price)}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
@@ -527,7 +516,6 @@ export function AdminCurriculumPage({ mode }: { mode: 'chapters' | 'lessons' }) 
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonDuration, setLessonDuration] = useState('15 mins');
   const [lessonOrder, setLessonOrder] = useState(1);
-  const [isFreePreview, setIsFreePreview] = useState(false);
   const [lessonPublished, setLessonPublished] = useState(true);
   const [lessonDesc, setLessonDesc] = useState('');
   const [videoURL, setVideoURL] = useState('');
@@ -584,14 +572,14 @@ export function AdminCurriculumPage({ mode }: { mode: 'chapters' | 'lessons' }) 
         chapterId: lessonChapterId,
         title: lessonTitle.trim(),
         duration: lessonDuration.trim(),
-        isFreePreview,
+        isFreePreview: false,
         published: lessonPublished,
         sortOrder: Number(lessonOrder),
       },
       {
         lessonId,
         courseId: selectedCourseId,
-        isFreePreview,
+        isFreePreview: false,
         description: lessonDesc.trim(),
         videoURL: videoURL.trim(),
         notesURL: notesURL.trim(),
@@ -612,7 +600,6 @@ export function AdminCurriculumPage({ mode }: { mode: 'chapters' | 'lessons' }) 
     setLessonTitle(l.title);
     setLessonDuration(l.duration);
     setLessonOrder(l.sortOrder);
-    setIsFreePreview(l.isFreePreview);
     setLessonPublished(l.published);
     const content = await getProtectedLessonContent(l.lessonId);
     setLessonDesc(content?.description || '');
@@ -816,18 +803,10 @@ export function AdminCurriculumPage({ mode }: { mode: 'chapters' | 'lessons' }) 
                 <label className="flex items-center gap-2 font-semibold">
                   <input
                     type="checkbox"
-                    checked={isFreePreview}
-                    onChange={(e) => setIsFreePreview(e.target.checked)}
-                  />
-                  Free Preview
-                </label>
-                <label className="flex items-center gap-2 font-semibold">
-                  <input
-                    type="checkbox"
                     checked={lessonPublished}
                     onChange={(e) => setLessonPublished(e.target.checked)}
                   />
-                  Published
+                  Published (Paid Access Only)
                 </label>
               </div>
 
@@ -873,7 +852,7 @@ export function AdminCurriculumPage({ mode }: { mode: 'chapters' | 'lessons' }) 
                   <td className="py-3 px-4 font-mono">#{l.sortOrder}</td>
                   <td className="py-3 px-4 font-semibold">{l.title}</td>
                   <td className="py-3 px-4">{l.duration}</td>
-                  <td className="py-3 px-4">{l.isFreePreview ? 'Free Preview' : 'Enrolled'}</td>
+                  <td className="py-3 px-4">Paid Enrolled</td>
                   <td className="py-3 px-4 text-right space-x-2">
                     <button
                       type="button"

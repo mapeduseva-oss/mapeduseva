@@ -45,14 +45,17 @@ export function StudentDashboardPage() {
           getStudentSubmissions(firebaseUser.uid),
         ]);
         if (!active) return;
-        setEnrollments(enrolls);
+        const paidEnrolls = enrolls.filter(
+          (e) =>
+            e.paymentStatus === 'paid' &&
+            (e.enrollmentStatus === 'active' || e.enrollmentStatus === 'completed')
+        );
+        setEnrollments(paidEnrolls);
         setOrders(ords);
         setCertificates(certs);
         setSubmissions(subs);
 
-        const activeCourseIds = enrolls
-          .filter((e) => e.enrollmentStatus !== 'suspended')
-          .map((e) => e.courseId);
+        const activeCourseIds = paidEnrolls.map((e) => e.courseId);
         if (activeCourseIds.length > 0) {
           const assigns = await getAssignmentsForCourses(activeCourseIds);
           if (active) setAssignments(assigns);
@@ -127,24 +130,48 @@ export function StudentDashboardPage() {
 
         {/* Welcome Header */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-blue-400">
-              Welcome back
-            </p>
-            <h2 className="text-2xl font-bold text-[#0B1F3A] dark:text-white font-display mt-1">
-              {profile?.fullName || firebaseUser?.displayName || 'Learner'}
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-              Continue your structured modules, practice mock tests, and track verified credentials.
-            </p>
+          <div className="flex items-center gap-4 min-w-0">
+            <Link to="/student/profile" title="View or update profile picture" className="shrink-0">
+              {profile?.photoURL || firebaseUser?.photoURL ? (
+                <img
+                  src={profile?.photoURL || firebaseUser?.photoURL || ''}
+                  alt={profile?.fullName || firebaseUser?.displayName || 'Learner'}
+                  referrerPolicy="no-referrer"
+                  className="w-14 h-14 rounded-full object-cover border-2 border-slate-200 dark:border-slate-700"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-full bg-[#0B1F3A] text-white flex items-center justify-center text-base font-bold border-2 border-slate-200 dark:border-slate-700">
+                  {(profile?.fullName || firebaseUser?.email || 'U').slice(0, 2).toUpperCase()}
+                </div>
+              )}
+            </Link>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-blue-400">
+                Welcome back
+              </p>
+              <h2 className="text-2xl font-bold text-[#0B1F3A] dark:text-white font-display mt-0.5 truncate">
+                {profile?.fullName || firebaseUser?.displayName || 'Learner'}
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+                Continue your structured modules, practice mock tests, and track verified credentials.
+              </p>
+            </div>
           </div>
-          <Link
-            to="/courses"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] transition-colors shrink-0 self-start md:self-auto"
-          >
-            Explore Catalog
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start md:self-auto">
+            <Link
+              to="/student/profile"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#1D4ED8] transition-colors"
+            >
+              Profile Photo
+            </Link>
+            <Link
+              to="/courses"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] transition-colors"
+            >
+              Explore Catalog
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
 
         {/* KPI Cards */}

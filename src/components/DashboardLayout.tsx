@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, Moon, Sun, X, ExternalLink } from 'lucide-react';
+import { Camera, ExternalLink, LogOut, Menu, Moon, Sun, Upload, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { useSettings } from '../contexts/SettingsContext';
-import { logoutUser } from '../services/firebaseAuth';
+import { logoutUser, updateOwnProfile } from '../services/firebaseAuth';
+import { uploadFileToStorage } from '../services/storageService';
 import { BrandLockup } from './BrandLockup';
 
 export interface SidebarLink {
@@ -27,15 +27,92 @@ export function DashboardLayout({
   links,
   children,
 }: DashboardLayoutProps) {
-  const { profile, firebaseUser, role } = useAuth();
+  const { profile, firebaseUser, role, refreshProfile } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const { settings } = useSettings();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [draftPhotoUrl, setDraftPhotoUrl] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [savingPhoto, setSavingPhoto] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  const displayName = profile?.fullName || firebaseUser?.displayName || 'User';
+  const initials = (profile?.fullName || firebaseUser?.email || 'U').slice(0, 2).toUpperCase();
+  const activePhotoUrl = (profile?.photoURL || firebaseUser?.photoURL || '').trim();
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [activePhotoUrl]);
+
+  const openPhotoModal = () => {
+    setDraftPhotoUrl(activePhotoUrl);
+    setPhotoMsg(null);
+    setPhotoModalOpen(true);
+  };
+
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !firebaseUser) return;
+    setUploadingPhoto(true);
+    setPhotoMsg(null);
+    try {
+      const url = await uploadFileToStorage(`users/${firebaseUser.uid}/avatar`, file);
+      setDraftPhotoUrl(url);
+      setPhotoMsg('Photo uploaded. Click Save Photo to apply it to your dashboard.');
+    } catch (err) {
+      setPhotoMsg(err instanceof Error ? err.message : 'Unable to upload photo.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleSavePhoto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser) return;
+    setSavingPhoto(true);
+    setPhotoMsg(null);
+    try {
+      await updateOwnProfile(firebaseUser.uid, {
+        fullName: profile?.fullName || firebaseUser.displayName || 'Learner',
+        mobile: profile?.mobile || '',
+        photoURL: draftPhotoUrl.trim(),
+      });
+      await refreshProfile();
+      setAvatarError(false);
+      setPhotoModalOpen(false);
+    } catch (err) {
+      setPhotoMsg(err instanceof Error ? err.message : 'Unable to update profile picture.');
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
 
   const handleLogout = async () => {
     await logoutUser();
     navigate('/');
+  };
+
+  const renderAvatar = (sizeClass: string, textClass: string) => {
+    if (activePhotoUrl && !avatarError) {
+      return (
+        <img
+          src={activePhotoUrl}
+          alt={displayName}
+          referrerPolicy="no-referrer"
+          onError={() => setAvatarError(true)}
+          className={`${sizeClass} rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0`}
+        />
+      );
+    }
+    return (
+      <div
+        className={`${sizeClass} rounded-full bg-[#0B1F3A] text-white flex items-center justify-center ${textClass} font-bold shrink-0`}
+      >
+        {initials}
+      </div>
+    );
   };
 
   const navContent = (
@@ -87,16 +164,33 @@ export function DashboardLayout({
 
       <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#0B1F3A] text-white flex items-center justify-center text-xs font-bold shrink-0">
-            {(profile?.fullName || firebaseUser?.email || 'U').slice(0, 2).toUpperCase()}
-          </div>
+          <button
+            type="button"
+            onClick={openPhotoModal}
+            title="Update Profile Picture"
+            className="relative group shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+          >
+            {renderAvatar('w-10 h-10', 'text-xs')}
+            <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#1D4ED8] text-white flex items-center justify-center border border-white dark:border-slate-900">
+              <Camera className="w-2.5 h-2.5" />
+            </span>
+          </button>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-              {profile?.fullName || firebaseUser?.displayName || 'User'}
+              {displayName}
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate capitalize">
-              {(role || 'student').replace(/_/g, ' ')}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate capitalize">
+                {(role || 'student').replace(/_/g, ' ')}
+              </p>
+              <button
+                type="button"
+                onClick={openPhotoModal}
+                className="text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline shrink-0"
+              >
+                {activePhotoUrl ? 'Edit Photo' : 'Add Photo'}
+              </button>
+            </div>
           </div>
         </div>
         <button
@@ -172,6 +266,17 @@ export function DashboardLayout({
               Public Site
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
+            <button
+              type="button"
+              onClick={openPhotoModal}
+              title="Profile Picture Options"
+              className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:border-[#1D4ED8] transition-colors shrink-0"
+            >
+              {renderAvatar('w-7 h-7', 'text-[11px]')}
+              <span className="hidden sm:inline text-xs font-semibold text-slate-700 dark:text-slate-200 max-w-[120px] truncate">
+                {displayName}
+              </span>
+            </button>
           </div>
         </header>
 
@@ -179,6 +284,110 @@ export function DashboardLayout({
           {children}
         </main>
       </div>
+
+      {/* Profile Picture Updater Modal */}
+      {photoModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          onClick={() => setPhotoModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[#0B1F3A] dark:text-white font-display">
+                Dashboard Profile Picture
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPhotoModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="Close profile picture modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-4">
+              {draftPhotoUrl ? (
+                <img
+                  src={draftPhotoUrl}
+                  alt={displayName}
+                  referrerPolicy="no-referrer"
+                  className="w-16 h-16 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-full bg-[#0B1F3A] text-white flex items-center justify-center text-lg font-bold shrink-0">
+                  {initials}
+                </div>
+              )}
+              <div className="space-y-1.5 text-xs">
+                <p className="font-semibold text-slate-900 dark:text-white">{displayName}</p>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploadingPhoto ? 'Uploading...' : 'Upload Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoFileChange}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <form onSubmit={handleSavePhoto} className="space-y-4">
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Or paste image URL
+                </label>
+                <input
+                  type="url"
+                  value={draftPhotoUrl}
+                  onChange={(e) => setDraftPhotoUrl(e.target.value)}
+                  placeholder="https://example.com/photo.jpg"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                />
+              </div>
+
+              {photoMsg && (
+                <p className="text-xs font-medium text-[#1D4ED8] dark:text-blue-400">{photoMsg}</p>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                {draftPhotoUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setDraftPhotoUrl('')}
+                    className="px-3 py-2 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  >
+                    Remove Photo
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoModalOpen(false)}
+                    className="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingPhoto || uploadingPhoto}
+                    className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+                  >
+                    {savingPhoto ? 'Saving...' : 'Save Photo'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

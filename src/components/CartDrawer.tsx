@@ -91,7 +91,7 @@ export function CartDrawer() {
                   )}
                   <div className="mt-1 flex items-center gap-2 text-xs tabular-nums">
                     <span className="font-semibold text-slate-900 dark:text-slate-100">
-                      {item.discountedPrice === 0 ? 'Free' : formatINR(item.discountedPrice)}
+                      {formatINR(item.discountedPrice)}
                     </span>
                     {item.price > item.discountedPrice && (
                       <span className="text-slate-400 line-through">{formatINR(item.price)}</span>

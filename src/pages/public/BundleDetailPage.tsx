@@ -68,7 +68,19 @@ export function BundleDetailPage() {
       return;
     }
     getStudentEnrollments(firebaseUser.uid)
-      .then((list) => setEnrolledIds(new Set(list.map((e) => e.courseId))))
+      .then((list) =>
+        setEnrolledIds(
+          new Set(
+            list
+              .filter(
+                (e) =>
+                  e.paymentStatus === 'paid' &&
+                  (e.enrollmentStatus === 'active' || e.enrollmentStatus === 'completed')
+              )
+              .map((e) => e.courseId)
+          )
+        )
+      )
       .catch(() => {});
   }, [firebaseUser]);
 
@@ -196,7 +208,7 @@ export function BundleDetailPage() {
                 </p>
                 <div className="flex items-baseline gap-3">
                   <span className="text-3xl font-extrabold text-[#0B1F3A] dark:text-white font-display">
-                    {bundle.bundlePrice === 0 ? 'Free' : formatINR(bundle.bundlePrice)}
+                    {formatINR(bundle.bundlePrice)}
                   </span>
                   {hasDiscount && (
                     <span className="text-base text-slate-400 line-through">
@@ -214,13 +226,14 @@ export function BundleDetailPage() {
               <div className="space-y-2.5">
                 <button
                   type="button"
+                  disabled={!allEnrolled && bundle.bundlePrice <= 0}
                   onClick={handleBuyNow}
-                  className="w-full py-3 px-5 rounded-xl text-sm font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors flex items-center justify-center gap-2"
+                  className="w-full py-3 px-5 rounded-xl text-sm font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {allEnrolled
                     ? 'Open My Courses'
-                    : bundle.bundlePrice === 0
-                    ? 'Enroll in All Courses Free'
+                    : bundle.bundlePrice <= 0
+                    ? 'Contact Admin for Fee'
                     : 'Buy Bundle Now'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -274,7 +287,7 @@ export function BundleDetailPage() {
             <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
               Combined Value: {formatINR(bundle.originalPrice)} → Bundle Price:{' '}
               <span className="text-[#1D4ED8] dark:text-blue-400">
-                {bundle.bundlePrice === 0 ? 'Free' : formatINR(bundle.bundlePrice)}
+                {formatINR(bundle.bundlePrice)}
               </span>
             </p>
           </div>

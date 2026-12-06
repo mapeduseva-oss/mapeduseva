@@ -14,6 +14,7 @@ import {
   getPublishedBundles,
   getPublishedCourses,
   getStudentEnrollments,
+  isPaidActiveEnrollment,
 } from '../../services/firestoreService';
 import type { Category, Course, CourseBundle, Instructor } from '../../types/academy';
 
@@ -37,7 +38,6 @@ export function CoursesPage() {
   const [level, setLevel] = useState('all');
   const [deliveryMode, setDeliveryMode] = useState('all');
   const [instructorId, setInstructorId] = useState('all');
-  const [pricingFilter, setPricingFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'newest' | 'popular' | 'price_asc' | 'price_desc'>('newest');
   const [page, setPage] = useState(1);
@@ -78,7 +78,9 @@ export function CoursesPage() {
   useEffect(() => {
     if (!firebaseUser) return;
     getStudentEnrollments(firebaseUser.uid)
-      .then((list) => setEnrolledIds(new Set(list.map((e) => e.courseId))))
+      .then((list) =>
+        setEnrolledIds(new Set(list.filter(isPaidActiveEnrollment).map((e) => e.courseId)))
+      )
       .catch(() => {});
   }, [firebaseUser]);
 
@@ -101,8 +103,6 @@ export function CoursesPage() {
         if (level !== 'all' && c.level !== level) return false;
         if (deliveryMode !== 'all' && (c.deliveryMode || 'Recorded') !== deliveryMode) return false;
         if (instructorId !== 'all' && c.instructorId !== instructorId) return false;
-        if (pricingFilter === 'free' && c.discountedPrice > 0) return false;
-        if (pricingFilter === 'paid' && c.discountedPrice === 0) return false;
         if (featuredOnly && !c.featured) return false;
         return true;
       })
@@ -112,7 +112,7 @@ export function CoursesPage() {
         if (sortBy === 'popular') return (b.enrollmentCount ?? 0) - (a.enrollmentCount ?? 0);
         return 0;
       });
-  }, [courses, keyword, categoryId, level, deliveryMode, instructorId, pricingFilter, featuredOnly, sortBy]);
+  }, [courses, keyword, categoryId, level, deliveryMode, instructorId, featuredOnly, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -123,7 +123,6 @@ export function CoursesPage() {
     setLevel('all');
     setDeliveryMode('all');
     setInstructorId('all');
-    setPricingFilter('all');
     setFeaturedOnly(false);
     setSortBy('newest');
     setPage(1);
@@ -263,26 +262,6 @@ export function CoursesPage() {
                 </option>
               ))}
             </select>
-
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
-              {(['all', 'free', 'paid'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => {
-                    setPricingFilter(mode);
-                    setPage(1);
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium capitalize transition-colors ${
-                    pricingFilter === mode
-                      ? 'bg-white dark:bg-slate-950 text-[#0B1F3A] dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
 
             <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
               <input

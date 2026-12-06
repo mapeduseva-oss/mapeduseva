@@ -40,7 +40,11 @@ export function StudentShell({
     });
     getStudentEnrollments(firebaseUser.uid)
       .then((enrolls) => {
-        const active = enrolls.find((e) => e.enrollmentStatus !== 'suspended');
+        const active = enrolls.find(
+          (e) =>
+            e.paymentStatus === 'paid' &&
+            (e.enrollmentStatus === 'active' || e.enrollmentStatus === 'completed')
+        );
         if (active) setFirstCourseId(active.courseId);
       })
       .catch(() => {});

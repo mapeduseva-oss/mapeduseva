@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Award, CheckCircle2, ChevronDown, XCircle } from 'lucide-react';
+import { Award, Building2, CheckCircle2, ChevronDown, Clock, FileText, Mail, MapPin, Phone, ShieldCheck, XCircle } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { BrandLockup } from '../../components/BrandLockup';
 import { SeoHead } from '../../components/SeoHead';
@@ -86,50 +86,341 @@ export function FaqPage() {
   );
 }
 
+export interface ParsedPolicySection {
+  id: string;
+  heading: string;
+  blocks: Array<{ type: 'paragraph'; text: string } | { type: 'list'; items: string[] }>;
+}
+
+/**
+ * Safely parses plain-text policy content edited in Admin CMS into structured sections.
+ * Recognizes numbered headings ("1. Section Title"), markdown headings ("## Section Title"),
+ * and bullet lines starting with "- " or "• ".
+ */
+export function parsePolicySections(rawText: string, fallbackHeading = 'Policy Overview'): ParsedPolicySection[] {
+  const lines = (rawText || '').replace(/\r\n/g, '\n').split('\n');
+  const sections: ParsedPolicySection[] = [];
+  let current: ParsedPolicySection | null = null;
+  let pendingList: string[] = [];
+
+  const flushList = () => {
+    if (pendingList.length > 0 && current) {
+      current.blocks.push({ type: 'list', items: [...pendingList] });
+      pendingList = [];
+    }
+  };
+
+  const ensureSection = (heading: string) => {
+    flushList();
+    const clean = heading.trim();
+    const slug = clean
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const id = `sec-${sections.length + 1}-${slug || 'clause'}`;
+    current = { id, heading: clean, blocks: [] };
+    sections.push(current);
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList();
+      continue;
+    }
+
+    const mdHeading = line.match(/^#{1,3}\s+(.+)$/);
+    if (mdHeading) {
+      ensureSection(mdHeading[1]);
+      continue;
+    }
+
+    const numberedHeading = line.match(/^(\d{1,2}\.\s+[A-Z][^.!?;]{1,95})$/);
+    if (numberedHeading && !line.endsWith('.')) {
+      ensureSection(numberedHeading[1]);
+      continue;
+    }
+
+    if (line === 'Cancellation Policy') {
+      ensureSection('Cancellation Policy');
+      continue;
+    }
+
+    const bullet = line.match(/^[-•*]\s+(.+)$/);
+    if (bullet) {
+      if (!current) ensureSection(fallbackHeading);
+      pendingList.push(bullet[1].trim());
+      continue;
+    }
+
+    flushList();
+    if (!current) ensureSection(fallbackHeading);
+    current!.blocks.push({ type: 'paragraph', text: line });
+  }
+
+  flushList();
+  return sections;
+}
+
 export function LegalPolicyPage({
   type,
 }: {
   type: 'privacy' | 'terms' | 'refund';
 }) {
   const { settings } = useSettings();
-  const titleMap = {
-    privacy: 'Privacy Policy',
-    terms: 'Terms and Conditions',
-    refund: 'Refund & Returns Policy',
+  const metaMap = {
+    privacy: {
+      title: 'Privacy Policy',
+      subtitle:
+        'How we collect, protect, process, and safeguard your personal, billing, and academic information.',
+      canonical: '/privacy-policy',
+    },
+    terms: {
+      title: 'Terms & Conditions',
+      subtitle:
+        'The governing agreement covering account eligibility, course payments, intellectual property, and platform usage.',
+      canonical: '/terms',
+    },
+    refund: {
+      title: 'Refund & Returns Policy',
+      subtitle:
+        'Clear eligibility rules, review timelines, cancellation guidelines, and billing support for digital courses.',
+      canonical: '/refund-policy',
+    },
   };
-  const body =
+
+  const meta = metaMap[type];
+  const primaryBody =
     type === 'privacy'
       ? settings.privacyPolicy
       : type === 'terms'
       ? settings.termsConditions
-      : `${settings.refundPolicy}\n\nCancellation Policy\n${settings.cancellationPolicy}`;
+      : settings.refundPolicy;
 
-  const canonicalMap = {
-    privacy: '/privacy-policy',
-    terms: '/terms',
-    refund: '/refund-policy',
-  };
+  const combinedBody =
+    type === 'refund' && settings.cancellationPolicy?.trim()
+      ? `${primaryBody}\n\n## Cancellation Policy\n${settings.cancellationPolicy}`
+      : primaryBody;
+
+  const sections = parsePolicySections(combinedBody, meta.title);
+  const entityName = (settings.gstLegalName || '').trim() || settings.siteName;
+
+  const updatedLabel = (() => {
+    const raw = (settings as { updatedAt?: unknown }).updatedAt;
+    try {
+      const d =
+        raw &&
+        typeof raw === 'object' &&
+        'toDate' in raw &&
+        typeof (raw as { toDate?: unknown }).toDate === 'function'
+          ? (raw as { toDate: () => Date }).toDate()
+          : raw instanceof Date
+          ? raw
+          : typeof raw === 'string'
+          ? new Date(raw)
+          : new Date();
+      if (Number.isNaN(d.getTime())) return 'Current Edition';
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch {
+      return 'Current Edition';
+    }
+  })();
+
+  const policyNav = [
+    { to: '/about', label: 'About Us', active: false },
+    { to: '/privacy-policy', label: 'Privacy Policy', active: type === 'privacy' },
+    { to: '/terms', label: 'Terms & Conditions', active: type === 'terms' },
+    { to: '/refund-policy', label: 'Refund & Returns Policy', active: type === 'refund' },
+  ];
 
   return (
     <PublicLayout>
       <SeoHead
-        title={`${titleMap[type]} | ${settings.siteName}`}
-        description={`Read the ${titleMap[type]} for ${settings.siteName} (${BRAND_PARENT_UNIT}).`}
-        canonicalPath={canonicalMap[type]}
+        title={`${meta.title} | ${settings.siteName}`}
+        description={`Read the ${meta.title} for ${settings.siteName} (${BRAND_PARENT_UNIT}).`}
+        canonicalPath={meta.canonical}
       />
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-1.5">
-          <p className="text-xs font-semibold text-amber-300">
-            {settings.siteName} · {BRAND_PARENT_UNIT}
-          </p>
-          <h1 className="text-3xl font-bold font-display">
-            {titleMap[type]}
-          </h1>
+
+      {/* Institutional Reference Header */}
+      <section className="bg-[#0B1F3A] text-white border-b-2 border-amber-500/40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+            <Link to="/" className="hover:text-amber-300 transition-colors">
+              Home
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="text-amber-300 font-semibold">{meta.title}</span>
+          </div>
+
+          <div className="max-w-3xl space-y-2.5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {settings.siteName} · {BRAND_PARENT_UNIT}
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-bold font-display text-balance">
+              {meta.title}
+            </h1>
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">{meta.subtitle}</p>
+            <p className="text-xs text-slate-400 pt-1">
+              Last Updated: <span className="text-slate-200 font-medium">{updatedLabel}</span>
+            </p>
+          </div>
+
+          {/* Quick Institutional Page Switcher */}
+          <nav
+            aria-label="Institutional & Policy pages"
+            className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10"
+          >
+            {policyNav.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  item.active
+                    ? 'bg-amber-500 text-[#0B1F3A]'
+                    : 'bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </section>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-          {body}
+
+      {/* Main Content with Sticky Table of Contents */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Table of Contents Sidebar */}
+          {sections.length > 1 && (
+            <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-24 space-y-4">
+              <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-amber-300 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5" />
+                  Table of Contents
+                </p>
+                <ul className="space-y-1.5 text-xs">
+                  {sections.map((sec) => (
+                    <li key={sec.id}>
+                      <a
+                        href={`#${sec.id}`}
+                        className="block py-1 px-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 hover:text-[#1D4ED8] dark:hover:text-blue-400 transition-colors leading-snug"
+                      >
+                        {sec.heading}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 text-xs">
+                <p className="font-bold text-[#0B1F3A] dark:text-white">Need Assistance?</p>
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Reach our official support desk for any policy, billing, or privacy clarification.
+                </p>
+                <a
+                  href={`mailto:${settings.contactEmail}`}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline break-all"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                  {settings.contactEmail}
+                </a>
+                <p className="text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 tabular-nums">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  {settings.contactPhone}
+                </p>
+              </div>
+            </aside>
+          )}
+
+          {/* Structured Policy Document Body */}
+          <article
+            className={`${
+              sections.length > 1 ? 'lg:col-span-8 xl:col-span-9' : 'lg:col-span-12 max-w-4xl mx-auto'
+            } space-y-6`}
+          >
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-xs">
+              {sections.map((sec) => (
+                <section
+                  key={sec.id}
+                  id={sec.id}
+                  className="p-6 sm:p-8 space-y-3 scroll-mt-24"
+                >
+                  <h2 className="text-lg sm:text-xl font-bold text-[#0B1F3A] dark:text-white font-display">
+                    {sec.heading}
+                  </h2>
+                  <div className="space-y-3 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    {sec.blocks.map((block, bIdx) =>
+                      block.type === 'paragraph' ? (
+                        <p key={bIdx}>{block.text}</p>
+                      ) : (
+                        <ul key={bIdx} className="space-y-2 pl-1">
+                          {block.items.map((item, iIdx) => (
+                            <li key={iIdx} className="flex items-start gap-2.5">
+                              <CheckCircle2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    )}
+                  </div>
+                </section>
+              ))}
+            </div>
+
+            {/* Corporate & Contact Details Box (Reference Format) */}
+            <div className="p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 space-y-4">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A] dark:text-white font-display">
+                <Building2 className="w-4 h-4 text-[#1D4ED8]" />
+                Official Corporate &amp; Grievance Contact Details
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <div className="space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Organization
+                  </p>
+                  <p className="font-semibold text-slate-900 dark:text-white">{entityName}</p>
+                  <p className="text-xs text-slate-500">{BRAND_PARENT_UNIT}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Support Desk
+                  </p>
+                  <p className="flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                    <a href={`mailto:${settings.contactEmail}`} className="hover:underline break-all">
+                      {settings.contactEmail}
+                    </a>
+                  </p>
+                  <p className="flex items-center gap-1.5 tabular-nums">
+                    <Phone className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                    <span>{settings.contactPhone}</span>
+                  </p>
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Registered Office Address
+                  </p>
+                  <p className="flex items-start gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0 mt-0.5" />
+                    <span>{settings.address}</span>
+                  </p>
+                </div>
+                {settings.officeHours && (
+                  <div className="space-y-1 sm:col-span-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Support Hours
+                    </p>
+                    <p className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                      <span>{settings.officeHours}</span>
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </article>
         </div>
       </div>
     </PublicLayout>
@@ -152,15 +443,14 @@ export function SitemapPage() {
         { to: '/blog', label: 'Blog & Insights' },
         { to: '/faq', label: 'Frequently Asked Questions' },
         { to: '/privacy-policy', label: 'Privacy Policy' },
-        { to: '/terms', label: 'Terms and Conditions' },
+        { to: '/terms', label: 'Terms & Conditions' },
         { to: '/refund-policy', label: 'Refund & Returns Policy' },
       ],
     },
     {
       title: 'Accounts & Portals',
       links: [
-        { to: '/login', label: 'Student Login' },
-        { to: '/admin/login', label: 'Admin & Staff Login' },
+        { to: '/login', label: 'Student & Mentor Login' },
         { to: '/register', label: 'Student Registration' },
         { to: '/forgot-password', label: 'Reset Password' },
         { to: '/student/dashboard', label: 'Student Dashboard' },

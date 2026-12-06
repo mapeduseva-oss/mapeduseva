@@ -106,23 +106,17 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
 
           <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
             <div className="flex items-baseline gap-1.5 tabular-nums min-w-0">
-              {course.discountedPrice === 0 ? (
-                <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">Free</span>
-              ) : (
+              <span className="text-lg font-bold text-[#0B1F3A] dark:text-slate-100">
+                {formatINR(course.discountedPrice)}
+              </span>
+              {hasDiscount && (
                 <>
-                  <span className="text-lg font-bold text-[#0B1F3A] dark:text-slate-100">
-                    {formatINR(course.discountedPrice)}
+                  <span className="text-xs text-slate-400 line-through">
+                    {formatINR(course.price)}
                   </span>
-                  {hasDiscount && (
-                    <>
-                      <span className="text-xs text-slate-400 line-through">
-                        {formatINR(course.price)}
-                      </span>
-                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                        {discountPct}% off
-                      </span>
-                    </>
-                  )}
+                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                    {discountPct}% off
+                  </span>
                 </>
               )}
             </div>
@@ -153,7 +147,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
                 onClick={handleBuyNow}
                 className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] hover:shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
               >
-                {enrolled ? 'Continue' : course.discountedPrice === 0 ? 'Enroll Free' : 'Buy Now'}
+                {enrolled ? 'Continue' : 'Buy Now'}
               </button>
             </div>
           </div>

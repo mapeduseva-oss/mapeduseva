@@ -1,19 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, KeyRound, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { ArrowRight, KeyRound, UserPlus, X } from 'lucide-react';
 import { useAuthModal, type AuthModalMode } from '../contexts/AuthModalContext';
 import {
   formatAuthErrorMessage,
   loginWithEmail,
   loginWithGoogle,
-  logoutUser,
   registerWithEmail,
   requestPasswordReset,
 } from '../services/firebaseAuth';
 import { BrandLockup } from './BrandLockup';
-
-const STAFF_ROLES = ['super_admin', 'admin', 'course_manager', 'support_staff', 'instructor'];
 
 export function AuthModal() {
   const { isOpen, mode, setMode, closeAuthModal, redirectTo } = useAuthModal();
@@ -29,12 +26,10 @@ export function AuthModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-  const [nonStaffEmail, setNonStaffEmail] = useState<string | null>(null);
 
   useEffect(() => {
     setError('');
     setSuccessMsg('');
-    setNonStaffEmail(null);
   }, [mode, isOpen]);
 
   useEffect(() => {
@@ -63,15 +58,9 @@ export function AuthModal() {
 
   const handleGoogle = async () => {
     setError('');
-    setNonStaffEmail(null);
     setLoading(true);
     try {
       const prof = await loginWithGoogle();
-      if (mode === 'admin' && !STAFF_ROLES.includes(prof.role)) {
-        setNonStaffEmail(prof.email);
-        setError(`Signed in as ${prof.email} (Student role). Admin privileges are required.`);
-        return;
-      }
       finishAuthNavigation(prof.role);
     } catch (err) {
       setError(formatAuthErrorMessage(err));
@@ -84,7 +73,6 @@ export function AuthModal() {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
-    setNonStaffEmail(null);
 
     if (mode === 'forgot') {
       setLoading(true);
@@ -123,11 +111,6 @@ export function AuthModal() {
     setLoading(true);
     try {
       const prof = await loginWithEmail(email, password);
-      if (mode === 'admin' && !STAFF_ROLES.includes(prof.role)) {
-        setNonStaffEmail(prof.email);
-        setError(`Signed in as ${prof.email} (Student role). Admin privileges are required.`);
-        return;
-      }
       finishAuthNavigation(prof.role);
     } catch (err) {
       setError(formatAuthErrorMessage(err));
@@ -177,8 +160,8 @@ export function AuthModal() {
             <div className="p-6 sm:p-7 space-y-5">
               <BrandLockup size="sm" />
 
-              {/* Translucent segmented portal switcher */}
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800/70 backdrop-blur-sm border border-white/40 dark:border-slate-700/60">
+              {/* Translucent segmented portal switcher (Public: Login & Register only) */}
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800/70 backdrop-blur-sm border border-white/40 dark:border-slate-700/60">
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
@@ -202,18 +185,6 @@ export function AuthModal() {
                   <UserPlus className="w-3.5 h-3.5" />
                   Register
                 </button>
-                <button
-                  type="button"
-                  onClick={() => switchMode('admin')}
-                  className={`py-2 px-2 rounded-lg text-xs font-semibold transition-all duration-200 inline-flex items-center justify-center gap-1 whitespace-nowrap ${
-                    mode === 'admin'
-                      ? 'bg-[#0B1F3A] text-amber-300 shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1F3A] dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-700/40'
-                  }`}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Admin
-                </button>
               </div>
 
               {mode === 'login' && (
@@ -227,7 +198,7 @@ export function AuthModal() {
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                     }`}
                   >
-                    Learner Sign In
+                    Student Login
                   </button>
                   <button
                     type="button"
@@ -250,55 +221,26 @@ export function AuthModal() {
                 >
                   {mode === 'register'
                     ? 'Create Student Account'
-                    : mode === 'admin'
-                    ? 'Admin & Staff Console'
                     : mode === 'forgot'
                     ? 'Reset Password'
                     : loginPersona === 'mentor'
-                    ? 'Mentor Portal Sign In'
-                    : 'Welcome Back'}
+                    ? 'Mentor / Instructor Sign In'
+                    : 'Student Sign In'}
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
                   {mode === 'register'
                     ? 'Enroll in courses, access study notes, and earn verified certificates.'
-                    : mode === 'admin'
-                    ? 'Sign in with an authorized Administrator, Course Manager, or Instructor account.'
                     : mode === 'forgot'
-                    ? 'Enter your email address to receive a Firebase password reset link.'
+                    ? 'Enter your email address to receive your password reset email.'
                     : loginPersona === 'mentor'
-                    ? 'Sign in with your assigned Mentor account to access cohorts and student submissions.'
+                    ? 'Sign in with your assigned Mentor / Instructor account to manage cohorts and student submissions.'
                     : 'Sign in to continue your courses, mock tests, and learning progress.'}
                 </p>
               </div>
 
               {error && (
-                <div className="p-3 rounded-xl bg-red-50/90 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 space-y-2">
+                <div className="p-3 rounded-xl bg-red-50/90 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
                   <p>{error}</p>
-                  {nonStaffEmail && (
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          closeAuthModal();
-                          navigate('/student/dashboard');
-                        }}
-                        className="px-2.5 py-1 rounded-md bg-[#0B1F3A] text-white font-semibold"
-                      >
-                        Student Dashboard
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await logoutUser();
-                          setNonStaffEmail(null);
-                          setError('');
-                        }}
-                        className="px-2.5 py-1 rounded-md border border-red-300 dark:border-red-800 font-semibold"
-                      >
-                        Switch Account
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -316,7 +258,7 @@ export function AuthModal() {
                     onClick={handleGoogle}
                     className="w-full py-2.5 px-4 rounded-xl border border-slate-300/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-950/50 backdrop-blur-sm text-xs sm:text-sm font-semibold text-[#0B1F3A] dark:text-slate-100 hover:bg-white/95 dark:hover:bg-slate-800/80 hover:border-amber-500/60 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
                   >
-                    {mode === 'admin' ? 'Continue with Admin Google Account' : 'Continue with Google'}
+                    Continue with Google
                   </button>
 
                   <div className="relative flex items-center justify-center text-[11px] text-slate-500 dark:text-slate-400">
@@ -372,7 +314,7 @@ export function AuthModal() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder={mode === 'admin' ? 'mapeduseva@gmail.com' : 'learner@example.com'}
+                    placeholder={loginPersona === 'mentor' ? 'mentor@example.com' : 'learner@example.com'}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-300/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-950/70 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
                   />
                 </div>
@@ -442,11 +384,11 @@ export function AuthModal() {
                       ? 'Please wait...'
                       : mode === 'register'
                       ? 'Create Account'
-                      : mode === 'admin'
-                      ? 'Sign In to Admin Console'
                       : mode === 'forgot'
                       ? 'Send Reset Link'
-                      : 'Sign In'}
+                      : loginPersona === 'mentor'
+                      ? 'Sign In as Mentor / Instructor'
+                      : 'Sign In as Student'}
                   </span>
                   {mode !== 'forgot' && <ArrowRight className="w-4 h-4" />}
                 </button>
