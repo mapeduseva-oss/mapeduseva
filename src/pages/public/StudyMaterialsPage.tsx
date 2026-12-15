@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Download, FileText, Lock, Search } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { SeoHead } from '../../components/SeoHead';
@@ -24,7 +25,7 @@ const TYPES = [
 ] as const;
 
 export function StudyMaterialsPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, role, isEmailVerified } = useAuth();
   const { openAuthModal } = useAuthModal();
   const { settings } = useSettings();
   const [materials, setMaterials] = useState<StudyMaterial[]>([]);
@@ -38,7 +39,7 @@ export function StudyMaterialsPage() {
       try {
         const publicMats = await getPublicStudyMaterials();
         let enrolledMats: StudyMaterial[] = [];
-        if (firebaseUser) {
+        if (firebaseUser && (role !== 'student' || isEmailVerified)) {
           const enrollments = await getStudentEnrollments(firebaseUser.uid);
           const courseIds = enrollments.map((e) => e.courseId);
           if (courseIds.length > 0) {
@@ -56,7 +57,7 @@ export function StudyMaterialsPage() {
         setLoading(false);
       }
     })();
-  }, [firebaseUser]);
+  }, [firebaseUser, role, isEmailVerified]);
 
   const filtered = useMemo(() => {
     return materials.filter((m) => {
@@ -170,6 +171,14 @@ export function StudyMaterialsPage() {
                       <Lock className="w-3.5 h-3.5" />
                       Sign in &amp; enroll to unlock
                     </button>
+                  ) : mat.accessType === 'enrolled' && role === 'student' && !isEmailVerified ? (
+                    <Link
+                      to="/student/dashboard"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Verify email to access enrolled material
+                    </Link>
                   ) : mat.downloadable ? (
                     <a
                       href={mat.fileURL}

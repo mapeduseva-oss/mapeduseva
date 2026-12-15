@@ -24,6 +24,8 @@ import {
 } from '../../services/firestoreService';
 import { uploadFileToStorage } from '../../services/storageService';
 import { formatINR } from '../../services/paymentService';
+import { formatCompactNumber } from '../../utils/numberFormat';
+import { formatCourseDate, getEffectiveEnrollmentCloseDate } from '../../utils/courseDates';
 import type { Category, Chapter, Course, Instructor, Lesson } from '../../types/academy';
 
 export function AdminCoursesPage() {
@@ -135,19 +137,19 @@ export function AdminCoursesPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
             <span>
-              Total: <strong className="text-slate-900 dark:text-white">{courses.length}</strong>
+              Total: <strong className="text-slate-900 dark:text-white">{formatCompactNumber(courses.length)}</strong>
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              Published: <strong className="text-emerald-700 dark:text-emerald-400">{publishedCount}</strong>
+              Published: <strong className="text-emerald-700 dark:text-emerald-400">{formatCompactNumber(publishedCount)}</strong>
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              Drafts: <strong className="text-amber-700 dark:text-amber-400">{courses.length - publishedCount}</strong>
+              Drafts: <strong className="text-amber-700 dark:text-amber-400">{formatCompactNumber(courses.length - publishedCount)}</strong>
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              Featured: <strong className="text-[#1D4ED8] dark:text-blue-400">{featuredCount}</strong>
+              Featured: <strong className="text-[#1D4ED8] dark:text-blue-400">{formatCompactNumber(featuredCount)}</strong>
             </span>
           </div>
 
@@ -248,6 +250,16 @@ export function AdminCoursesPage() {
                           {c.level} · {c.duration}
                           {c.accessValidity ? ` · ${c.accessValidity}` : ''}
                         </div>
+                        {(c.startDate || c.endDate || getEffectiveEnrollmentCloseDate(c)) && (
+                          <div className="text-[11px] text-[#1D4ED8] dark:text-blue-400 mt-0.5 tabular-nums">
+                            {c.startDate ? `Start: ${formatCourseDate(c.startDate)}` : ''}
+                            {c.endDate ? ` · End: ${formatCourseDate(c.endDate)}` : ''}
+                            {getEffectiveEnrollmentCloseDate(c)
+                              ? ` · Enroll till: ${formatCourseDate(getEffectiveEnrollmentCloseDate(c))}`
+                              : ''}
+                            {c.isRescheduled ? ' · Rescheduled' : ''}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <div className="font-medium">{c.categoryName || c.categoryId}</div>

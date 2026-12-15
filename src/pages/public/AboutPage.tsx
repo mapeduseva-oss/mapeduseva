@@ -55,6 +55,7 @@ export function AboutPage() {
         canonicalPath="/about"
       />
 
+      <div data-design-section="about">
       {/* Institutional Reference Hero */}
       <section className="bg-[#0B1F3A] text-white border-b-2 border-amber-500/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
@@ -390,6 +391,7 @@ export function AboutPage() {
             </div>
           </div>
         </section>
+      </div>
       </div>
     </PublicLayout>
   );

@@ -15,6 +15,7 @@ import {
 import { formatINR } from '../../services/paymentService';
 import { uploadFileToStorage } from '../../services/storageService';
 import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
+import { formatCompactNumber } from '../../utils/numberFormat';
 import type { PartnerSchoolItem, SchoolFeePayment, TutorialItem } from '../../types/academy';
 
 const TUTORIAL_CATEGORY_PRESETS = [
@@ -45,6 +46,8 @@ export function AdminTutorialsPage() {
   );
   const [price, setPrice] = useState(399);
   const [duration, setDuration] = useState('45 min');
+  const [viewsCount, setViewsCount] = useState(0);
+  const [likesCount, setLikesCount] = useState(0);
   const [mentorName, setMentorName] = useState('Dr. Arvind Raghavan');
   const [mentorAvatarUrl, setMentorAvatarUrl] = useState<string>(GENERATED_ASSETS.instructor);
   const [mentorRole, setMentorRole] = useState('Academic Director');
@@ -80,6 +83,8 @@ export function AdminTutorialsPage() {
     );
     setPrice(399);
     setDuration('45 min');
+    setViewsCount(0);
+    setLikesCount(0);
     setMentorName('Dr. Arvind Raghavan');
     setMentorAvatarUrl(GENERATED_ASSETS.instructor);
     setMentorRole('Academic Director');
@@ -103,6 +108,8 @@ export function AdminTutorialsPage() {
     setVideoUrl(t.videoUrl);
     setPrice(t.price);
     setDuration(t.duration);
+    setViewsCount(t.views ?? 0);
+    setLikesCount(t.likes ?? 0);
     setMentorName(t.mentorName);
     setMentorAvatarUrl(t.mentorAvatarUrl || GENERATED_ASSETS.instructor);
     setMentorRole(t.mentorRole);
@@ -158,8 +165,8 @@ export function AdminTutorialsPage() {
           mentorRole: mentorRole.trim(),
           mentorBio: mentorBio.trim(),
           duration: duration.trim(),
-          views: editing?.views ?? 0,
-          likes: editing?.likes ?? 0,
+          views: Math.max(0, Math.floor(Number(viewsCount) || 0)),
+          likes: Math.max(0, Math.floor(Number(likesCount) || 0)),
           tags: tagsText
             .split(',')
             .map((s) => s.trim())
@@ -278,6 +285,28 @@ export function AdminTutorialsPage() {
                   required
                   value={duration}
                   onChange={(e) => setDuration(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Views Count</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={viewsCount}
+                  onChange={(e) => setViewsCount(Math.max(0, Number(e.target.value)))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Likes Count</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={likesCount}
+                  onChange={(e) => setLikesCount(Math.max(0, Number(e.target.value)))}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
@@ -529,6 +558,7 @@ export function AdminTutorialsPage() {
                   <th className="px-4 py-3 font-semibold">Category</th>
                   <th className="px-4 py-3 font-semibold">Video Source</th>
                   <th className="px-4 py-3 font-semibold">Mentor</th>
+                  <th className="px-4 py-3 font-semibold">Views / Likes</th>
                   <th className="px-4 py-3 font-semibold">Price</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 font-semibold text-right">Actions</th>
@@ -558,6 +588,9 @@ export function AdminTutorialsPage() {
                         </a>
                       </td>
                       <td className="px-4 py-3">{t.mentorName}</td>
+                      <td className="px-4 py-3 tabular-nums text-slate-600 dark:text-slate-300">
+                        {formatCompactNumber(t.views ?? 0)} / {formatCompactNumber(t.likes ?? 0)}
+                      </td>
                       <td className="px-4 py-3 tabular-nums">
                         {t.price === 0 ? 'Free' : formatINR(t.price)}
                       </td>

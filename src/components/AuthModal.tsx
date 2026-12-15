@@ -6,11 +6,12 @@ import { useAuthModal, type AuthModalMode } from '../contexts/AuthModalContext';
 import {
   formatAuthErrorMessage,
   loginWithEmail,
-  loginWithGoogle,
   registerWithEmail,
   requestPasswordReset,
 } from '../services/firebaseAuth';
+import { auth } from '../services/firebase';
 import { BrandLockup } from './BrandLockup';
+import { EmailVerificationGate } from './EmailVerificationGate';
 
 export function AuthModal() {
   const { isOpen, mode, setMode, closeAuthModal, redirectTo } = useAuthModal();
@@ -26,10 +27,12 @@ export function AuthModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
   useEffect(() => {
     setError('');
     setSuccessMsg('');
+    setPendingVerificationEmail(null);
   }, [mode, isOpen]);
 
   useEffect(() => {
@@ -53,19 +56,6 @@ export function AuthModal() {
       navigate('/instructor/dashboard', { replace: true });
     } else {
       navigate('/student/dashboard', { replace: true });
-    }
-  };
-
-  const handleGoogle = async () => {
-    setError('');
-    setLoading(true);
-    try {
-      const prof = await loginWithGoogle();
-      finishAuthNavigation(prof.role);
-    } catch (err) {
-      setError(formatAuthErrorMessage(err));
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -99,7 +89,11 @@ export function AuthModal() {
       setLoading(true);
       try {
         const prof = await registerWithEmail({ fullName, email, mobile, password });
-        finishAuthNavigation(prof.role);
+        if (!auth.currentUser?.emailVerified) {
+          setPendingVerificationEmail(prof.email || email.trim());
+        } else {
+          finishAuthNavigation(prof.role);
+        }
       } catch (err) {
         setError(formatAuthErrorMessage(err));
       } finally {
@@ -111,7 +105,11 @@ export function AuthModal() {
     setLoading(true);
     try {
       const prof = await loginWithEmail(email, password);
-      finishAuthNavigation(prof.role);
+      if (prof.role === 'student' && !auth.currentUser?.emailVerified) {
+        setPendingVerificationEmail(prof.email || email.trim());
+      } else {
+        finishAuthNavigation(prof.role);
+      }
     } catch (err) {
       setError(formatAuthErrorMessage(err));
     } finally {
@@ -160,114 +158,106 @@ export function AuthModal() {
             <div className="p-6 sm:p-7 space-y-5">
               <BrandLockup size="sm" />
 
-              {/* Translucent segmented portal switcher (Public: Login & Register only) */}
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800/70 backdrop-blur-sm border border-white/40 dark:border-slate-700/60">
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className={`py-2 px-2 rounded-lg text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
-                    mode === 'login'
-                      ? 'bg-white/95 dark:bg-slate-950/90 text-[#0B1F3A] dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1F3A] dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-700/40'
-                  }`}
-                >
-                  Login
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchMode('register')}
-                  className={`py-2 px-2 rounded-lg text-xs font-semibold transition-all duration-200 inline-flex items-center justify-center gap-1 whitespace-nowrap ${
-                    mode === 'register'
-                      ? 'bg-white/95 dark:bg-slate-950/90 text-[#0B1F3A] dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1F3A] dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-700/40'
-                  }`}
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Register
-                </button>
-              </div>
-
-              {mode === 'login' && (
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
-                  <button
-                    type="button"
-                    onClick={() => setLoginPersona('learner')}
-                    className={`py-1.5 rounded-md text-[11px] font-semibold transition-colors ${
-                      loginPersona === 'learner'
-                        ? 'bg-white dark:bg-slate-900 text-[#0B1F3A] dark:text-white shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    Student Login
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLoginPersona('mentor')}
-                    className={`py-1.5 rounded-md text-[11px] font-semibold transition-colors ${
-                      loginPersona === 'mentor'
-                        ? 'bg-white dark:bg-slate-900 text-[#1D4ED8] dark:text-blue-400 shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    Mentor / Instructor
-                  </button>
-                </div>
-              )}
-
-              <div className="space-y-1">
-                <h2
-                  id="auth-popup-title"
-                  className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display"
-                >
-                  {mode === 'register'
-                    ? 'Create Student Account'
-                    : mode === 'forgot'
-                    ? 'Reset Password'
-                    : loginPersona === 'mentor'
-                    ? 'Mentor / Instructor Sign In'
-                    : 'Student Sign In'}
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  {mode === 'register'
-                    ? 'Enroll in courses, access study notes, and earn verified certificates.'
-                    : mode === 'forgot'
-                    ? 'Enter your email address to receive your password reset email.'
-                    : loginPersona === 'mentor'
-                    ? 'Sign in with your assigned Mentor / Instructor account to manage cohorts and student submissions.'
-                    : 'Sign in to continue your courses, mock tests, and learning progress.'}
-                </p>
-              </div>
-
-              {error && (
-                <div className="p-3 rounded-xl bg-red-50/90 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
-                  <p>{error}</p>
-                </div>
-              )}
-
-              {successMsg && (
-                <div className="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300">
-                  {successMsg}
-                </div>
-              )}
-
-              {mode !== 'forgot' && (
+              {pendingVerificationEmail ? (
+                <EmailVerificationGate
+                  email={pendingVerificationEmail}
+                  onVerified={() => {
+                    setPendingVerificationEmail(null);
+                    finishAuthNavigation('student');
+                  }}
+                  onSignOut={() => setPendingVerificationEmail(null)}
+                />
+              ) : (
                 <>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={handleGoogle}
-                    className="w-full py-2.5 px-4 rounded-xl border border-slate-300/80 dark:border-slate-700/80 bg-white/60 dark:bg-slate-950/50 backdrop-blur-sm text-xs sm:text-sm font-semibold text-[#0B1F3A] dark:text-slate-100 hover:bg-white/95 dark:hover:bg-slate-800/80 hover:border-amber-500/60 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
-                  >
-                    Continue with Google
-                  </button>
-
-                  <div className="relative flex items-center justify-center text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="border-t border-slate-300/70 dark:border-slate-700/70 w-full" />
-                    <span className="px-3 shrink-0">or continue with email</span>
-                    <span className="border-t border-slate-300/70 dark:border-slate-700/70 w-full" />
+                  {/* Translucent segmented portal switcher (Public: Login & Register only) */}
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800/70 backdrop-blur-sm border border-white/40 dark:border-slate-700/60">
+                    <button
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      className={`py-2 px-2 rounded-lg text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
+                        mode === 'login'
+                          ? 'bg-white/95 dark:bg-slate-950/90 text-[#0B1F3A] dark:text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1F3A] dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-700/40'
+                      }`}
+                    >
+                      Login
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchMode('register')}
+                      className={`py-2 px-2 rounded-lg text-xs font-semibold transition-all duration-200 inline-flex items-center justify-center gap-1 whitespace-nowrap ${
+                        mode === 'register'
+                          ? 'bg-white/95 dark:bg-slate-950/90 text-[#0B1F3A] dark:text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1F3A] dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-700/40'
+                      }`}
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      Register
+                    </button>
                   </div>
-                </>
-              )}
+
+                  {mode === 'login' && (
+                    <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                      <button
+                        type="button"
+                        onClick={() => setLoginPersona('learner')}
+                        className={`py-1.5 rounded-md text-[11px] font-semibold transition-colors ${
+                          loginPersona === 'learner'
+                            ? 'bg-white dark:bg-slate-900 text-[#0B1F3A] dark:text-white shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        Student Login
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLoginPersona('mentor')}
+                        className={`py-1.5 rounded-md text-[11px] font-semibold transition-colors ${
+                          loginPersona === 'mentor'
+                            ? 'bg-white dark:bg-slate-900 text-[#1D4ED8] dark:text-blue-400 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        Mentor / Instructor
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <h2
+                      id="auth-popup-title"
+                      className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display"
+                    >
+                      {mode === 'register'
+                        ? 'Create Student Account'
+                        : mode === 'forgot'
+                        ? 'Reset Password'
+                        : loginPersona === 'mentor'
+                        ? 'Mentor / Instructor Sign In'
+                        : 'Student Sign In'}
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {mode === 'register'
+                        ? 'Enroll in courses, access study notes, and earn verified certificates.'
+                        : mode === 'forgot'
+                        ? 'Enter your email address to receive your password reset email.'
+                        : loginPersona === 'mentor'
+                        ? 'Sign in with your assigned Mentor / Instructor account to manage cohorts and student submissions.'
+                        : 'Sign in to continue your courses, mock tests, and learning progress.'}
+                    </p>
+                  </div>
+
+                  {error && (
+                    <div className="p-3 rounded-xl bg-red-50/90 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                      <p>{error}</p>
+                    </div>
+                  )}
+
+                  {successMsg && (
+                    <div className="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300">
+                      {successMsg}
+                    </div>
+                  )}
 
               <form onSubmit={handleEmailSubmit} className="space-y-3.5">
                 {mode === 'register' && (
@@ -414,6 +404,8 @@ export function AuthModal() {
                     Open Reset Portal
                   </button>
                 </div>
+              )}
+                </>
               )}
             </div>
           </motion.div>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, CheckCircle2, Clock, Eye, Heart, Play, User } from 'lucide-react';
 import { formatINR } from '../services/paymentService';
+import { formatCompactNumber } from '../utils/numberFormat';
 import type { TutorialItem } from '../types/academy';
 
 interface TutorialCardProps {
@@ -105,11 +106,11 @@ export const TutorialCard: React.FC<TutorialCardProps> = ({ tutorial }) => {
           <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
             <span className="inline-flex items-center gap-1">
               <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              {tutorial.views.toLocaleString('en-IN')}
+              {formatCompactNumber(tutorial.views)}
             </span>
             <span className="inline-flex items-center gap-1">
               <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-              {tutorial.likes.toLocaleString('en-IN')}
+              {formatCompactNumber(tutorial.likes)}
             </span>
           </div>
 

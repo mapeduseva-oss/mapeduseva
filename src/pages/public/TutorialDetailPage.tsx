@@ -11,7 +11,6 @@ import {
   FileText,
   Globe,
   Heart,
-  Share2,
   ShoppingCart,
   User,
   Wrench,
@@ -25,6 +24,7 @@ import { getTutorialByIdOrSlug, logUserActivity } from '../../services/firestore
 import { useAuth } from '../../contexts/AuthContext';
 import { formatINR } from '../../services/paymentService';
 import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
+import { formatCompactNumber } from '../../utils/numberFormat';
 import type { TutorialItem, TutorialResource } from '../../types/academy';
 
 function ResourceIcon({ type }: { type: TutorialResource['type'] }) {
@@ -114,9 +114,6 @@ export function TutorialDetailPage() {
   const normalizedVideoUrl = normalizeVideoInputUrl(tutorial.videoUrl);
   const videoEmbed = getVideoEmbedInfo(normalizedVideoUrl);
   const embedUrl = videoEmbed.embedUrl;
-  const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
-  const encodedUrl = encodeURIComponent(shareUrl);
-  const encodedTitle = encodeURIComponent(`${tutorial.title} — ${settings.siteName}`);
 
   const handleAddToCart = async () => {
     await addTutorialToCart(tutorial);
@@ -174,7 +171,7 @@ export function TutorialDetailPage() {
             </span>
             <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Eye className="w-3.5 h-3.5 text-blue-300" />
-              {tutorial.views.toLocaleString('en-IN')} views
+              {formatCompactNumber(tutorial.views)} views
             </span>
           </div>
         </div>
@@ -203,37 +200,13 @@ export function TutorialDetailPage() {
                   className="w-full h-full object-contain"
                 />
               ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center text-white">
+                <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center text-white">
                   <p className="text-sm font-semibold">
                     This video URL cannot be embedded directly inside the player.
                   </p>
-                  {normalizedVideoUrl && (
-                    <a
-                      href={normalizedVideoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-400 text-[#0B1F3A] text-xs font-bold hover:bg-amber-300"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Watch Video Externally
-                    </a>
-                  )}
                 </div>
               )}
             </div>
-            {normalizedVideoUrl && (
-              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
-                <span>Source: {videoEmbed.label}</span>
-                <a
-                  href={normalizedVideoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#1D4ED8] dark:text-blue-400 hover:underline font-medium"
-                >
-                  Open original video <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
@@ -252,7 +225,7 @@ export function TutorialDetailPage() {
               }`}
             >
               <Heart className={`w-3.5 h-3.5 ${liked ? 'fill-current text-rose-600' : ''}`} />
-              <span>{(tutorial.likes + (liked ? 1 : 0)).toLocaleString('en-IN')} Likes</span>
+              <span>{formatCompactNumber(tutorial.likes + (liked ? 1 : 0))} Likes</span>
             </button>
           </div>
 
@@ -351,7 +324,7 @@ export function TutorialDetailPage() {
           </section>
         </div>
 
-        {/* Right Sidebar: Purchase & Share */}
+        {/* Right Sidebar: Purchase */}
         <aside className="lg:col-span-4 space-y-6">
           <div className="sticky top-24 space-y-6">
             <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-5">
@@ -400,47 +373,6 @@ export function TutorialDetailPage() {
                   GST invoice available on checkout
                 </li>
               </ul>
-            </div>
-
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-3">
-              <p className="text-xs font-bold text-[#0B1F3A] dark:text-white flex items-center gap-1.5">
-                <Share2 className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                Share Tutorial
-              </p>
-              <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
-                <a
-                  href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-center hover:border-[#1D4ED8]"
-                >
-                  LinkedIn
-                </a>
-                <a
-                  href={`https://twitter.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-center hover:border-[#1D4ED8]"
-                >
-                  X (Twitter)
-                </a>
-                <a
-                  href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-center hover:border-[#1D4ED8]"
-                >
-                  Facebook
-                </a>
-                <a
-                  href={`https://wa.me/?text=${encodedTitle}%20${encodedUrl}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-center hover:border-[#1D4ED8]"
-                >
-                  WhatsApp
-                </a>
-              </div>
             </div>
           </div>
         </aside>

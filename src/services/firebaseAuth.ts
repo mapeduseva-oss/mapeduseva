@@ -350,6 +350,15 @@ export async function loginWithEmail(email: string, password: string): Promise<U
 
 export async function resendVerificationEmail(): Promise<void> {
   if (!auth.currentUser) throw new Error('No authenticated session.');
+  try {
+    const continueUrl = getActionContinueUrl('/reset-password');
+    if (continueUrl) {
+      await sendEmailVerification(auth.currentUser, { url: continueUrl, handleCodeInApp: false });
+      return;
+    }
+  } catch {
+    // Fallback to default verification dispatch if continueUrl fails validation
+  }
   await sendEmailVerification(auth.currentUser);
 }
 
@@ -501,7 +510,7 @@ export function formatAuthErrorMessage(error: unknown): string {
   const code = (error as { code?: string })?.code || '';
   switch (code) {
     case 'auth/operation-not-allowed':
-      return 'Email/Password sign-in is not enabled yet. Please use Google Sign-In or contact support.';
+      return 'Email/Password sign-in is not enabled yet. Please contact support.';
     case 'auth/email-already-in-use':
       return 'An account with this email address already exists. Please sign in instead.';
     case 'auth/invalid-credential':

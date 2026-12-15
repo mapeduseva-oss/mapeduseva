@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Award, BookOpen, Calendar, CheckCircle2, Clock, Download, FileCheck, ShoppingCart, Star, X } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
 import { formatINR } from '../services/paymentService';
+import { formatCourseDate, getEffectiveEnrollmentCloseDate } from '../utils/courseDates';
 import type { Course } from '../types/academy';
 
 interface CourseQuickViewModalProps {
@@ -149,11 +150,44 @@ export function CourseQuickViewModal({
                 )}
               </p>
 
-              {course.batchSchedule && (
-                <p className="text-xs text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                  <span>{course.batchSchedule}</span>
-                </p>
+              {(course.batchSchedule ||
+                course.startDate ||
+                course.endDate ||
+                course.enrollmentOpenDate ||
+                getEffectiveEnrollmentCloseDate(course)) && (
+                <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300 pt-0.5">
+                  {course.batchSchedule && (
+                    <p className="inline-flex items-center gap-1.5 mr-3">
+                      <Calendar className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                      <span>{course.batchSchedule}</span>
+                    </p>
+                  )}
+                  {(course.startDate || course.endDate) && (
+                    <p className="tabular-nums">
+                      Course Dates:{' '}
+                      <strong>
+                        {course.startDate ? formatCourseDate(course.startDate) : 'TBA'}
+                        {course.endDate ? ` – ${formatCourseDate(course.endDate)}` : ''}
+                      </strong>
+                      {course.isRescheduled && (
+                        <span className="ml-2 text-amber-700 dark:text-amber-400 font-semibold">
+                          (Rescheduled)
+                        </span>
+                      )}
+                    </p>
+                  )}
+                  {(course.enrollmentOpenDate || getEffectiveEnrollmentCloseDate(course)) && (
+                    <p className="tabular-nums text-amber-700 dark:text-amber-400 font-medium">
+                      Admissions:{' '}
+                      {course.enrollmentOpenDate
+                        ? `Opens ${formatCourseDate(course.enrollmentOpenDate)}`
+                        : 'Open'}
+                      {getEffectiveEnrollmentCloseDate(course)
+                        ? ` · Closes ${formatCourseDate(getEffectiveEnrollmentCloseDate(course))}`
+                        : ''}
+                    </p>
+                  )}
+                </div>
               )}
 
               <div className="flex items-baseline gap-2.5 pt-1 tabular-nums">

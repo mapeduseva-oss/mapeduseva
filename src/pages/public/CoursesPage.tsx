@@ -7,6 +7,7 @@ import { BundleCard } from '../../components/BundleCard';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
+import { formatCompactNumber } from '../../utils/numberFormat';
 import { BRAND_PARENT_UNIT, DEMO_CATEGORIES, DEMO_COURSES, DEMO_INSTRUCTORS } from '../../data/demoSeedData';
 import {
   getActiveCategories,
@@ -151,16 +152,16 @@ export function CoursesPage() {
             <p className="text-sm text-slate-300 max-w-2xl">
               {isDemoPreview
                 ? 'Showing sample demonstration catalog until live courses are published.'
-                : `Browse ${courses.length} published programs across technical, academic, and competitive tracks.`}
+                : `Browse ${formatCompactNumber(courses.length)} published programs across technical, academic, and competitive tracks.`}
             </p>
           </div>
           <div className="text-xs font-semibold text-amber-300 tabular-nums">
-            Showing {filtered.length} {filtered.length === 1 ? 'course' : 'courses'}
+            Showing {formatCompactNumber(filtered.length)} {filtered.length === 1 ? 'course' : 'courses'}
           </div>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      <div data-design-section="courses" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
         {/* Frosted Filter Console */}
         <div className="bg-slate-50/85 dark:bg-slate-900/75 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xs">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">

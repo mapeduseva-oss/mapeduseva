@@ -28,6 +28,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
 import { useCart } from '../../contexts/CartContext';
 import { useSettings } from '../../contexts/SettingsContext';
+import { formatCompactNumber } from '../../utils/numberFormat';
+import {
+  formatCourseDate,
+  getEffectiveEnrollmentCloseDate,
+  getEnrollmentWindowInfo,
+} from '../../utils/courseDates';
 import {
   BRAND_LOGO_PATH,
   BRAND_PARENT_UNIT,
@@ -328,7 +334,7 @@ export function CourseDetailPage() {
               {course.maxSeats !== undefined && course.maxSeats > 0 && (
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-amber-300" />
-                  Batch Cap: {course.maxSeats} Seats
+                  Batch Cap: {formatCompactNumber(course.maxSeats)} Seats
                 </span>
               )}
               {course.certificateEnabled && (
@@ -339,16 +345,41 @@ export function CourseDetailPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1">
               <p className="text-sm text-slate-300">
                 Led by <strong className="text-white">{course.instructorName || instructor?.name}</strong>
               </p>
-              {course.enrollmentDeadline && (
+              {(course.startDate || course.endDate) && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-blue-200 tabular-nums">
+                  <Calendar className="w-3.5 h-3.5 text-amber-300" />
+                  Course Dates:{' '}
+                  <strong className="text-white">
+                    {course.startDate ? formatCourseDate(course.startDate) : 'TBA'}
+                    {course.endDate ? ` – ${formatCourseDate(course.endDate)}` : ''}
+                  </strong>
+                </span>
+              )}
+              {(course.enrollmentOpenDate || getEffectiveEnrollmentCloseDate(course)) && (
                 <span className="text-xs text-amber-300 tabular-nums">
-                  Admissions close: {course.enrollmentDeadline}
+                  Enrollment Window:{' '}
+                  {course.enrollmentOpenDate
+                    ? `Opens ${formatCourseDate(course.enrollmentOpenDate)}`
+                    : 'Open'}
+                  {getEffectiveEnrollmentCloseDate(course)
+                    ? ` · Closes ${formatCourseDate(getEffectiveEnrollmentCloseDate(course))}`
+                    : ''}
+                  {` (${getEnrollmentWindowInfo(course).label})`}
                 </span>
               )}
             </div>
+
+            {course.isRescheduled && (
+              <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-400/40 text-xs text-amber-200">
+                <strong className="text-amber-300">Schedule Updated (Rescheduled):</strong>{' '}
+                {course.rescheduleNote ||
+                  'Course dates have been updated by the administration. Please review the latest start, end, and enrollment dates above.'}
+              </div>
+            )}
 
             {(course.promoVideoUrl || course.brochureUrl) && (
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -597,7 +628,7 @@ export function CourseDetailPage() {
           {/* Reviews */}
           <section className="space-y-5 pt-4 border-t border-slate-200 dark:border-slate-800">
             <h2 className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display">
-              Student Reviews ({reviews.length})
+              Student Reviews ({formatCompactNumber(reviews.length)})
             </h2>
 
             {firebaseUser && (

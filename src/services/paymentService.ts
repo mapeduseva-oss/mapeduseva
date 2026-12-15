@@ -1,4 +1,5 @@
 import { auth } from './firebase';
+import { formatCompactCurrencyINR } from '../utils/numberFormat';
 
 export interface ServerGatewayReadiness {
   razorpay: { configured: boolean; keyId?: string | null };
@@ -58,12 +59,8 @@ export interface EnkashCreateOrderResponse {
   gatewayOrderId: string;
 }
 
-export function formatINR(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(amount);
+export function formatINR(amount: number, options?: { exact?: boolean }): string {
+  return formatCompactCurrencyINR(amount, options);
 }
 
 export interface GstCalculationResult {

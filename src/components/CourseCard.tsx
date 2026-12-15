@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Award, BookOpen, Eye, ShoppingCart, Star } from 'lucide-react';
+import { Award, BookOpen, Calendar, Eye, ShoppingCart, Star } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
 import { formatINR } from '../services/paymentService';
+import { formatCompactNumber } from '../utils/numberFormat';
+import { formatCourseDate, getEffectiveEnrollmentCloseDate } from '../utils/courseDates';
 import { CourseQuickViewModal } from './CourseQuickViewModal';
 import type { Course } from '../types/academy';
 
@@ -83,6 +85,28 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
             {course.shortDescription}
           </p>
 
+          {(course.startDate || course.endDate || getEffectiveEnrollmentCloseDate(course)) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5 tabular-nums">
+              {(course.startDate || course.endDate) && (
+                <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+                  <Calendar className="w-3 h-3 text-[#1D4ED8] shrink-0" />
+                  {course.startDate ? formatCourseDate(course.startDate) : 'TBA'}
+                  {course.endDate ? ` – ${formatCourseDate(course.endDate)}` : ''}
+                </span>
+              )}
+              {getEffectiveEnrollmentCloseDate(course) && (
+                <span className="text-amber-700 dark:text-amber-400 font-medium">
+                  Enroll by {formatCourseDate(getEffectiveEnrollmentCloseDate(course))}
+                </span>
+              )}
+              {course.isRescheduled && (
+                <span className="font-semibold text-amber-700 dark:text-amber-400">
+                  Rescheduled
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1">
             <span className="truncate font-medium text-slate-700 dark:text-slate-300">
               {course.instructorName || 'Faculty Instructor'}
@@ -92,7 +116,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
                 <Star className="w-3.5 h-3.5 fill-current" />
                 {(course.rating ?? 4.8).toFixed(1)}
                 {(course.reviewCount ?? 0) > 0 && (
-                  <span className="text-slate-400">({course.reviewCount})</span>
+                  <span className="text-slate-400">({formatCompactNumber(course.reviewCount ?? 0)})</span>
                 )}
               </span>
               {course.certificateEnabled && (

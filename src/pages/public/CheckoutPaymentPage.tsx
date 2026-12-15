@@ -18,6 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
+import { EmailVerificationGate } from '../../components/EmailVerificationGate';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
@@ -142,7 +143,7 @@ function ModeIcon({ id }: { id: PaymentModeId }) {
 }
 
 export function CheckoutPaymentPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, role, isEmailVerified } = useAuth();
   const { openAuthModal } = useAuthModal();
   const { items, clearCart } = useCart();
   const { settings } = useSettings();
@@ -282,6 +283,29 @@ export function CheckoutPaymentPage() {
     );
   }
 
+  if (firebaseUser && role === 'student' && !isEmailVerified) {
+    return (
+      <PublicLayout>
+        <SeoHead
+          title={`Verify Email to Complete Payment | ${settings.siteName}`}
+          description="Email verification is required before completing course payment."
+          canonicalPath="/checkout/payment"
+          noIndex
+        />
+        <div className="max-w-md mx-auto px-4 py-14">
+          <div className="p-7 rounded-2xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 shadow-lg space-y-5">
+            <EmailVerificationGate email={firebaseUser.email} />
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
+              <Link to="/checkout" className="text-xs font-semibold text-[#1D4ED8] hover:underline">
+                Return to Checkout
+              </Link>
+            </div>
+          </div>
+        </div>
+      </PublicLayout>
+    );
+  }
+
   const subtotal = items.reduce((sum, i) => sum + i.discountedPrice, 0);
   const discount = draft.discount || 0;
   const discountedBase = Math.max(0, subtotal - discount);
@@ -344,6 +368,11 @@ export function CheckoutPaymentPage() {
 
     if (!firebaseUser) {
       openAuthModal('login', '/checkout/payment');
+      return;
+    }
+
+    if (role === 'student' && !isEmailVerified) {
+      setError('Please verify your email address before completing payment.');
       return;
     }
 

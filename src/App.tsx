@@ -52,6 +52,7 @@ import { ResetPasswordPage } from './pages/public/ResetPasswordPage';
 import { AuthModalProvider } from './contexts/AuthModalContext';
 import { AuthModal } from './components/AuthModal';
 import { PopupBannerModal } from './components/PopupBannerModal';
+import { DesignStyleInjector } from './components/DesignStyleInjector';
 
 // Student Portal Pages
 import { StudentDashboardPage } from './pages/student/StudentDashboardPage';
@@ -107,6 +108,8 @@ import {
   AdminSchoolFeesPage,
   AdminTutorialsPage,
 } from './pages/admin/AdminTutorialsAndFeesPages';
+import { AdminDesignStudioPage } from './pages/admin/AdminDesignStudioPage';
+import { AdminCourseDatesPage } from './pages/admin/AdminCourseDatesPage';
 
 // Instructor Portal Pages
 import {
@@ -200,6 +203,7 @@ export default function App() {
 
               <RouterComponent {...routerProps}>
                 <FirebaseActionHandler />
+                <DesignStyleInjector />
                 <AuthModalProvider>
                   <PopupBannerModal />
                   <AuthModal />
@@ -377,6 +381,14 @@ export default function App() {
                     }
                   />
                   <Route
+                    path="/admin/course-dates"
+                    element={
+                      <ProtectedAdminRoute allowedRoles={['super_admin', 'admin', 'course_manager']}>
+                        <AdminCourseDatesPage />
+                      </ProtectedAdminRoute>
+                    }
+                  />
+                  <Route
                     path="/admin/bundles"
                     element={
                       <ProtectedAdminRoute allowedRoles={['super_admin', 'admin', 'course_manager']}>
@@ -541,6 +553,14 @@ export default function App() {
                     element={
                       <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
                         <AdminCmsPage section="homepage" />
+                      </ProtectedAdminRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/design"
+                    element={
+                      <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
+                        <AdminDesignStudioPage />
                       </ProtectedAdminRoute>
                     }
                   />

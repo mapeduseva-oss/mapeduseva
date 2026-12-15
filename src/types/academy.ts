@@ -115,6 +115,12 @@ export interface Course {
   accessValidity?: string;
   maxSeats?: number;
   enrollmentDeadline?: string;
+  startDate?: string;
+  endDate?: string;
+  enrollmentOpenDate?: string;
+  enrollmentCloseDate?: string;
+  rescheduleNote?: string;
+  isRescheduled?: boolean;
   duration: string;
   language: string;
   learningObjectives?: string[];
@@ -669,6 +675,44 @@ export interface EmailLogItem {
   createdAt: any;
 }
 
+export interface NumberFormattingConfig {
+  enabled: boolean;
+  threshold: number;
+  decimals: number;
+  trimTrailingZeros: boolean;
+  uppercaseSuffix: boolean;
+  applyToPrices: boolean;
+  applyToCounts: boolean;
+}
+
+export type WebsiteSegmentKey =
+  | 'global'
+  | 'header'
+  | 'hero'
+  | 'stats'
+  | 'courses'
+  | 'tutorials'
+  | 'whyChoose'
+  | 'learningJourney'
+  | 'testimonials'
+  | 'about'
+  | 'footer';
+
+export interface SectionDesignStyle {
+  fontFamily?: string;
+  fontSizePx?: number;
+  fontWeight?: '400' | '500' | '600' | '700' | '800' | '';
+  textColor?: string;
+  backgroundColor?: string;
+  textAlign?: 'left' | 'center' | 'right' | 'justify' | '';
+}
+
+export interface WebsiteDesignSettings {
+  accentColor?: string;
+  borderRadiusPx?: number;
+  segments: Partial<Record<WebsiteSegmentKey, SectionDesignStyle>>;
+}
+
 export interface WebsiteSettings {
   settingsId: string;
   siteName: string;
@@ -764,6 +808,8 @@ export interface WebsiteSettings {
     signerTitle: string;
     minCompletionPercent: number;
   };
+  numberFormatting?: NumberFormattingConfig;
+  designSettings?: WebsiteDesignSettings;
   maintenanceMode: boolean;
   updatedAt: any;
 }

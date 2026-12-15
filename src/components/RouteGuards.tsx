@@ -4,6 +4,8 @@ import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { logoutUser } from '../services/firebaseAuth';
 import type { UserRole } from '../types/academy';
+import { BrandLockup } from './BrandLockup';
+import { EmailVerificationGate } from './EmailVerificationGate';
 
 function AuthLoadingScreen() {
   return (
@@ -17,7 +19,7 @@ function AuthLoadingScreen() {
 }
 
 export function ProtectedStudentRoute({ children }: { children: React.ReactNode }) {
-  const { firebaseUser, profile, authReady } = useAuth();
+  const { firebaseUser, profile, role, isEmailVerified, authReady } = useAuth();
   const location = useLocation();
 
   if (!authReady) return <AuthLoadingScreen />;
@@ -35,6 +37,21 @@ export function ProtectedStudentRoute({ children }: { children: React.ReactNode 
           <p className="text-sm text-slate-600 dark:text-slate-300">
             Your account access has been paused by an administrator. Contact support for assistance.
           </p>
+        </div>
+      </div>
+    );
+  }
+  if (role === 'student' && !isEmailVerified) {
+    return (
+      <div className="min-h-[75vh] academy-hero-surface academy-grid-pattern flex items-center justify-center px-4 py-12">
+        <div className="max-w-md w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-2xl border border-slate-200 dark:border-slate-800 rounded-2xl p-7 shadow-xl space-y-5">
+          <BrandLockup size="sm" />
+          <EmailVerificationGate email={firebaseUser.email} />
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
+            <Link to="/" className="text-xs text-[#1D4ED8] hover:underline">
+              Return to Homepage
+            </Link>
+          </div>
         </div>
       </div>
     );

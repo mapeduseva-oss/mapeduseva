@@ -21,6 +21,7 @@ import {
 } from '../../services/firestoreService';
 import { resendVerificationEmail } from '../../services/firebaseAuth';
 import { formatINR } from '../../services/paymentService';
+import { formatCompactNumber } from '../../utils/numberFormat';
 import type { Assignment, Certificate, Enrollment, Order, Submission } from '../../types/academy';
 
 export function StudentDashboardPage() {
@@ -182,22 +183,22 @@ export function StudentDashboardPage() {
               <BookOpen className="w-4 h-4 text-[#1D4ED8]" />
             </div>
             <p className="text-2xl font-bold text-[#0B1F3A] dark:text-white mt-2 tabular-nums">
-              {loading ? '—' : enrollments.length}
+              {loading ? '—' : formatCompactNumber(enrollments.length)}
             </p>
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium">
               <span>Completed Courses</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             </div>
             <p className="text-2xl font-bold text-[#0B1F3A] dark:text-white mt-2 tabular-nums">
-              {loading ? '—' : completedCourses}
+              {loading ? '—' : formatCompactNumber(completedCourses)}
             </p>
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium">
               <span>Overall Progress</span>
               <Clock className="w-4 h-4 text-amber-500" />
             </div>
@@ -207,12 +208,12 @@ export function StudentDashboardPage() {
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium">
               <span>Certificates Earned</span>
               <Award className="w-4 h-4 text-amber-500" />
             </div>
             <p className="text-2xl font-bold text-[#0B1F3A] dark:text-white mt-2 tabular-nums">
-              {loading ? '—' : certificates.filter((c) => c.status === 'issued').length}
+              {loading ? '—' : formatCompactNumber(certificates.filter((c) => c.status === 'issued').length)}
             </p>
           </div>
         </div>

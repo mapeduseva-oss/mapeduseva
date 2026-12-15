@@ -12,6 +12,7 @@ import {
   toggleWishlistItem,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
+import { formatCourseDate } from '../../utils/courseDates';
 import type { Course, Enrollment } from '../../types/academy';
 
 export function StudentMyCoursesPage() {
@@ -86,6 +87,17 @@ export function StudentMyCoursesPage() {
                     <h3 className="text-base font-bold text-slate-900 dark:text-white line-clamp-2">
                       {enr.courseTitle || course?.title || enr.courseId}
                     </h3>
+                    {(course?.startDate || course?.endDate) && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        Dates: {course.startDate ? formatCourseDate(course.startDate) : 'TBA'}
+                        {course.endDate ? ` – ${formatCourseDate(course.endDate)}` : ''}
+                        {course.isRescheduled && (
+                          <span className="ml-1.5 font-semibold text-amber-600 dark:text-amber-400">
+                            (Rescheduled)
+                          </span>
+                        )}
+                      </p>
+                    )}
                     <div className="pt-2 space-y-1.5">
                       <div className="flex items-center justify-between text-xs text-slate-500">
                         <span>Course Progress</span>

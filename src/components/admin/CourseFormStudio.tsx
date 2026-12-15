@@ -124,7 +124,14 @@ export function CourseFormStudio({
   const [batchSchedule, setBatchSchedule] = useState(seed?.batchSchedule || '');
   const [accessValidity, setAccessValidity] = useState(seed?.accessValidity || 'Lifetime Access');
   const [maxSeats, setMaxSeats] = useState<number>(seed?.maxSeats ?? 0);
-  const [enrollmentDeadline, setEnrollmentDeadline] = useState(seed?.enrollmentDeadline || '');
+  const [startDate, setStartDate] = useState(seed?.startDate || '');
+  const [endDate, setEndDate] = useState(seed?.endDate || '');
+  const [enrollmentOpenDate, setEnrollmentOpenDate] = useState(seed?.enrollmentOpenDate || '');
+  const [enrollmentCloseDate, setEnrollmentCloseDate] = useState(
+    seed?.enrollmentCloseDate || seed?.enrollmentDeadline || ''
+  );
+  const [isRescheduled, setIsRescheduled] = useState<boolean>(Boolean(seed?.isRescheduled));
+  const [rescheduleNote, setRescheduleNote] = useState(seed?.rescheduleNote || '');
 
   // Step 3: Outcomes, Requirements, Target Audience, FAQs, Quick Chapters
   const [learningObjectives, setLearningObjectives] = useState<string[]>(
@@ -356,7 +363,13 @@ export function CourseFormStudio({
         batchSchedule: batchSchedule.trim().slice(0, 160),
         accessValidity: accessValidity.trim().slice(0, 80),
         maxSeats: Math.max(0, Number(maxSeats) || 0),
-        enrollmentDeadline: enrollmentDeadline.trim().slice(0, 40),
+        enrollmentDeadline: enrollmentCloseDate.trim().slice(0, 40),
+        startDate: startDate.trim().slice(0, 40),
+        endDate: endDate.trim().slice(0, 40),
+        enrollmentOpenDate: enrollmentOpenDate.trim().slice(0, 40),
+        enrollmentCloseDate: enrollmentCloseDate.trim().slice(0, 40),
+        isRescheduled,
+        rescheduleNote: isRescheduled ? rescheduleNote.trim().slice(0, 300) : '',
         duration: duration.trim().slice(0, 60),
         language: language.trim().slice(0, 60),
         learningObjectives: cleanObjectives,
@@ -1003,14 +1016,68 @@ export function CourseFormStudio({
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1">Enrollment Closing Date (Optional)</label>
+                  <label className="block font-semibold mb-1">Course Start Date</label>
                   <input
                     type="date"
                     maxLength={40}
-                    value={enrollmentDeadline}
-                    onChange={(e) => setEnrollmentDeadline(e.target.value)}
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Course End Date</label>
+                  <input
+                    type="date"
+                    maxLength={40}
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Enrollment Opening Date</label>
+                  <input
+                    type="date"
+                    maxLength={40}
+                    value={enrollmentOpenDate}
+                    onChange={(e) => setEnrollmentOpenDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Enrollment Closing Date</label>
+                  <input
+                    type="date"
+                    maxLength={40}
+                    value={enrollmentCloseDate}
+                    onChange={(e) => setEnrollmentCloseDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+
+                <div className="md:col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  <label className="inline-flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isRescheduled}
+                      onChange={(e) => setIsRescheduled(e.target.checked)}
+                      className="rounded accent-amber-600"
+                    />
+                    Mark course dates as Rescheduled (displays notice to students)
+                  </label>
+                  {isRescheduled && (
+                    <input
+                      maxLength={300}
+                      value={rescheduleNote}
+                      onChange={(e) => setRescheduleNote(e.target.value)}
+                      placeholder="Optional reschedule reason or revised cohort note..."
+                      className="w-full px-3.5 py-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20"
+                    />
+                  )}
                 </div>
               </div>
             </div>

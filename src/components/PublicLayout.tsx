@@ -42,7 +42,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Top Bar Contract: Zone 1 (Brand Lockup) — Zone 2 (5 concise links) — Zone 3 (Transparent hover auth triggers + utility) */}
-      <header className="sticky top-0 z-40 bg-white/85 dark:bg-slate-950/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
+      <header data-design-section="header" className="sticky top-0 z-40 bg-white/85 dark:bg-slate-950/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-6">
           {/* Zone 1: Emblem + Professional's Academy + A Unit of M.A.P. Enterprises */}
           <Link to="/" className="shrink-0 group">
@@ -207,7 +207,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
-      <footer className="bg-[#0B1F3A] text-slate-200 border-t-2 border-amber-500/60">
+      <footer data-design-section="footer" className="bg-[#0B1F3A] text-slate-200 border-t-2 border-amber-500/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div className="space-y-4">
             <BrandLockup size="md" tone="dark" />

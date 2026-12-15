@@ -1,7 +1,17 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { DEFAULT_WEBSITE_SETTINGS, resolveAssetPath } from '../data/demoSeedData';
 import { getWebsiteSettings } from '../services/firestoreService';
-import type { SocialPlatformItem, SocialPlatformType, WebsiteSettings } from '../types/academy';
+import {
+  DEFAULT_NUMBER_FORMATTING,
+  setGlobalNumberFormatConfig,
+} from '../utils/numberFormat';
+import type {
+  NumberFormattingConfig,
+  SocialPlatformItem,
+  SocialPlatformType,
+  WebsiteDesignSettings,
+  WebsiteSettings,
+} from '../types/academy';
 
 function normalizeSocialPlatforms(
   remote: Partial<WebsiteSettings>
@@ -55,6 +65,14 @@ interface SettingsContextValue {
   settings: Omit<WebsiteSettings, 'updatedAt'>;
   loading: boolean;
   refreshSettings: () => Promise<void>;
+  previewDesign: WebsiteDesignSettings | null;
+  setPreviewDesign: React.Dispatch<React.SetStateAction<WebsiteDesignSettings | null>>;
+  previewNumberFormatting: NumberFormattingConfig | null;
+  setPreviewNumberFormatting: React.Dispatch<React.SetStateAction<NumberFormattingConfig | null>>;
+  effectiveDesignSettings: WebsiteDesignSettings;
+  effectiveNumberFormatting: NumberFormattingConfig;
+  isPreviewMode: boolean;
+  clearPreview: () => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
@@ -64,6 +82,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     DEFAULT_WEBSITE_SETTINGS
   );
   const [loading, setLoading] = useState(true);
+  const [previewDesign, setPreviewDesign] = useState<WebsiteDesignSettings | null>(null);
+  const [previewNumberFormatting, setPreviewNumberFormatting] =
+    useState<NumberFormattingConfig | null>(null);
 
   const refreshSettings = useCallback(async () => {
     try {
@@ -197,6 +218,21 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
             ...DEFAULT_WEBSITE_SETTINGS.certificateSettings,
             ...(remote.certificateSettings || {}),
           },
+          numberFormatting: {
+            ...DEFAULT_NUMBER_FORMATTING,
+            ...(remote.numberFormatting || {}),
+          },
+          designSettings: {
+            ...(DEFAULT_WEBSITE_SETTINGS.designSettings || {
+              accentColor: '#1D4ED8',
+              borderRadiusPx: 12,
+              segments: {},
+            }),
+            ...(remote.designSettings || {}),
+            segments: {
+              ...((remote.designSettings && remote.designSettings.segments) || {}),
+            },
+          },
         });
       }
     } catch (err) {
@@ -210,8 +246,46 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     refreshSettings();
   }, [refreshSettings]);
 
+  const effectiveNumberFormatting: NumberFormattingConfig =
+    previewNumberFormatting ?? settings.numberFormatting ?? DEFAULT_NUMBER_FORMATTING;
+
+  const effectiveDesignSettings: WebsiteDesignSettings = previewDesign ??
+    settings.designSettings ?? {
+      accentColor: '#1D4ED8',
+      borderRadiusPx: 12,
+      segments: {},
+    };
+
+  // Sync synchronously & on changes so formatINR/formatCompactNumber stay reactive
+  setGlobalNumberFormatConfig(effectiveNumberFormatting);
+
+  useEffect(() => {
+    setGlobalNumberFormatConfig(effectiveNumberFormatting);
+  }, [effectiveNumberFormatting]);
+
+  const clearPreview = useCallback(() => {
+    setPreviewDesign(null);
+    setPreviewNumberFormatting(null);
+  }, []);
+
+  const isPreviewMode = Boolean(previewDesign || previewNumberFormatting);
+
   return (
-    <SettingsContext.Provider value={{ settings, loading, refreshSettings }}>
+    <SettingsContext.Provider
+      value={{
+        settings,
+        loading,
+        refreshSettings,
+        previewDesign,
+        setPreviewDesign,
+        previewNumberFormatting,
+        setPreviewNumberFormatting,
+        effectiveDesignSettings,
+        effectiveNumberFormatting,
+        isPreviewMode,
+        clearPreview,
+      }}
+    >
       {children}
     </SettingsContext.Provider>
   );

@@ -75,7 +75,7 @@ export function TutorialsPage() {
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      <div data-design-section="tutorials" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
         <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center bg-slate-50/85 dark:bg-slate-900/75 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
           <div className="flex flex-wrap gap-1.5">
             {categories.map((cat) => (

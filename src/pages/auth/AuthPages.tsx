@@ -11,7 +11,8 @@ import {
 } from '../../services/firebaseAuth';
 import { ShieldCheck } from 'lucide-react';
 import { BrandLockup } from '../../components/BrandLockup';
-
+import { EmailVerificationGate } from '../../components/EmailVerificationGate';
+import { auth } from '../../services/firebase';
 import { SeoHead } from '../../components/SeoHead';
 
 const ADMIN_ROLES = ['super_admin', 'admin', 'course_manager', 'support_staff'];
@@ -26,6 +27,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
   const routeAfterAuth = (role: string) => {
     if (stateFrom && stateFrom !== '/login' && stateFrom !== '/admin/login' && stateFrom !== '/register') {
@@ -41,26 +43,17 @@ export function LoginPage() {
     }
   };
 
-  const handleGoogle = async () => {
-    setError('');
-    setLoading(true);
-    try {
-      const prof = await loginWithGoogle();
-      routeAfterAuth(prof.role);
-    } catch (err) {
-      setError(formatAuthErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
       const prof = await loginWithEmail(email, password);
-      routeAfterAuth(prof.role);
+      if (prof.role === 'student' && !auth.currentUser?.emailVerified) {
+        setPendingVerificationEmail(prof.email || email.trim());
+      } else {
+        routeAfterAuth(prof.role);
+      }
     } catch (err) {
       setError(formatAuthErrorMessage(err));
     } finally {
@@ -80,69 +73,62 @@ export function LoginPage() {
         <div className="max-w-md mx-auto p-7 sm:p-8 rounded-2xl border border-white/60 dark:border-slate-700/70 bg-white/80 dark:bg-slate-900/80 backdrop-blur-2xl shadow-xl space-y-6">
           <BrandLockup size="sm" />
 
-          {/* Public Portal Selector: Student & Mentor / Instructor only */}
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/80">
-            <button
-              type="button"
-              onClick={() => {
-                setLoginPersona('student');
-                setError('');
-              }}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
-                loginPersona === 'student'
-                  ? 'bg-white dark:bg-slate-950 text-[#0B1F3A] dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              Student Login
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginPersona('mentor');
-                setError('');
-              }}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
-                loginPersona === 'mentor'
-                  ? 'bg-white dark:bg-slate-950 text-[#1D4ED8] dark:text-blue-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              Mentor / Instructor
-            </button>
-          </div>
+          {pendingVerificationEmail ? (
+            <EmailVerificationGate
+              email={pendingVerificationEmail}
+              onVerified={() => routeAfterAuth('student')}
+              onSignOut={() => setPendingVerificationEmail(null)}
+            />
+          ) : (
+            <>
+              {/* Public Portal Selector: Student & Mentor / Instructor only */}
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/80">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginPersona('student');
+                    setError('');
+                  }}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
+                    loginPersona === 'student'
+                      ? 'bg-white dark:bg-slate-950 text-[#0B1F3A] dark:text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Student Login
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginPersona('mentor');
+                    setError('');
+                  }}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
+                    loginPersona === 'mentor'
+                      ? 'bg-white dark:bg-slate-950 text-[#1D4ED8] dark:text-blue-400 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Mentor / Instructor
+                </button>
+              </div>
 
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-bold text-[#0B1F3A] dark:text-white font-display">
-              {loginPersona === 'mentor' ? 'Mentor / Instructor Sign In' : 'Student Sign In'}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {loginPersona === 'mentor'
-                ? 'Sign in with your assigned Mentor / Instructor account to manage cohorts and student submissions.'
-                : 'Access your enrolled courses, study materials, and learning dashboard.'}
-            </p>
-          </div>
+              <div className="space-y-1.5">
+                <h1 className="text-2xl font-bold text-[#0B1F3A] dark:text-white font-display">
+                  {loginPersona === 'mentor' ? 'Mentor / Instructor Sign In' : 'Student Sign In'}
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {loginPersona === 'mentor'
+                    ? 'Sign in with your assigned Mentor / Instructor account to manage cohorts and student submissions.'
+                    : 'Access your enrolled courses, study materials, and learning dashboard.'}
+                </p>
+              </div>
 
-          {error && (
-            <div className="p-3 rounded-xl bg-red-50/90 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
-              <p>{error}</p>
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleGoogle}
-            className="w-full py-2.5 px-4 rounded-xl border border-slate-300/80 dark:border-slate-700 bg-white/60 dark:bg-slate-950/60 backdrop-blur-sm text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 hover:border-amber-500/60 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
-          >
-            Continue with Google
-          </button>
-
-          <div className="relative flex items-center justify-center text-xs text-slate-400">
-            <span className="border-t border-slate-200 dark:border-slate-800 w-full" />
-            <span className="px-3 bg-white dark:bg-slate-900 shrink-0">or email</span>
-            <span className="border-t border-slate-200 dark:border-slate-800 w-full" />
-          </div>
+              {error && (
+                <div className="p-3 rounded-xl bg-red-50/90 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                  <p>{error}</p>
+                </div>
+              )}
 
           <form onSubmit={handleEmailLogin} className="space-y-4">
             <div className="space-y-1.5">
@@ -201,6 +187,8 @@ export function LoginPage() {
             <p className="text-xs text-center text-slate-500 dark:text-slate-400">
               Mentor / Instructor accounts are provisioned by our Academic Operations team.
             </p>
+          )}
+            </>
           )}
         </div>
       </div>
@@ -388,19 +376,7 @@ export function RegisterPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const handleGoogle = async () => {
-    setError('');
-    setLoading(true);
-    try {
-      await loginWithGoogle();
-      navigate('/student/dashboard', { replace: true });
-    } catch (err) {
-      setError(formatAuthErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -415,8 +391,12 @@ export function RegisterPage() {
     }
     setLoading(true);
     try {
-      await registerWithEmail({ fullName, email, mobile, password });
-      navigate('/student/dashboard', { replace: true });
+      const prof = await registerWithEmail({ fullName, email, mobile, password });
+      if (!auth.currentUser?.emailVerified) {
+        setPendingVerificationEmail(prof.email || email.trim());
+      } else {
+        navigate('/student/dashboard', { replace: true });
+      }
     } catch (err) {
       setError(formatAuthErrorMessage(err));
     } finally {
@@ -429,29 +409,28 @@ export function RegisterPage() {
       <div className="academy-hero-surface academy-grid-pattern py-14 px-4">
         <div className="max-w-md mx-auto p-7 sm:p-8 rounded-2xl border border-white/60 dark:border-slate-700/70 bg-white/80 dark:bg-slate-900/80 backdrop-blur-2xl shadow-xl space-y-6">
           <BrandLockup size="sm" />
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-bold text-[#0B1F3A] dark:text-white font-display">
-              Student Registration
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Create your learner profile to enroll in courses and earn certificates.
-            </p>
-          </div>
+          {pendingVerificationEmail ? (
+            <EmailVerificationGate
+              email={pendingVerificationEmail}
+              onVerified={() => navigate('/student/dashboard', { replace: true })}
+              onSignOut={() => setPendingVerificationEmail(null)}
+            />
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <h1 className="text-2xl font-bold text-[#0B1F3A] dark:text-white font-display">
+                  Student Registration
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Create your learner profile to enroll in courses and earn certificates. Email verification is required before portal access.
+                </p>
+              </div>
 
-          {error && (
-            <div className="p-3 rounded-xl bg-red-50/90 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleGoogle}
-            className="w-full py-2.5 px-4 rounded-xl border border-slate-300/80 dark:border-slate-700 bg-white/60 dark:bg-slate-950/60 backdrop-blur-sm text-sm font-semibold hover:bg-white dark:hover:bg-slate-800 hover:border-amber-500/60 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
-          >
-            Continue with Google
-          </button>
+              {error && (
+                <div className="p-3 rounded-xl bg-red-50/90 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                  {error}
+                </div>
+              )}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div className="space-y-1">
@@ -551,6 +530,8 @@ export function RegisterPage() {
               Sign In
             </Link>
           </p>
+            </>
+          )}
         </div>
       </div>
     </PublicLayout>

@@ -13,6 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
+import { EmailVerificationGate } from '../../components/EmailVerificationGate';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
@@ -104,7 +105,7 @@ function loadSavedDraft(): Partial<CheckoutSessionDraft> {
 }
 
 export function CheckoutPage() {
-  const { firebaseUser, profile } = useAuth();
+  const { firebaseUser, profile, role, isEmailVerified } = useAuth();
   const { openAuthModal } = useAuthModal();
   const { items, removeFromCart, clearCart, couponCode, setCouponCode } = useCart();
   const { settings } = useSettings();
@@ -318,6 +319,10 @@ export function CheckoutPage() {
       openAuthModal('login', '/checkout');
       return;
     }
+    if (role === 'student' && !isEmailVerified) {
+      setError('Please verify your email address before proceeding to payment.');
+      return;
+    }
     if (items.length === 0) return;
 
     if (!streetAddress.trim() || !city.trim() || !pincode.trim()) {
@@ -450,6 +455,12 @@ export function CheckoutPage() {
                   >
                     Sign In
                   </button>
+                </div>
+              )}
+
+              {firebaseUser && role === 'student' && !isEmailVerified && (
+                <div className="p-5 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/25">
+                  <EmailVerificationGate email={firebaseUser.email} />
                 </div>
               )}
 
@@ -678,7 +689,11 @@ export function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={processing || totalAmount <= 0}
+                disabled={
+                  processing ||
+                  totalAmount <= 0 ||
+                  Boolean(firebaseUser && role === 'student' && !isEmailVerified)
+                }
                 className="w-full py-3.5 px-6 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 <CreditCard className="w-4 h-4" />

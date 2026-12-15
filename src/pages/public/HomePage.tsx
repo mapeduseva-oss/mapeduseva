@@ -24,6 +24,7 @@ import { getActiveSocialPlatforms } from '../../components/SocialLinksRow';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
 import { useSettings } from '../../contexts/SettingsContext';
+import { formatCompactNumber } from '../../utils/numberFormat';
 import {
   BRAND_LOGO_PATH,
   BRAND_PARENT_UNIT,
@@ -265,7 +266,7 @@ export function HomePage() {
         }}
       />
       {/* Hero Section */}
-      <section className="academy-hero-surface academy-grid-pattern border-b border-slate-200/80 dark:border-slate-800/80">
+      <section data-design-section="hero" className="academy-hero-surface academy-grid-pattern border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-14 lg:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
             <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
@@ -335,14 +336,14 @@ export function HomePage() {
           </div>
 
           {/* Live Firebase Stats Strip */}
-          <div className="mt-12 pt-8 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-2 lg:grid-cols-4 gap-6">
+          <div data-design-section="stats" className="mt-12 pt-8 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-2 lg:grid-cols-4 gap-6">
             {liveMetrics.map((m) => (
               <div
                 key={m.label}
                 className="p-4 rounded-xl bg-white/60 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200/70 dark:border-slate-800/70 space-y-1"
               >
                 <p className="text-2xl sm:text-3xl font-extrabold text-[#0B1F3A] dark:text-white tabular-nums font-display">
-                  {loading ? '—' : m.value.toLocaleString('en-IN')}
+                  {loading ? '—' : formatCompactNumber(m.value)}
                 </p>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   {m.label}
@@ -375,7 +376,7 @@ export function HomePage() {
       )}
 
       {/* Featured Courses Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
+      <section data-design-section="courses" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800/80 pb-5">
           <div className="space-y-1.5">
             <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
@@ -520,7 +521,7 @@ export function HomePage() {
 
       {/* Focused Video Tutorials — Dark Showcase Grid (Reference-matched) */}
       {tutorials.length > 0 && (
-        <section className="bg-[#0B1120] text-white py-16 lg:py-20 border-b border-slate-800">
+        <section data-design-section="tutorials" className="bg-[#0B1120] text-white py-16 lg:py-20 border-b border-slate-800">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="text-center max-w-2xl mx-auto space-y-3">
               <h2 className="text-3xl sm:text-4xl font-extrabold text-white font-display tracking-tight">
@@ -570,7 +571,7 @@ export function HomePage() {
 
       {/* Why Choose Professional's Academy (Reference-matched) */}
       {(settings.whyChooseCards || []).length > 0 && (
-        <section className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 py-16 lg:py-20">
+        <section data-design-section="whyChoose" className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 py-16 lg:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
             <div className="text-center max-w-2xl mx-auto space-y-3">
               <h2 className="text-3xl sm:text-4xl font-extrabold text-[#1E293B] dark:text-white font-display tracking-tight">
@@ -607,7 +608,7 @@ export function HomePage() {
 
       {/* Your Learning Journey (Reference-matched) */}
       {(settings.learningPathSteps || []).length > 0 && (
-        <section className="bg-[#EEF2FB] dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800/80 py-16 lg:py-20">
+        <section data-design-section="learningJourney" className="bg-[#EEF2FB] dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800/80 py-16 lg:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
             <div className="text-center max-w-2xl mx-auto space-y-3">
               <h2 className="text-3xl sm:text-4xl font-extrabold text-[#1E293B] dark:text-white font-display tracking-tight">
@@ -713,7 +714,7 @@ export function HomePage() {
 
       {/* Learner Outcomes */}
       {settings.testimonials.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-8">
+        <section data-design-section="testimonials" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
             <div>
               <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">

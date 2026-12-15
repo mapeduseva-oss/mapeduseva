@@ -175,7 +175,7 @@ service cloud.firestore {
 
     function isValidCourse(data) {
       return data.keys().hasAll(['courseId', 'title', 'slug', 'shortDescription', 'description', 'categoryId', 'instructorId', 'price', 'discountedPrice', 'level', 'duration', 'language', 'featured', 'published', 'certificateEnabled', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'startDate', 'endDate', 'enrollmentOpenDate', 'enrollmentCloseDate', 'rescheduleNote', 'isRescheduled', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
         && isValidId(data.courseId)
         && isValidString(data.title, 3, 180)
         && isValidOptionalString(data, 'subtitle', 200)
@@ -199,6 +199,12 @@ service cloud.firestore {
         && isValidOptionalString(data, 'accessValidity', 80)
         && (!('maxSeats' in data) || (data.maxSeats is number && data.maxSeats >= 0))
         && isValidOptionalString(data, 'enrollmentDeadline', 40)
+        && isValidOptionalString(data, 'startDate', 40)
+        && isValidOptionalString(data, 'endDate', 40)
+        && isValidOptionalString(data, 'enrollmentOpenDate', 40)
+        && isValidOptionalString(data, 'enrollmentCloseDate', 40)
+        && isValidOptionalString(data, 'rescheduleNote', 300)
+        && (!('isRescheduled' in data) || data.isRescheduled is bool)
         && isValidString(data.duration, 1, 60)
         && isValidString(data.language, 1, 60)
         && isValidBoundedList(data, 'learningObjectives', 30)
@@ -541,6 +547,8 @@ service cloud.firestore {
         && isValidOptionalString(data, 'learningJourneyTitle', 200)
         && isValidOptionalString(data, 'learningJourneySubtitle', 500)
         && isValidBoundedList(data, 'learningPathSteps', 20)
+        && (!('numberFormatting' in data) || data.numberFormatting is map)
+        && (!('designSettings' in data) || data.designSettings is map)
         && data.updatedAt is timestamp;
     }
 

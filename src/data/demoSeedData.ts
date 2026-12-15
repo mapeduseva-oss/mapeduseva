@@ -710,6 +710,20 @@ In the rare event that a scheduled live cohort is cancelled or rescheduled by th
       description: 'Earn a certificate upon completion to showcase your new skills to employers and advance your career.',
     },
   ],
+  numberFormatting: {
+    enabled: true,
+    threshold: 1000,
+    decimals: 1,
+    trimTrailingZeros: true,
+    uppercaseSuffix: true,
+    applyToPrices: true,
+    applyToCounts: true,
+  },
+  designSettings: {
+    accentColor: '#1D4ED8',
+    borderRadiusPx: 12,
+    segments: {},
+  },
 };
 
 export const DEMO_CATEGORIES: Array<Omit<Category, 'createdAt' | 'updatedAt'>> = [

@@ -24,6 +24,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
+import { formatCompactNumber } from '../../utils/numberFormat';
 import {
   getAllCourses,
   getAllEnrollments,
@@ -233,7 +234,7 @@ export function AdminOverviewPage() {
               <Users className="w-4 h-4 text-[#1D4ED8]" />
             </div>
             <p className="text-2xl font-bold text-[#0B1F3A] dark:text-white mt-2 tabular-nums">
-              {loading ? '—' : `${activeStudents.length} / ${students.length}`}
+              {loading ? '—' : `${formatCompactNumber(activeStudents.length)} / ${formatCompactNumber(students.length)}`}
             </p>
           </div>
 
@@ -243,7 +244,7 @@ export function AdminOverviewPage() {
               <BookOpen className="w-4 h-4 text-[#1D4ED8]" />
             </div>
             <p className="text-2xl font-bold text-[#0B1F3A] dark:text-white mt-2 tabular-nums">
-              {loading ? '—' : `${publishedCourses.length} / ${courses.length - publishedCourses.length}`}
+              {loading ? '—' : `${formatCompactNumber(publishedCourses.length)} / ${formatCompactNumber(courses.length - publishedCourses.length)}`}
             </p>
           </div>
 
@@ -266,10 +267,10 @@ export function AdminOverviewPage() {
               <UserCheck className="w-4 h-4 text-amber-500" />
             </div>
             <p className="text-2xl font-bold text-[#0B1F3A] dark:text-white mt-2 tabular-nums">
-              {loading ? '—' : `${enrollments.length} / ${completedEnrollments}`}
+              {loading ? '—' : `${formatCompactNumber(enrollments.length)} / ${formatCompactNumber(completedEnrollments)}`}
             </p>
             <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
-              Pending orders: {pendingOrders.length} · Instructors: {instructors.length}
+              Pending orders: {formatCompactNumber(pendingOrders.length)} · Instructors: {formatCompactNumber(instructors.length)}
             </p>
           </div>
         </div>
@@ -612,8 +613,8 @@ export function AdminReportsPage() {
                   <tr key={row.courseId}>
                     <td className="py-3 px-4 font-medium">{row.title}</td>
                     <td className="py-3 px-4 text-slate-500">{row.instructor}</td>
-                    <td className="py-3 px-4 text-right tabular-nums">{row.sales}</td>
-                    <td className="py-3 px-4 text-right tabular-nums">{row.enrollments}</td>
+                    <td className="py-3 px-4 text-right tabular-nums">{formatCompactNumber(row.sales)}</td>
+                    <td className="py-3 px-4 text-right tabular-nums">{formatCompactNumber(row.enrollments)}</td>
                     <td className="py-3 px-4 text-right font-semibold tabular-nums">
                       {formatINR(row.revenue)}
                     </td>

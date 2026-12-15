@@ -4,6 +4,7 @@ import { CheckCircle2, KeyRound, MailCheck, ShieldAlert } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { BrandLockup } from '../../components/BrandLockup';
 import { SeoHead } from '../../components/SeoHead';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   applyEmailActionCode,
   confirmPasswordResetWithCode,
@@ -13,6 +14,7 @@ import {
 } from '../../services/firebaseAuth';
 
 export function ResetPasswordPage() {
+  const { firebaseUser, refreshProfile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -54,7 +56,8 @@ export function ResetPasswordPage() {
 
     if (mode === 'verifyEmail') {
       applyEmailActionCode(oobCode)
-        .then(() => {
+        .then(async () => {
+          await refreshProfile().catch(() => false);
           if (!cancelled) setCompleted(true);
         })
         .catch((err) => {
@@ -79,7 +82,7 @@ export function ResetPasswordPage() {
     return () => {
       cancelled = true;
     };
-  }, [mode, oobCode]);
+  }, [mode, oobCode, refreshProfile]);
 
   const handleConfirmReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,10 +156,16 @@ export function ResetPasswordPage() {
               </p>
               <button
                 type="button"
-                onClick={() => navigate('/login', { replace: true })}
+                onClick={() =>
+                  navigate(mode === 'verifyEmail' && firebaseUser ? '/student/dashboard' : '/login', {
+                    replace: true,
+                  })
+                }
                 className="w-full py-2.5 px-4 rounded-xl bg-[#0B1F3A] text-white text-sm font-semibold hover:bg-[#1D4ED8] transition-colors"
               >
-                Continue to Sign In
+                {mode === 'verifyEmail' && firebaseUser
+                  ? 'Continue to Student Dashboard'
+                  : 'Continue to Sign In'}
               </button>
             </div>
           ) : oobCode && accountEmail ? (
