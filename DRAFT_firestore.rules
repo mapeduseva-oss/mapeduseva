@@ -580,7 +580,7 @@ service cloud.firestore {
         && isValidString(data.mentorName, 2, 120)
         && isValidOptionalString(data, 'mentorAvatarUrl', 1000)
         && isValidString(data.mentorRole, 2, 140)
-        && isValidString(data.mentorBio, 2, 2000)
+        && isValidString(data.mentorBio, 0, 2000)
         && isValidString(data.duration, 1, 40)
         && data.views is number && data.views >= 0
         && data.likes is number && data.likes >= 0
@@ -911,7 +911,7 @@ service cloud.firestore {
     }
 
     match /tutorials/{tutorialId} {
-      allow get: if isValidId(tutorialId) && (existing().published == true || isStaff());
+      allow get: if isValidId(tutorialId) && (resource == null || existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff();
       allow create: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == tutorialId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == existing().tutorialId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;

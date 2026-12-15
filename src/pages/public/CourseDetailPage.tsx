@@ -48,6 +48,7 @@ import {
   toggleWishlistItem,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
+import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
 import type { Chapter, Course, Instructor, Lesson, Review } from '../../types/academy';
 
 export function CourseDetailPage() {
@@ -739,23 +740,31 @@ export function CourseDetailPage() {
               </button>
             </div>
             <div className="p-5">
-              {course.promoVideoUrl.includes('youtube.com') || course.promoVideoUrl.includes('youtu.be') ? (
-                <iframe
-                  src={course.promoVideoUrl
-                    .replace('watch?v=', 'embed/')
-                    .replace('youtu.be/', 'www.youtube.com/embed/')}
-                  title={`Orientation video for ${course.title}`}
-                  className="w-full aspect-video rounded-lg bg-black"
-                  allowFullScreen
-                />
-              ) : (
-                <video
-                  src={course.promoVideoUrl}
-                  controls
-                  autoPlay
-                  className="w-full aspect-video rounded-lg bg-black"
-                />
-              )}
+              {(() => {
+                const promoUrl = normalizeVideoInputUrl(course.promoVideoUrl);
+                const embed = getVideoEmbedInfo(promoUrl);
+                if (embed.embedUrl) {
+                  return (
+                    <iframe
+                      src={embed.embedUrl}
+                      title={`Orientation video for ${course.title}`}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      className="w-full aspect-video rounded-lg bg-black border-0"
+                      allowFullScreen
+                    />
+                  );
+                }
+                return (
+                  <video
+                    src={promoUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="w-full aspect-video rounded-lg bg-black"
+                  />
+                );
+              })()}
             </div>
           </div>
         </div>

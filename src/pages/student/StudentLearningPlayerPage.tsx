@@ -27,6 +27,7 @@ import {
   markLessonProgress,
 } from '../../services/firestoreService';
 import { generateCertificatePdf } from '../../services/pdfService';
+import { getVideoEmbedInfo } from '../../utils/videoUrl';
 import type {
   Certificate,
   Chapter,
@@ -38,22 +39,7 @@ import type {
 } from '../../types/academy';
 
 function getEmbedUrl(url: string): string | null {
-  try {
-    const u = new URL(url);
-    if (u.hostname.includes('youtube.com') && u.searchParams.get('v')) {
-      return `https://www.youtube.com/embed/${u.searchParams.get('v')}`;
-    }
-    if (u.hostname === 'youtu.be') {
-      return `https://www.youtube.com/embed/${u.pathname.slice(1)}`;
-    }
-    if (u.hostname.includes('vimeo.com')) {
-      const id = u.pathname.split('/').filter(Boolean).pop();
-      return id ? `https://player.vimeo.com/video/${id}` : null;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return getVideoEmbedInfo(url).embedUrl;
 }
 
 export function StudentLearningPlayerPage() {
@@ -349,7 +335,9 @@ export function StudentLearningPlayerPage() {
                     <iframe
                       src={embedSrc}
                       title={activeLesson?.title || 'Lesson Video'}
-                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      className="w-full h-full border-0"
                       allowFullScreen
                     />
                   ) : lessonContent?.videoURL ? (

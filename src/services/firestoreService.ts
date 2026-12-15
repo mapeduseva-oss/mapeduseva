@@ -1437,17 +1437,42 @@ export async function getAllTutorials(): Promise<TutorialItem[]> {
 }
 
 export async function getTutorialByIdOrSlug(idOrSlug: string): Promise<TutorialItem | null> {
+  const key = (() => {
+    try {
+      return decodeURIComponent(idOrSlug || '').trim();
+    } catch {
+      return (idOrSlug || '').trim();
+    }
+  })();
+  if (!key) return null;
+
   try {
-    const byId = await getDoc(doc(db, 'tutorials', idOrSlug));
-    if (byId.exists()) return byId.data() as TutorialItem;
-    const q = query(
+    const bySlug = query(
       collection(db, 'tutorials'),
-      where('slug', '==', idOrSlug),
+      where('slug', '==', key),
       where('published', '==', true),
       limit(1)
     );
-    const snap = await getDocs(q);
-    return snap.empty ? null : (snap.docs[0].data() as TutorialItem);
+    const slugSnap = await getDocs(bySlug);
+    if (!slugSnap.empty) return slugSnap.docs[0].data() as TutorialItem;
+
+    const byFieldId = query(
+      collection(db, 'tutorials'),
+      where('tutorialId', '==', key),
+      where('published', '==', true),
+      limit(1)
+    );
+    const fieldIdSnap = await getDocs(byFieldId);
+    if (!fieldIdSnap.empty) return fieldIdSnap.docs[0].data() as TutorialItem;
+
+    try {
+      const byDocId = await getDoc(doc(db, 'tutorials', key));
+      if (byDocId.exists()) return byDocId.data() as TutorialItem;
+    } catch {
+      // Ignore missing or restricted direct document reads after slug/id queries
+    }
+
+    return null;
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'tutorials');
   }

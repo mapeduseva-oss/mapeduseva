@@ -14,6 +14,7 @@ import {
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
 import { uploadFileToStorage } from '../../services/storageService';
+import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
 import type { PartnerSchoolItem, SchoolFeePayment, TutorialItem } from '../../types/academy';
 
 const TUTORIAL_CATEGORY_PRESETS = [
@@ -29,43 +30,6 @@ const TUTORIAL_CATEGORY_PRESETS = [
   'Cloud',
   'JavaScript',
 ];
-
-function detectVideoSourceInfo(url: string): { label: string; embedUrl: string | null } {
-  const trimmed = url.trim();
-  if (!trimmed) return { label: 'No video URL provided', embedUrl: null };
-  try {
-    const parsed = new URL(trimmed);
-    const host = parsed.hostname.toLowerCase();
-    if (host.includes('youtube.com')) {
-      const v = parsed.searchParams.get('v');
-      if (v) return { label: 'YouTube Embed', embedUrl: `https://www.youtube.com/embed/${v}` };
-      if (parsed.pathname.includes('/shorts/')) {
-        const shortId = parsed.pathname.split('/shorts/')[1]?.split('/')[0];
-        if (shortId) return { label: 'YouTube Shorts Embed', embedUrl: `https://www.youtube.com/embed/${shortId}` };
-      }
-      if (parsed.pathname.includes('/embed/')) {
-        return { label: 'YouTube Embed', embedUrl: trimmed };
-      }
-    }
-    if (host === 'youtu.be') {
-      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
-      if (id) return { label: 'YouTube Embed', embedUrl: `https://www.youtube.com/embed/${id}` };
-    }
-    if (host.includes('vimeo.com')) {
-      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
-      if (id && /^\d+$/.test(id)) {
-        return { label: 'Vimeo Embed', embedUrl: `https://player.vimeo.com/video/${id}` };
-      }
-    }
-    if (host.includes('drive.google.com') && parsed.pathname.includes('/file/d/')) {
-      const id = parsed.pathname.split('/file/d/')[1]?.split('/')[0];
-      if (id) return { label: 'Google Drive Embed', embedUrl: `https://drive.google.com/file/d/${id}/preview` };
-    }
-    return { label: 'Direct Video Stream / MP4', embedUrl: null };
-  } catch {
-    return { label: 'Invalid URL format', embedUrl: null };
-  }
-}
 
 export function AdminTutorialsPage() {
   const [tutorials, setTutorials] = useState<TutorialItem[]>([]);
@@ -91,6 +55,7 @@ export function AdminTutorialsPage() {
   const [published, setPublished] = useState(true);
   const [featured, setFeatured] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [showVideoPreview, setShowVideoPreview] = useState(false);
 
@@ -124,6 +89,7 @@ export function AdminTutorialsPage() {
     setPrerequisitesText('');
     setPublished(true);
     setFeatured(true);
+    setSaveError(null);
     setShowVideoPreview(false);
   };
 
@@ -146,23 +112,46 @@ export function AdminTutorialsPage() {
     setPrerequisitesText((t.prerequisites || []).join('\n'));
     setPublished(t.published);
     setFeatured(t.featured);
+    setSaveError(null);
     setShowVideoPreview(false);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !videoUrl.trim()) return;
+    const cleanedTitle = title.trim();
+    const cleanedVideoUrl = normalizeVideoInputUrl(videoUrl);
+    if (cleanedTitle.length < 3) {
+      setSaveError('Tutorial title must be at least 3 characters.');
+      return;
+    }
+    if (!cleanedVideoUrl) {
+      setSaveError('Please enter a valid video URL.');
+      return;
+    }
     setSaving(true);
+    setSaveError(null);
     try {
       const tutorialId = isNew ? makeId('tut') : editing!.tutorialId;
+      let nextSlug = slugify(cleanedTitle);
+      if (nextSlug.length < 3 || nextSlug === 'item') {
+        nextSlug = `${nextSlug}-${tutorialId.slice(-5)}`;
+      }
+      if (
+        tutorials.some(
+          (existing) => existing.slug === nextSlug && existing.tutorialId !== tutorialId
+        )
+      ) {
+        nextSlug = `${nextSlug}-${tutorialId.slice(-4)}`;
+      }
+
       await upsertTutorial(
         {
           tutorialId,
-          title: title.trim(),
-          slug: slugify(title.trim()),
-          description: description.trim(),
+          title: cleanedTitle,
+          slug: nextSlug,
+          description: description.trim() || cleanedTitle,
           thumbnailUrl: thumbnailUrl.trim(),
-          videoUrl: videoUrl.trim(),
+          videoUrl: cleanedVideoUrl,
           price: Number(price),
           mentorName: mentorName.trim(),
           mentorAvatarUrl: mentorAvatarUrl.trim() || GENERATED_ASSETS.instructor,
@@ -194,12 +183,19 @@ export function AdminTutorialsPage() {
       );
       setEditing(null);
       await load();
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to save video tutorial. Please verify all fields and try again.'
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  const videoInfo = detectVideoSourceInfo(videoUrl);
+  const normalizedPreviewUrl = normalizeVideoInputUrl(videoUrl);
+  const videoInfo = getVideoEmbedInfo(normalizedPreviewUrl);
 
   return (
     <AdminShell title="Focused Video Tutorials &amp; Tutor Material">
@@ -225,6 +221,11 @@ export function AdminTutorialsPage() {
             <h3 className="text-sm font-bold font-display">
               {isNew ? 'Create Video Tutorial' : 'Edit Video Tutorial'}
             </h3>
+            {saveError && (
+              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
+                {saveError}
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block font-semibold mb-1">Tutorial Title *</label>
@@ -329,9 +330,9 @@ export function AdminTutorialsPage() {
                     <Eye className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     {showVideoPreview ? 'Hide Preview' : 'Preview Video'}
                   </button>
-                  {videoUrl.trim() && (
+                  {normalizedPreviewUrl && (
                     <a
-                      href={videoUrl.trim()}
+                      href={normalizedPreviewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center gap-1 font-semibold hover:border-[#1D4ED8]"
@@ -342,21 +343,23 @@ export function AdminTutorialsPage() {
                   )}
                 </div>
 
-                {showVideoPreview && videoUrl.trim() && (
+                {showVideoPreview && normalizedPreviewUrl && (
                   <div className="aspect-video max-w-xl rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black mt-2">
                     {videoInfo.embedUrl ? (
                       <iframe
                         src={videoInfo.embedUrl}
                         title={title || 'Video preview'}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerPolicy="strict-origin-when-cross-origin"
                         allowFullScreen
-                        className="w-full h-full"
+                        className="w-full h-full border-0"
                       />
                     ) : (
                       <video
-                        src={videoUrl.trim()}
+                        src={normalizedPreviewUrl}
                         poster={thumbnailUrl}
                         controls
+                        playsInline
                         className="w-full h-full object-contain"
                       />
                     )}
@@ -533,7 +536,7 @@ export function AdminTutorialsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {tutorials.map((t) => {
-                  const src = detectVideoSourceInfo(t.videoUrl || '');
+                  const src = getVideoEmbedInfo(t.videoUrl || '');
                   return (
                     <tr key={t.tutorialId}>
                       <td className="px-4 py-3 font-semibold text-[#0B1F3A] dark:text-white">
@@ -545,7 +548,7 @@ export function AdminTutorialsPage() {
                       <td className="px-4 py-3">{t.category}</td>
                       <td className="px-4 py-3 text-slate-500">
                         <a
-                          href={t.videoUrl}
+                          href={normalizeVideoInputUrl(t.videoUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"

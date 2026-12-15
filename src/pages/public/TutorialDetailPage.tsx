@@ -24,39 +24,8 @@ import { BRAND_PARENT_UNIT, DEMO_TUTORIALS } from '../../data/demoSeedData';
 import { getTutorialByIdOrSlug, logUserActivity } from '../../services/firestoreService';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatINR } from '../../services/paymentService';
+import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
 import type { TutorialItem, TutorialResource } from '../../types/academy';
-
-function toEmbedUrl(url: string): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url.trim());
-    const host = parsed.hostname.toLowerCase();
-    if (host.includes('youtube.com')) {
-      const v = parsed.searchParams.get('v');
-      if (v) return `https://www.youtube.com/embed/${v}`;
-      if (parsed.pathname.includes('/shorts/')) {
-        const shortId = parsed.pathname.split('/shorts/')[1]?.split('/')[0];
-        if (shortId) return `https://www.youtube.com/embed/${shortId}`;
-      }
-      if (parsed.pathname.includes('/embed/')) return url;
-    }
-    if (host === 'youtu.be') {
-      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
-      if (id) return `https://www.youtube.com/embed/${id}`;
-    }
-    if (host.includes('vimeo.com')) {
-      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
-      if (id && /^\d+$/.test(id)) return `https://player.vimeo.com/video/${id}`;
-    }
-    if (host.includes('drive.google.com') && parsed.pathname.includes('/file/d/')) {
-      const id = parsed.pathname.split('/file/d/')[1]?.split('/')[0];
-      if (id) return `https://drive.google.com/file/d/${id}/preview`;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
 
 function ResourceIcon({ type }: { type: TutorialResource['type'] }) {
   if (type === 'github') return <Code2 className="w-4 h-4 text-[#1D4ED8]" />;
@@ -142,7 +111,9 @@ export function TutorialDetailPage() {
     );
   }
 
-  const embedUrl = toEmbedUrl(tutorial.videoUrl);
+  const normalizedVideoUrl = normalizeVideoInputUrl(tutorial.videoUrl);
+  const videoEmbed = getVideoEmbedInfo(normalizedVideoUrl);
+  const embedUrl = videoEmbed.embedUrl;
   const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
   const encodedUrl = encodeURIComponent(shareUrl);
   const encodedTitle = encodeURIComponent(`${tutorial.title} — ${settings.siteName}`);
@@ -212,22 +183,56 @@ export function TutorialDetailPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
         {/* Left column: Video Player & Curriculum breakdown */}
         <div className="lg:col-span-8 space-y-8">
-          <div className="aspect-video w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black shadow-lg">
-            {embedUrl ? (
-              <iframe
-                src={embedUrl}
-                title={tutorial.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="w-full h-full"
-              />
-            ) : (
-              <video
-                src={tutorial.videoUrl}
-                poster={tutorial.thumbnailUrl}
-                controls
-                className="w-full h-full object-contain"
-              />
+          <div className="space-y-2">
+            <div className="aspect-video w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black shadow-lg">
+              {embedUrl ? (
+                <iframe
+                  src={embedUrl}
+                  title={tutorial.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                  className="w-full h-full border-0"
+                />
+              ) : videoEmbed.provider === 'direct' && normalizedVideoUrl ? (
+                <video
+                  src={normalizedVideoUrl}
+                  poster={tutorial.thumbnailUrl}
+                  controls
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center text-white">
+                  <p className="text-sm font-semibold">
+                    This video URL cannot be embedded directly inside the player.
+                  </p>
+                  {normalizedVideoUrl && (
+                    <a
+                      href={normalizedVideoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-400 text-[#0B1F3A] text-xs font-bold hover:bg-amber-300"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Watch Video Externally
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+            {normalizedVideoUrl && (
+              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+                <span>Source: {videoEmbed.label}</span>
+                <a
+                  href={normalizedVideoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#1D4ED8] dark:text-blue-400 hover:underline font-medium"
+                >
+                  Open original video <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
             )}
           </div>
 
