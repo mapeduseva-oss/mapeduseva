@@ -266,7 +266,7 @@ export function CheckoutPage() {
   const formattedBillingAddress = [
     streetAddress.trim(),
     [city.trim(), stateName.trim(), pincode.trim()].filter(Boolean).join(', '),
-    includeGstBusiness && gstinNumber.trim() ? `GSTIN: ${gstinNumber.trim().toUpperCase()}` : '',
+    includeGstBusiness && gstinNumber.trim() ? `GSTIN: ${gstinNumber.trim()}` : '',
   ]
     .filter(Boolean)
     .join(' | ')
@@ -351,7 +351,7 @@ export function CheckoutPage() {
       stateName: stateName.trim(),
       pincode: pincode.trim(),
       includeGstBusiness,
-      gstinNumber: gstinNumber.trim().toUpperCase(),
+      gstinNumber: gstinNumber.trim(),
       billingAddress: formattedBillingAddress,
       selectedGatewayId: selectedGateway.id,
       couponCode: appliedCoupon?.code || '',
@@ -586,9 +586,9 @@ export function CheckoutPage() {
                         type="text"
                         maxLength={32}
                         value={gstinNumber}
-                        onChange={(e) => setGstinNumber(e.target.value.toUpperCase())}
+                        onChange={(e) => setGstinNumber(e.target.value)}
                         placeholder="e.g. 09AAACM0000A1Z5"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono uppercase"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono"
                       />
                     </div>
                   )}
@@ -781,9 +781,9 @@ export function CheckoutPage() {
                       <input
                         type="text"
                         value={couponInput}
-                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        onChange={(e) => setCouponInput(e.target.value)}
                         placeholder="Promo code (e.g. WELCOME10)"
-                        className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono uppercase"
+                        className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono"
                       />
                     </div>
                     {appliedCoupon ? (

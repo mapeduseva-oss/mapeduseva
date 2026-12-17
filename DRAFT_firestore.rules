@@ -555,16 +555,35 @@ service cloud.firestore {
         && isValidOptionalString(data, 'courseAgreementUrl', 1000)
         && isValidOptionalString(data, 'courseAgreementBody', 12000)
         && isValidBoundedList(data, 'allCoursesDocuments', 30)
+        && isValidOptionalString(data, 'faqHeadline', 200)
+        && isValidOptionalString(data, 'faqSubtitle', 500)
+        && isValidBoundedList(data, 'faqs', 100)
+        && isValidBoundedList(data, 'teamMembers', 100)
+        && (!('corporateContactCard' in data) || data.corporateContactCard is map)
+        && (!('needAssistanceCard' in data) || data.needAssistanceCard is map)
         && data.updatedAt is timestamp;
     }
 
+    function isValidPublicStatItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'label', 'value', 'order'])
+        && item.keys().hasOnly(['id', 'label', 'value', 'order', 'sourceKey'])
+        && isValidString(item.id, 1, 64)
+        && isValidString(item.label, 1, 120)
+        && item.value is string && item.value.size() <= 120
+        && item.order is number
+        && (!('sourceKey' in item) || item.sourceKey in ['totalCourses', 'registeredStudents', 'expertInstructors', 'successfulEnrollments']);
+    }
+
     function isValidPublicStats(data) {
-      return data.keys().hasAll(['statsId', 'totalCourses', 'registeredStudents', 'expertInstructors', 'successfulEnrollments', 'updatedAt'])
-        && data.keys().hasOnly(['statsId', 'totalCourses', 'registeredStudents', 'expertInstructors', 'successfulEnrollments', 'updatedAt'])
-        && data.totalCourses is number && data.totalCourses >= 0
-        && data.registeredStudents is number && data.registeredStudents >= 0
-        && data.expertInstructors is number && data.expertInstructors >= 0
-        && data.successfulEnrollments is number && data.successfulEnrollments >= 0
+      return data.keys().hasAll(['statsId', 'updatedAt'])
+        && data.keys().hasOnly(['statsId', 'items', 'totalCourses', 'registeredStudents', 'expertInstructors', 'successfulEnrollments', 'updatedAt'])
+        && isValidId(data.statsId)
+        && (!('items' in data) || (data.items is list && data.items.size() <= 100 && (data.items.size() == 0 || isValidPublicStatItem(data.items[0]))))
+        && (!('totalCourses' in data) || (data.totalCourses is number && data.totalCourses >= 0) || isValidString(data.totalCourses, 0, 120))
+        && (!('registeredStudents' in data) || (data.registeredStudents is number && data.registeredStudents >= 0) || isValidString(data.registeredStudents, 0, 120))
+        && (!('expertInstructors' in data) || (data.expertInstructors is number && data.expertInstructors >= 0) || isValidString(data.expertInstructors, 0, 120))
+        && (!('successfulEnrollments' in data) || (data.successfulEnrollments is number && data.successfulEnrollments >= 0) || isValidString(data.successfulEnrollments, 0, 120))
         && data.updatedAt is timestamp;
     }
 

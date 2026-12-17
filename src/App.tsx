@@ -39,7 +39,6 @@ import {
   FaqPage,
   LegalPolicyPage,
   NotFoundPage,
-  SitemapPage,
   VerifyCertificatePage,
 } from './pages/public/InfoPages';
 import {
@@ -230,7 +229,6 @@ export default function App() {
                   <Route path="/refund-returns-policy" element={<LegalPolicyPage type="refund" />} />
                   <Route path="/agreements" element={<LegalPolicyPage type="agreements" />} />
                   <Route path="/verify-certificate/:certificateId" element={<VerifyCertificatePage />} />
-                  <Route path="/sitemap" element={<SitemapPage />} />
 
                   {/* Auth & Checkout */}
                   <Route path="/login" element={<LoginPage />} />
@@ -574,6 +572,14 @@ export default function App() {
                     }
                   />
                   <Route
+                    path="/admin/cms/leadership"
+                    element={
+                      <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
+                        <AdminCmsPage section="leadership" />
+                      </ProtectedAdminRoute>
+                    }
+                  />
+                  <Route
                     path="/admin/cms/contact"
                     element={
                       <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
@@ -594,6 +600,14 @@ export default function App() {
                     element={
                       <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
                         <AdminCmsPage section="blog" />
+                      </ProtectedAdminRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/cms/faq"
+                    element={
+                      <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
+                        <AdminCmsPage section="faq" />
                       </ProtectedAdminRoute>
                     }
                   />

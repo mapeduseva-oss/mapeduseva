@@ -41,7 +41,7 @@
       "properties": {
         "categoryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 2, "maxLength": 100 },
-        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120 },
         "description": { "type": "string", "maxLength": 500 },
         "image": { "type": "string", "maxLength": 1000 },
         "status": { "type": "string", "enum": ["active", "inactive"] },
@@ -109,7 +109,7 @@
         "courseId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 3, "maxLength": 180 },
         "subtitle": { "type": "string", "maxLength": 200 },
-        "slug": { "type": "string", "minLength": 3, "maxLength": 200, "pattern": "^[a-z0-9\\-]+$" },
+        "slug": { "type": "string", "minLength": 3, "maxLength": 200 },
         "shortDescription": { "type": "string", "maxLength": 400 },
         "description": { "type": "string", "maxLength": 12000 },
         "thumbnail": { "type": "string", "maxLength": 1000 },
@@ -166,7 +166,7 @@
       "properties": {
         "bundleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 3, "maxLength": 180 },
-        "slug": { "type": "string", "minLength": 3, "maxLength": 200, "pattern": "^[a-z0-9\\-]+$" },
+        "slug": { "type": "string", "minLength": 3, "maxLength": 200 },
         "shortDescription": { "type": "string", "maxLength": 400 },
         "description": { "type": "string", "maxLength": 12000 },
         "thumbnail": { "type": "string", "maxLength": 1000 },
@@ -324,7 +324,7 @@
       "type": "object",
       "properties": {
         "couponId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "code": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 3, "maxLength": 40 },
         "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
         "discountValue": { "type": "number" },
         "minPurchaseAmount": { "type": "number" },
@@ -671,23 +671,67 @@
             }
           }
         },
+        "faqHeadline": { "type": "string", "maxLength": 200 },
+        "faqSubtitle": { "type": "string", "maxLength": 500 },
+        "faqs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question": { "type": "string", "maxLength": 400 },
+              "answer": { "type": "string", "maxLength": 4000 }
+            }
+          }
+        },
+        "teamMembers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "maxLength": 64 },
+              "name": { "type": "string", "maxLength": 120 },
+              "role": { "type": "string", "maxLength": 160 },
+              "bio": { "type": "string", "maxLength": 1500 },
+              "photo": { "type": "string", "maxLength": 1000 }
+            }
+          }
+        },
+        "corporateContactCard": { "type": "object" },
+        "needAssistanceCard": { "type": "object" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["settingsId", "siteName", "tagline", "updatedAt"]
     },
     "PublicStats": {
       "title": "PublicStats",
-      "description": "Public non-PII aggregate metrics document updated on enrollments and registrations.",
+      "description": "Public non-PII customizable homepage statistics and impact counters.",
       "type": "object",
       "properties": {
         "statsId": { "type": "string", "maxLength": 64 },
-        "totalCourses": { "type": "number" },
-        "registeredStudents": { "type": "number" },
-        "expertInstructors": { "type": "number" },
-        "successfulEnrollments": { "type": "number" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "maxLength": 64 },
+              "label": { "type": "string", "maxLength": 120 },
+              "value": { "type": "string", "maxLength": 120 },
+              "order": { "type": "number" },
+              "sourceKey": {
+                "type": "string",
+                "enum": ["totalCourses", "registeredStudents", "expertInstructors", "successfulEnrollments"]
+              }
+            },
+            "required": ["id", "label", "value", "order"]
+          }
+        },
+        "totalCourses": { "type": ["number", "string"] },
+        "registeredStudents": { "type": ["number", "string"] },
+        "expertInstructors": { "type": ["number", "string"] },
+        "successfulEnrollments": { "type": ["number", "string"] },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["statsId", "totalCourses", "registeredStudents", "expertInstructors", "successfulEnrollments", "updatedAt"]
+      "required": ["statsId", "updatedAt"]
     },
     "AuditLog": {
       "title": "AuditLog",

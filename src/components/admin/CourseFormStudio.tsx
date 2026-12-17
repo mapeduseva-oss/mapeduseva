@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { GENERATED_ASSETS } from '../../data/demoSeedData';
 import { useSettings } from '../../contexts/SettingsContext';
-import { makeId, slugify, upsertChapter, upsertCourse, writeAuditLog } from '../../services/firestoreService';
+import { makeId, normalizeCustomSlug, slugify, upsertChapter, upsertCourse, writeAuditLog } from '../../services/firestoreService';
 import { calculateOrderGst, formatINR } from '../../services/paymentService';
 import { uploadFileToStorage } from '../../services/storageService';
 import type { Category, Course, CourseFaq, Instructor } from '../../types/academy';
@@ -196,8 +196,8 @@ export function CourseFormStudio({
   }, [price, discountedPrice]);
 
   const effectiveSlug = useMemo(() => {
-    const raw = slugManuallyEdited ? customSlug : slugify(title);
-    return slugify(raw || 'new-course');
+    const raw = slugManuallyEdited ? normalizeCustomSlug(customSlug) : slugify(title);
+    return raw || 'new-course';
   }, [slugManuallyEdited, customSlug, title]);
 
   const handleTitleChange = (val: string) => {

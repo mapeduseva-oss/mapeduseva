@@ -152,7 +152,6 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               { to: '/courses', label: 'All Courses' },
               { to: '/tutorials', label: 'Tutorials' },
               { to: '/categories', label: 'Categories' },
-              { to: '/study-materials', label: 'Study Materials' },
               { to: '/about', label: 'About Us' },
               { to: '/contact', label: 'Contact Us' },
             ].map((item) => (
@@ -223,7 +222,6 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               <li><Link to="/courses" className="hover:text-amber-300 transition-colors">All Courses</Link></li>
               <li><Link to="/tutorials" className="hover:text-amber-300 transition-colors">Video Tutorials</Link></li>
               <li><Link to="/categories" className="hover:text-amber-300 transition-colors">Course Categories</Link></li>
-              <li><Link to="/study-materials" className="hover:text-amber-300 transition-colors">Study Materials</Link></li>
               <li><Link to="/blog" className="hover:text-amber-300 transition-colors">Blog &amp; Insights</Link></li>
               <li><Link to="/student/dashboard" className="hover:text-amber-300 transition-colors">Student Portal</Link></li>
             </ul>
@@ -239,7 +237,6 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               <li><Link to="/terms" className="hover:text-amber-300 transition-colors">Terms &amp; Conditions</Link></li>
               <li><Link to="/refund-policy" className="hover:text-amber-300 transition-colors">Refund &amp; Returns Policy</Link></li>
               <li><Link to="/agreements" className="hover:text-amber-300 transition-colors">Agreements</Link></li>
-              <li><Link to="/sitemap" className="hover:text-amber-300 transition-colors">Sitemap</Link></li>
             </ul>
           </div>
 

@@ -303,6 +303,8 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
       isDemo: true,
     },
   ],
+  faqHeadline: 'Frequently Asked Questions',
+  faqSubtitle: 'Answers regarding enrollments, certificates, payments, and learning access.',
   faqs: [
     {
       question: 'How do I access a course after enrollment?',
@@ -325,6 +327,38 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
         'Full course curriculum outlines are visible on every course detail page. Video lectures, downloadable notes, and assessments unlock once payment is completed.',
     },
   ],
+  corporateContactCard: {
+    enabled: true,
+    showOnPrivacy: true,
+    showOnTerms: true,
+    showOnRefund: true,
+    showOnAgreements: true,
+    cardTitle: 'Official Corporate & Grievance Contact Details',
+    organizationLabel: 'Organization',
+    organizationName: 'M.A.P. Enterprises',
+    organizationSubtext: 'A Unit of M.A.P. Enterprises',
+    supportDeskLabel: 'Support Desk',
+    supportEmail: 'admissions@professionalsacademy.edu.in',
+    supportPhone: '+91 80 4120 8900',
+    addressLabel: 'Registered Office Address',
+    officeAddress: '42 Academic Plaza, Indiranagar 100 Feet Road, Bengaluru, Karnataka 560038',
+    hoursLabel: 'Support Hours',
+    supportHours: 'Monday – Saturday, 9:00 AM – 7:00 PM IST',
+    extraNote: '',
+  },
+  needAssistanceCard: {
+    enabled: true,
+    showOnPrivacy: true,
+    showOnTerms: true,
+    showOnRefund: true,
+    showOnAgreements: true,
+    title: 'Need Assistance?',
+    description: 'Reach our official support desk for any policy, billing, or privacy clarification.',
+    email: 'admissions@professionalsacademy.edu.in',
+    phone: '+91 80 4120 8900',
+    ctaLabel: 'Contact Support Desk',
+    ctaUrl: '/contact',
+  },
   privacyPolicy: `1. Introduction
 Welcome to Professional's Academy (A Unit of M.A.P. Enterprises). We are committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, store, disclose, and safeguard your information when you visit our platform, register for an account, enroll in paid courses, or use our learning services.
 
@@ -1820,13 +1854,43 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     { merge: true }
   );
 
-  // Seed initial publicStats matching real catalog counts
+  // Seed initial publicStats matching the showcase counters
   catalogBatch.set(doc(db, 'publicStats', 'main'), {
     statsId: 'main',
-    totalCourses: DEMO_COURSES.length,
-    registeredStudents: 0,
-    expertInstructors: DEMO_INSTRUCTORS.length,
-    successfulEnrollments: 0,
+    items: [
+      {
+        id: 'stat_total_courses',
+        label: 'Professional Courses',
+        value: '15+',
+        order: 0,
+        sourceKey: 'totalCourses',
+      },
+      {
+        id: 'stat_expert_instructors',
+        label: 'Expert Instructors',
+        value: '50+',
+        order: 1,
+        sourceKey: 'expertInstructors',
+      },
+      {
+        id: 'stat_registered_students',
+        label: 'Happy Students',
+        value: '10000+',
+        order: 2,
+        sourceKey: 'registeredStudents',
+      },
+      {
+        id: 'stat_successful_enrollments',
+        label: 'Success Rate',
+        value: '95%',
+        order: 3,
+        sourceKey: 'successfulEnrollments',
+      },
+    ],
+    totalCourses: 15,
+    registeredStudents: 10000,
+    expertInstructors: 50,
+    successfulEnrollments: 95,
     updatedAt: now,
   });
 

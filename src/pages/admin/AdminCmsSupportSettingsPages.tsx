@@ -24,10 +24,21 @@ import { AdminShell } from '../../components/AdminShell';
 import { LearnerOutcomesEditor } from '../../components/admin/LearnerOutcomesEditor';
 import { PartnersEditor } from '../../components/admin/PartnersEditor';
 import { PaymentGatewaysManager } from '../../components/admin/PaymentGatewaysManager';
+import { PublicStatsManager } from '../../components/admin/PublicStatsManager';
+import {
+  FaqManagerEditor,
+  LeadershipFacultyEditor,
+  PolicySupportCardsEditor,
+} from '../../components/admin/CmsContentEditors';
 import {
   WhyChooseAndJourneyEditor,
   type LearningJourneyStep,
 } from '../../components/admin/WhyChooseAndJourneyEditor';
+import {
+  buildDefaultPublicStatItems,
+  buildPublicStatsPayload,
+  resolvePublicStatItems,
+} from '../../utils/publicStats';
 import { SocialPlatformIcon, sanitizeSocialUrl } from '../../components/SocialLinksRow';
 import { parsePolicySections } from '../public/InfoPages';
 import { useAuth } from '../../contexts/AuthContext';
@@ -46,6 +57,7 @@ import {
   makeId,
   saveWebsiteSettings,
   sendNotification,
+  normalizeCustomSlug,
   slugify,
   syncPublicStats,
   updateContactMessageStatus,
@@ -68,10 +80,14 @@ import type {
   BlogPostItem,
   CareerOpening,
   ContactMessage,
+  CorporateGrievanceCardConfig,
+  CourseFaq,
   JobApplication,
+  NeedAssistanceCardConfig,
   NotificationItem,
   PartnerItem,
   PaymentGatewayConfig,
+  PublicStatItem,
   SocialPlatformItem,
   SocialPlatformType,
   SupportTicket,
@@ -344,9 +360,11 @@ export function AdminSupportAndContactsPage({ mode }: { mode: 'support' | 'conta
 export type CmsSection =
   | 'homepage'
   | 'about'
+  | 'leadership'
   | 'contact'
   | 'careers'
   | 'blog'
+  | 'faq'
   | 'refund-policy'
   | 'terms'
   | 'privacy-policy'
@@ -370,6 +388,13 @@ const CMS_SECTION_META: Record<
     liveLabel: 'View Live About Us Page',
     saveLabel: 'Save About Us Page',
   },
+  leadership: {
+    title: 'Academic Leadership & Faculty',
+    subtitle: 'Add, edit, reorder, upload photos, or remove academy directors, leadership, and senior faculty displayed on About Us.',
+    liveHref: '/about',
+    liveLabel: 'View Leadership on About Us',
+    saveLabel: 'Save Leadership & Faculty',
+  },
   contact: {
     title: 'Edit Contact Page',
     subtitle: 'Manage Contact headline, subtitle, office hours, phone, email, WhatsApp, campus address, and map coordinates.',
@@ -390,6 +415,13 @@ const CMS_SECTION_META: Record<
     liveHref: '/blog',
     liveLabel: 'View Live Blog Page',
     saveLabel: 'Save Blog Articles',
+  },
+  faq: {
+    title: 'Manage Frequently Asked Questions',
+    subtitle: 'Add, edit, reorder, or remove public FAQs and customize the FAQ page headline & subtitle at /faq.',
+    liveHref: '/faq',
+    liveLabel: 'View Live FAQ Page',
+    saveLabel: 'Save FAQs',
   },
   'refund-policy': {
     title: 'Edit Refund & Returns Policy',
@@ -489,10 +521,10 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [policyPreview, setPolicyPreview] = useState(false);
 
   // Homepage Impact Counters, Partners & Learner Outcomes
-  const [statCourses, setStatCourses] = useState(0);
-  const [statStudents, setStatStudents] = useState(0);
-  const [statInstructors, setStatInstructors] = useState(0);
-  const [statEnrollments, setStatEnrollments] = useState(0);
+  const [statItems, setStatItems] = useState<PublicStatItem[]>([]);
+  const [resettingStats, setResettingStats] = useState(false);
+  const [statsCardMsg, setStatsCardMsg] = useState<string | null>(null);
+  const [statsCardError, setStatsCardError] = useState<string | null>(null);
   const [partners, setPartners] = useState<PartnerItem[]>(settings.partners || []);
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>(settings.testimonials || []);
 
@@ -542,6 +574,23 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [blogHeadline, setBlogHeadline] = useState(settings.blogHeadline || '');
   const [blogSubtitle, setBlogSubtitle] = useState(settings.blogSubtitle || '');
   const [blogPosts, setBlogPosts] = useState<BlogPostItem[]>(settings.blogPosts || []);
+
+  // FAQs & Policy Support Cards
+  const [faqHeadline, setFaqHeadline] = useState(
+    settings.faqHeadline || DEFAULT_WEBSITE_SETTINGS.faqHeadline || 'Frequently Asked Questions'
+  );
+  const [faqSubtitle, setFaqSubtitle] = useState(
+    settings.faqSubtitle || DEFAULT_WEBSITE_SETTINGS.faqSubtitle || ''
+  );
+  const [faqs, setFaqs] = useState<CourseFaq[]>(settings.faqs || []);
+  const [corporateContactCard, setCorporateContactCard] = useState<CorporateGrievanceCardConfig>({
+    ...DEFAULT_WEBSITE_SETTINGS.corporateContactCard!,
+    ...(settings.corporateContactCard || {}),
+  });
+  const [needAssistanceCard, setNeedAssistanceCard] = useState<NeedAssistanceCardConfig>({
+    ...DEFAULT_WEBSITE_SETTINGS.needAssistanceCard!,
+    ...(settings.needAssistanceCard || {}),
+  });
 
   const [saving, setSaving] = useState(false);
   const [seedBusy, setSeedBusy] = useState(false);
@@ -630,6 +679,19 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setBlogHeadline(settings.blogHeadline || '');
     setBlogSubtitle(settings.blogSubtitle || '');
     setBlogPosts(settings.blogPosts || []);
+    setFaqHeadline(
+      settings.faqHeadline || DEFAULT_WEBSITE_SETTINGS.faqHeadline || 'Frequently Asked Questions'
+    );
+    setFaqSubtitle(settings.faqSubtitle || DEFAULT_WEBSITE_SETTINGS.faqSubtitle || '');
+    setFaqs(settings.faqs || []);
+    setCorporateContactCard({
+      ...DEFAULT_WEBSITE_SETTINGS.corporateContactCard!,
+      ...(settings.corporateContactCard || {}),
+    });
+    setNeedAssistanceCard({
+      ...DEFAULT_WEBSITE_SETTINGS.needAssistanceCard!,
+      ...(settings.needAssistanceCard || {}),
+    });
   }, [settings]);
 
   useEffect(() => {
@@ -640,28 +702,63 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     } else if (section === 'homepage') {
       getPublicStats()
         .then((pubStats) => {
-          if (pubStats) {
-            setStatCourses(pubStats.totalCourses);
-            setStatStudents(pubStats.registeredStudents);
-            setStatInstructors(pubStats.expertInstructors);
-            setStatEnrollments(pubStats.successfulEnrollments);
-          }
+          setStatItems(
+            resolvePublicStatItems(pubStats, {
+              totalCourses: 0,
+              registeredStudents: 0,
+              expertInstructors: 0,
+              successfulEnrollments: 0,
+            })
+          );
         })
         .catch(() => {});
     }
   }, [section]);
 
   const handleLoadLiveCounts = async () => {
-    const [u, inst, crs, enrs] = await Promise.all([
-      getAllUsers(),
-      getAllInstructors(),
-      getAllCourses(),
-      getAllEnrollments(),
-    ]);
-    setStatCourses(crs.filter((c) => c.published).length);
-    setStatStudents(u.filter((usr) => usr.role === 'student').length);
-    setStatInstructors(inst.filter((i) => i.status === 'active').length);
-    setStatEnrollments(enrs.filter((e) => e.enrollmentStatus !== 'suspended').length);
+    setResettingStats(true);
+    setStatsCardMsg(null);
+    setStatsCardError(null);
+    try {
+      const [u, inst, crs, enrs] = await Promise.all([
+        getAllUsers(),
+        getAllInstructors(),
+        getAllCourses(),
+        getAllEnrollments(),
+      ]);
+      const defaults = buildDefaultPublicStatItems({
+        totalCourses: crs.filter((c) => c.published).length,
+        registeredStudents: u.filter((usr) => usr.role === 'student').length,
+        expertInstructors: inst.filter((i) => i.status === 'active').length,
+        successfulEnrollments: enrs.filter((e) => e.enrollmentStatus !== 'suspended').length,
+      });
+      setStatItems(defaults);
+      setStatsCardMsg('Loaded live database counts. Click Save Counters or Publish to save.');
+    } catch (err) {
+      setStatsCardError(
+        err instanceof Error ? err.message : 'Unable to load live database counts.'
+      );
+    } finally {
+      setResettingStats(false);
+    }
+  };
+
+  const handleSaveStatsCard = async (itemsToSave: PublicStatItem[]) => {
+    setSaving(true);
+    setStatsCardMsg(null);
+    setStatsCardError(null);
+    try {
+      const payload = buildPublicStatsPayload(itemsToSave);
+      await syncPublicStats(payload);
+      setStatItems(payload.items || []);
+      setStatsCardMsg('Homepage statistics saved to Firestore.');
+    } catch (err) {
+      setStatsCardError(
+        err instanceof Error ? err.message : 'Unable to save homepage statistics.'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -688,7 +785,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         .filter((post) => post.title.trim())
         .map((post) => ({
           id: post.id || makeId('blog'),
-          slug: slugify(post.slug.trim() || post.title.trim()),
+          slug: post.slug.trim() ? normalizeCustomSlug(post.slug) : slugify(post.title.trim()),
           title: post.title.trim(),
           category: post.category.trim() || 'Insights',
           author: post.author.trim() || "Professional's Academy Faculty",
@@ -811,15 +908,56 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         blogHeadline: blogHeadline.trim(),
         blogSubtitle: blogSubtitle.trim(),
         blogPosts: cleanedPosts,
+        faqHeadline: faqHeadline.trim().slice(0, 160) || 'Frequently Asked Questions',
+        faqSubtitle: faqSubtitle.trim().slice(0, 300),
+        faqs: faqs
+          .filter((f) => f.question.trim() || f.answer.trim())
+          .map((f) => ({
+            question: f.question.trim().slice(0, 300),
+            answer: f.answer.trim().slice(0, 2000),
+          })),
+        corporateContactCard: {
+          enabled: corporateContactCard.enabled !== false,
+          showOnPrivacy: corporateContactCard.showOnPrivacy !== false,
+          showOnTerms: corporateContactCard.showOnTerms !== false,
+          showOnRefund: corporateContactCard.showOnRefund !== false,
+          showOnAgreements: corporateContactCard.showOnAgreements !== false,
+          cardTitle: (corporateContactCard.cardTitle || '').trim().slice(0, 140),
+          organizationLabel: (corporateContactCard.organizationLabel || '').trim().slice(0, 60),
+          organizationName: (corporateContactCard.organizationName || '').trim().slice(0, 140),
+          organizationSubtext: (corporateContactCard.organizationSubtext || '').trim().slice(0, 180),
+          supportDeskLabel: (corporateContactCard.supportDeskLabel || '').trim().slice(0, 60),
+          supportEmail: (corporateContactCard.supportEmail || '').trim().slice(0, 140),
+          supportPhone: (corporateContactCard.supportPhone || '').trim().slice(0, 60),
+          addressLabel: (corporateContactCard.addressLabel || '').trim().slice(0, 80),
+          officeAddress: (corporateContactCard.officeAddress || '').trim().slice(0, 300),
+          hoursLabel: (corporateContactCard.hoursLabel || '').trim().slice(0, 60),
+          supportHours: (corporateContactCard.supportHours || '').trim().slice(0, 140),
+          extraNote: (corporateContactCard.extraNote || '').trim().slice(0, 500),
+        },
+        needAssistanceCard: {
+          enabled: needAssistanceCard.enabled !== false,
+          showOnPrivacy: needAssistanceCard.showOnPrivacy !== false,
+          showOnTerms: needAssistanceCard.showOnTerms !== false,
+          showOnRefund: needAssistanceCard.showOnRefund !== false,
+          showOnAgreements: needAssistanceCard.showOnAgreements !== false,
+          title: (needAssistanceCard.title || '').trim().slice(0, 100),
+          description: (needAssistanceCard.description || '').trim().slice(0, 300),
+          email: (needAssistanceCard.email || '').trim().slice(0, 140),
+          phone: (needAssistanceCard.phone || '').trim().slice(0, 60),
+          ctaLabel: (needAssistanceCard.ctaLabel || '').trim().slice(0, 60),
+          ctaUrl: (needAssistanceCard.ctaUrl || '').trim().slice(0, 300),
+        },
       });
 
       if (section === 'homepage') {
-        await syncPublicStats({
-          totalCourses: Math.max(0, Math.floor(Number(statCourses) || 0)),
-          registeredStudents: Math.max(0, Math.floor(Number(statStudents) || 0)),
-          expertInstructors: Math.max(0, Math.floor(Number(statInstructors) || 0)),
-          successfulEnrollments: Math.max(0, Math.floor(Number(statEnrollments) || 0)),
-        });
+        const emptyStat = statItems.find((item) => !item.label.trim());
+        if (emptyStat) {
+          throw new Error('Please enter a Field Name for every Homepage Impact Counter before saving.');
+        }
+        const payload = buildPublicStatsPayload(statItems);
+        await syncPublicStats(payload);
+        setStatItems(payload.items || []);
       }
 
       if (firebaseUser) {
@@ -941,12 +1079,14 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
               <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
                 Separate Editable Service &amp; Policy Pages
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 text-xs">
                 {[
                   { to: '/admin/cms/about', label: 'About Us' },
+                  { to: '/admin/cms/leadership', label: 'Leadership & Faculty' },
                   { to: '/admin/cms/contact', label: 'Contact Page' },
                   { to: '/admin/cms/careers', label: 'Careers' },
                   { to: '/admin/cms/blog', label: 'Blog' },
+                  { to: '/admin/cms/faq', label: 'FAQ Manager' },
                   { to: '/admin/cms/refund-policy', label: 'Refund & Returns' },
                   { to: '/admin/cms/terms', label: 'Terms & Conditions' },
                   { to: '/admin/cms/privacy-policy', label: 'Privacy Policy' },
@@ -1089,6 +1229,13 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   </div>
                 </>
               )}
+
+              <PolicySupportCardsEditor
+                corporateCard={corporateContactCard}
+                onChangeCorporateCard={setCorporateContactCard}
+                assistanceCard={needAssistanceCard}
+                onChangeAssistanceCard={setNeedAssistanceCard}
+              />
             </div>
           )}
 
@@ -1160,6 +1307,13 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   />
                 </div>
               )}
+
+              <PolicySupportCardsEditor
+                corporateCard={corporateContactCard}
+                onChangeCorporateCard={setCorporateContactCard}
+                assistanceCard={needAssistanceCard}
+                onChangeAssistanceCard={setNeedAssistanceCard}
+              />
             </div>
           )}
 
@@ -1231,6 +1385,13 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   />
                 </div>
               )}
+
+              <PolicySupportCardsEditor
+                corporateCard={corporateContactCard}
+                onChangeCorporateCard={setCorporateContactCard}
+                assistanceCard={needAssistanceCard}
+                onChangeAssistanceCard={setNeedAssistanceCard}
+              />
             </div>
           )}
 
@@ -1347,6 +1508,13 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   />
                 </div>
               )}
+
+              <PolicySupportCardsEditor
+                corporateCard={corporateContactCard}
+                onChangeCorporateCard={setCorporateContactCard}
+                assistanceCard={needAssistanceCard}
+                onChangeAssistanceCard={setNeedAssistanceCard}
+              />
             </div>
           )}
 
@@ -1490,86 +1658,16 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
               </div>
 
               {/* Academic Leadership & Faculty */}
-              <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <div className="flex items-center justify-between">
-                  <label className="font-semibold">Academic Leadership &amp; Faculty Cards</label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setTeamMembers((prev) => [
-                        ...prev,
-                        { id: makeId('team'), name: '', role: '', bio: '', photo: '' },
-                      ])
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1D4ED8] text-white font-semibold"
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex justify-end">
+                  <Link
+                    to="/admin/cms/leadership"
+                    className="text-[11px] font-semibold text-[#1D4ED8] hover:underline"
                   >
-                    <Plus className="w-3 h-3" /> Add Member
-                  </button>
+                    Open Dedicated Leadership &amp; Faculty Manager →
+                  </Link>
                 </div>
-                <div className="space-y-3">
-                  {teamMembers.map((member, idx) => (
-                    <div
-                      key={member.id || idx}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5"
-                    >
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                        <input
-                          placeholder="Full Name"
-                          value={member.name}
-                          onChange={(e) =>
-                            setTeamMembers((prev) =>
-                              prev.map((m, i) => (i === idx ? { ...m, name: e.target.value } : m))
-                            )
-                          }
-                          className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold"
-                        />
-                        <input
-                          placeholder="Role / Designation"
-                          value={member.role}
-                          onChange={(e) =>
-                            setTeamMembers((prev) =>
-                              prev.map((m, i) => (i === idx ? { ...m, role: e.target.value } : m))
-                            )
-                          }
-                          className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                        />
-                        <div className="flex items-center gap-2">
-                          <input
-                            placeholder="Photo URL (optional)"
-                            value={member.photo}
-                            onChange={(e) =>
-                              setTeamMembers((prev) =>
-                                prev.map((m, i) => (i === idx ? { ...m, photo: e.target.value } : m))
-                              )
-                            }
-                            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setTeamMembers((prev) => prev.filter((_, i) => i !== idx))
-                            }
-                            aria-label="Remove team member"
-                            className="p-2 text-slate-400 hover:text-red-600"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                      <textarea
-                        rows={2}
-                        placeholder="Short faculty bio..."
-                        value={member.bio}
-                        onChange={(e) =>
-                          setTeamMembers((prev) =>
-                            prev.map((m, i) => (i === idx ? { ...m, bio: e.target.value } : m))
-                          )
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      />
-                    </div>
-                  ))}
-                </div>
+                <LeadershipFacultyEditor members={teamMembers} onChange={setTeamMembers} />
               </div>
 
               {/* Official Organization Contact Card (shared with About & Policy footers) */}
@@ -1625,6 +1723,23 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 </div>
               </div>
             </div>
+          )}
+
+          {/* SECTION: ACADEMIC LEADERSHIP & FACULTY */}
+          {section === 'leadership' && (
+            <LeadershipFacultyEditor members={teamMembers} onChange={setTeamMembers} />
+          )}
+
+          {/* SECTION: FAQ MANAGER */}
+          {section === 'faq' && (
+            <FaqManagerEditor
+              headline={faqHeadline}
+              onChangeHeadline={setFaqHeadline}
+              subtitle={faqSubtitle}
+              onChangeSubtitle={setFaqSubtitle}
+              faqs={faqs}
+              onChangeFaqs={setFaqs}
+            />
           )}
 
           {/* SECTION: CONTACT PAGE */}
@@ -2480,69 +2595,20 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 </div>
               </div>
 
-              {/* Editable Homepage Impact Counters */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Homepage Impact Counters
-                    </h4>
-                    <p className="text-[11px] text-slate-500">
-                      Edit any number for Total Courses, Registered Students, Expert Instructors, and Successful Enrollments.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleLoadLiveCounts}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold hover:bg-slate-50"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    Fill Live DB Counts
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block font-semibold mb-1">Total Courses</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={statCourses}
-                      onChange={(e) => setStatCourses(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Registered Students</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={statStudents}
-                      onChange={(e) => setStatStudents(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Expert Instructors</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={statInstructors}
-                      onChange={(e) => setStatInstructors(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Successful Enrollments</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={statEnrollments}
-                      onChange={(e) => setStatEnrollments(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums"
-                    />
-                  </div>
-                </div>
-              </div>
+              {/* Customizable Homepage Impact Counters */}
+              <PublicStatsManager
+                variant="embedded"
+                title="Homepage Impact Counters"
+                items={statItems}
+                onChange={setStatItems}
+                onSave={handleSaveStatsCard}
+                onResetLive={handleLoadLiveCounts}
+                saving={saving}
+                resetting={resettingStats}
+                statusMessage={statsCardMsg}
+                errorMessage={statsCardError}
+                saveButtonLabel="Save Counters"
+              />
 
               {/* Focused Video Tutorials Header, Why Choose & Learning Journey Customizer */}
               <WhyChooseAndJourneyEditor
@@ -2850,11 +2916,7 @@ export function AdminSettingsPage() {
       }));
 
     setGstError('');
-    const normalizedGstin = gstin.trim().toUpperCase();
-    if (normalizedGstin && !/^[0-9A-Z]{15}$/.test(normalizedGstin)) {
-      setGstError('GSTIN must be exactly 15 alphanumeric characters (or leave blank if unregistered).');
-      return;
-    }
+    const normalizedGstin = gstin.trim().slice(0, 20);
     const clampedGstRate = Math.min(28, Math.max(0, Number(gstRate) || 0));
 
     await saveWebsiteSettings({
@@ -3157,16 +3219,16 @@ export function AdminSettingsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Seller GSTIN (Optional, 15 chars)</label>
+                <label className="block font-semibold mb-1">Seller GSTIN / Tax ID (Optional)</label>
                 <input
-                  maxLength={15}
+                  maxLength={20}
                   value={gstin}
                   onChange={(e) => {
                     setGstError('');
-                    setGstin(e.target.value.toUpperCase());
+                    setGstin(e.target.value);
                   }}
-                  placeholder="e.g. 09AABCM1234A1Z5"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono uppercase"
+                  placeholder="e.g. 09AABCM1234A1Z5 or MAP/TAX-2026"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
                 />
               </div>
 

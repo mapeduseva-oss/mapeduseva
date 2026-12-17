@@ -12,12 +12,16 @@ import type { Certificate } from '../../types/academy';
 export function FaqPage() {
   const { settings } = useSettings();
   const [openIdx, setOpenIdx] = useState<number | null>(0);
+  const faqHeading = settings.faqHeadline?.trim() || 'Frequently Asked Questions';
+  const faqSub =
+    settings.faqSubtitle?.trim() ||
+    'Answers regarding enrollments, certificates, payments, and learning access.';
 
   return (
     <PublicLayout>
       <SeoHead
-        title={`Frequently Asked Questions | ${settings.siteName}`}
-        description={`Answers regarding enrollments, QR-verified certificates, payments, and learning access at ${settings.siteName}.`}
+        title={`${faqHeading} | ${settings.siteName}`}
+        description={faqSub}
         canonicalPath="/faq"
         structuredData={
           settings.faqs.length > 0
@@ -41,46 +45,53 @@ export function FaqPage() {
             </p>
             <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-display">
-            Frequently Asked Questions
-          </h1>
-          <p className="text-sm text-slate-300">
-            Answers regarding enrollments, certificates, payments, and learning access.
-          </p>
+          <h1 className="text-3xl sm:text-4xl font-bold font-display">{faqHeading}</h1>
+          <p className="text-sm text-slate-300">{faqSub}</p>
         </div>
       </section>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
-        {settings.faqs.map((faq, idx) => {
-          const isOpen = openIdx === idx;
-          return (
-            <div
-              key={idx}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden transition-colors hover:border-[#1D4ED8]/40"
-            >
-              <button
-                type="button"
-                onClick={() => setOpenIdx(isOpen ? null : idx)}
-                aria-expanded={isOpen}
-                className="w-full px-6 py-5 flex items-center justify-between gap-4 text-left"
+        {settings.faqs.length === 0 ? (
+          <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-2">
+            <p className="text-base font-bold text-[#0B1F3A] dark:text-white font-display">
+              No FAQs published yet
+            </p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Please reach out to our support team if you have any questions.
+            </p>
+          </div>
+        ) : (
+          settings.faqs.map((faq, idx) => {
+            const isOpen = openIdx === idx;
+            return (
+              <div
+                key={idx}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden transition-colors hover:border-[#1D4ED8]/40"
               >
-                <span className="text-base font-bold text-[#0B1F3A] dark:text-white font-display">
-                  {faq.question}
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
-                    isOpen ? 'rotate-180 text-[#1D4ED8]' : ''
-                  }`}
-                />
-              </button>
-              {isOpen && (
-                <div className="px-6 pb-5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-slate-800 pt-4">
-                  {faq.answer}
-                </div>
-              )}
-            </div>
-          );
-        })}
+                <button
+                  type="button"
+                  onClick={() => setOpenIdx(isOpen ? null : idx)}
+                  aria-expanded={isOpen}
+                  className="w-full px-6 py-5 flex items-center justify-between gap-4 text-left"
+                >
+                  <span className="text-base font-bold text-[#0B1F3A] dark:text-white font-display">
+                    {faq.question}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-[#1D4ED8]' : ''
+                    }`}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="px-6 pb-5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-slate-800 pt-4">
+                    {faq.answer}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
     </PublicLayout>
   );
@@ -213,6 +224,39 @@ export function LegalPolicyPage({
   const sections = parsePolicySections(combinedBody, meta.title);
   const entityName = (settings.gstLegalName || '').trim() || settings.siteName;
 
+  const corpConfig = {
+    ...DEFAULT_WEBSITE_SETTINGS.corporateContactCard!,
+    ...(settings.corporateContactCard || {}),
+  };
+  const showCorpCard =
+    corpConfig.enabled &&
+    ((type === 'privacy' && corpConfig.showOnPrivacy) ||
+      (type === 'terms' && corpConfig.showOnTerms) ||
+      (type === 'refund' && corpConfig.showOnRefund) ||
+      (type === 'agreements' && corpConfig.showOnAgreements));
+
+  const corpOrgName = corpConfig.organizationName?.trim() || entityName;
+  const corpOrgSubtext = corpConfig.organizationSubtext?.trim() || '';
+  const corpEmail = corpConfig.supportEmail?.trim() || settings.contactEmail;
+  const corpPhone = corpConfig.supportPhone?.trim() || settings.contactPhone;
+  const corpAddress = corpConfig.officeAddress?.trim() || settings.address;
+  const corpHours = corpConfig.supportHours?.trim() || settings.officeHours || '';
+
+  const assistConfig = {
+    ...DEFAULT_WEBSITE_SETTINGS.needAssistanceCard!,
+    ...(settings.needAssistanceCard || {}),
+  };
+  const showAssistCard =
+    assistConfig.enabled &&
+    ((type === 'privacy' && assistConfig.showOnPrivacy) ||
+      (type === 'terms' && assistConfig.showOnTerms) ||
+      (type === 'refund' && assistConfig.showOnRefund) ||
+      (type === 'agreements' && assistConfig.showOnAgreements));
+  const assistEmail = assistConfig.email?.trim() || settings.contactEmail;
+  const assistPhone = assistConfig.phone?.trim() || settings.contactPhone;
+  const assistCtaUrl = assistConfig.ctaUrl?.trim() || '';
+  const assistCtaLabel = assistConfig.ctaLabel?.trim() || '';
+
   const updatedLabel = (() => {
     const raw = (settings as { updatedAt?: unknown }).updatedAt;
     try {
@@ -314,51 +358,86 @@ export function LegalPolicyPage({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Table of Contents Sidebar */}
-          {sections.length > 1 && (
+          {(sections.length > 1 || showAssistCard) && (
             <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-24 space-y-4">
-              <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-amber-300 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5" />
-                  Table of Contents
-                </p>
-                <ul className="space-y-1.5 text-xs">
-                  {sections.map((sec) => (
-                    <li key={sec.id}>
-                      <a
-                        href={`#${sec.id}`}
-                        className="block py-1 px-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 hover:text-[#1D4ED8] dark:hover:text-blue-400 transition-colors leading-snug"
-                      >
-                        {sec.heading}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {sections.length > 1 && (
+                <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-amber-300 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5" />
+                    Table of Contents
+                  </p>
+                  <ul className="space-y-1.5 text-xs">
+                    {sections.map((sec) => (
+                      <li key={sec.id}>
+                        <a
+                          href={`#${sec.id}`}
+                          className="block py-1 px-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 hover:text-[#1D4ED8] dark:hover:text-blue-400 transition-colors leading-snug"
+                        >
+                          {sec.heading}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-              <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 text-xs">
-                <p className="font-bold text-[#0B1F3A] dark:text-white">Need Assistance?</p>
-                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Reach our official support desk for any policy, billing, or privacy clarification.
-                </p>
-                <a
-                  href={`mailto:${settings.contactEmail}`}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline break-all"
-                >
-                  <Mail className="w-3.5 h-3.5 shrink-0" />
-                  {settings.contactEmail}
-                </a>
-                <p className="text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 tabular-nums">
-                  <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  {settings.contactPhone}
-                </p>
-              </div>
+              {showAssistCard && (
+                <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 text-xs">
+                  <p className="font-bold text-[#0B1F3A] dark:text-white">
+                    {assistConfig.title || 'Need Assistance?'}
+                  </p>
+                  {assistConfig.description && (
+                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {assistConfig.description}
+                    </p>
+                  )}
+                  {assistEmail && (
+                    <a
+                      href={`mailto:${assistEmail}`}
+                      className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline break-all"
+                    >
+                      <Mail className="w-3.5 h-3.5 shrink-0" />
+                      {assistEmail}
+                    </a>
+                  )}
+                  {assistPhone && (
+                    <p className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5 tabular-nums">
+                      <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      {assistPhone}
+                    </p>
+                  )}
+                  {assistCtaLabel && assistCtaUrl && (
+                    <div className="pt-1">
+                      {/^https?:\/\//i.test(assistCtaUrl) ? (
+                        <a
+                          href={assistCtaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center w-full px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors"
+                        >
+                          {assistCtaLabel}
+                        </a>
+                      ) : (
+                        <Link
+                          to={assistCtaUrl}
+                          className="inline-flex items-center justify-center w-full px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors"
+                        >
+                          {assistCtaLabel}
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </aside>
           )}
 
           {/* Structured Policy Document Body */}
           <article
             className={`${
-              sections.length > 1 ? 'lg:col-span-8 xl:col-span-9' : 'lg:col-span-12 max-w-4xl mx-auto'
+              sections.length > 1 || showAssistCard
+                ? 'lg:col-span-8 xl:col-span-9'
+                : 'lg:col-span-12 max-w-4xl mx-auto'
             } space-y-6`}
           >
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-xs">
@@ -391,57 +470,72 @@ export function LegalPolicyPage({
               ))}
             </div>
 
-            {/* Corporate & Contact Details Box (Reference Format) */}
-            <div className="p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 space-y-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A] dark:text-white font-display">
-                <Building2 className="w-4 h-4 text-[#1D4ED8]" />
-                Official Corporate &amp; Grievance Contact Details
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                <div className="space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Organization
-                  </p>
-                  <p className="font-semibold text-slate-900 dark:text-white">{entityName}</p>
-                  <p className="text-xs text-slate-500">{BRAND_PARENT_UNIT}</p>
+            {/* Dynamic Corporate & Grievance Contact Details Box */}
+            {showCorpCard && (
+              <div className="p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 space-y-4">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A] dark:text-white font-display">
+                  <Building2 className="w-4 h-4 text-[#1D4ED8]" />
+                  {corpConfig.cardTitle || 'Official Corporate & Grievance Contact Details'}
                 </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Support Desk
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                    <a href={`mailto:${settings.contactEmail}`} className="hover:underline break-all">
-                      {settings.contactEmail}
-                    </a>
-                  </p>
-                  <p className="flex items-center gap-1.5 tabular-nums">
-                    <Phone className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                    <span>{settings.contactPhone}</span>
-                  </p>
-                </div>
-                <div className="space-y-1 sm:col-span-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Registered Office Address
-                  </p>
-                  <p className="flex items-start gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0 mt-0.5" />
-                    <span>{settings.address}</span>
-                  </p>
-                </div>
-                {settings.officeHours && (
-                  <div className="space-y-1 sm:col-span-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  <div className="space-y-1">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Support Hours
+                      {corpConfig.organizationLabel || 'Organization'}
                     </p>
-                    <p className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                      <span>{settings.officeHours}</span>
-                    </p>
+                    <p className="font-semibold text-slate-900 dark:text-white">{corpOrgName}</p>
+                    {corpOrgSubtext && (
+                      <p className="text-xs text-slate-500">{corpOrgSubtext}</p>
+                    )}
                   </div>
-                )}
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      {corpConfig.supportDeskLabel || 'Support Desk'}
+                    </p>
+                    {corpEmail && (
+                      <p className="flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                        <a href={`mailto:${corpEmail}`} className="hover:underline break-all">
+                          {corpEmail}
+                        </a>
+                      </p>
+                    )}
+                    {corpPhone && (
+                      <p className="flex items-center gap-1.5 tabular-nums">
+                        <Phone className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                        <span>{corpPhone}</span>
+                      </p>
+                    )}
+                  </div>
+                  {corpAddress && (
+                    <div className="space-y-1 sm:col-span-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        {corpConfig.addressLabel || 'Registered Office Address'}
+                      </p>
+                      <p className="flex items-start gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0 mt-0.5" />
+                        <span>{corpAddress}</span>
+                      </p>
+                    </div>
+                  )}
+                  {corpHours && (
+                    <div className="space-y-1 sm:col-span-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        {corpConfig.hoursLabel || 'Support Hours'}
+                      </p>
+                      <p className="flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                        <span>{corpHours}</span>
+                      </p>
+                    </div>
+                  )}
+                  {corpConfig.extraNote?.trim() && (
+                    <div className="sm:col-span-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                      {corpConfig.extraNote}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </article>
         </div>
       </div>
@@ -449,85 +543,6 @@ export function LegalPolicyPage({
   );
 }
 
-export function SitemapPage() {
-  const sections = [
-    {
-      title: 'Public Website',
-      links: [
-        { to: '/', label: 'Home' },
-        { to: '/courses', label: 'Course Marketplace' },
-        { to: '/tutorials', label: 'Tutor Materials & Video Tutorials' },
-        { to: '/categories', label: 'Course Categories' },
-        { to: '/study-materials', label: 'Study Materials' },
-        { to: '/about', label: 'About Us' },
-        { to: '/contact', label: 'Contact Us' },
-        { to: '/careers', label: 'Careers' },
-        { to: '/blog', label: 'Blog & Insights' },
-        { to: '/faq', label: 'Frequently Asked Questions' },
-        { to: '/privacy-policy', label: 'Privacy Policy' },
-        { to: '/terms', label: 'Terms & Conditions' },
-        { to: '/refund-policy', label: 'Refund & Returns Policy' },
-        { to: '/agreements', label: 'Student & Course Agreements' },
-      ],
-    },
-    {
-      title: 'Accounts & Portals',
-      links: [
-        { to: '/login', label: 'Student & Mentor Login' },
-        { to: '/register', label: 'Student Registration' },
-        { to: '/forgot-password', label: 'Reset Password' },
-        { to: '/student/dashboard', label: 'Student Dashboard' },
-        { to: '/student/my-courses', label: 'My Courses' },
-        { to: '/student/certificates', label: 'My Certificates' },
-      ],
-    },
-  ];
-
-  const { settings } = useSettings();
-  return (
-    <PublicLayout>
-      <SeoHead
-        title={`Sitemap | ${settings.siteName}`}
-        description={`Navigate all public pages, courses, study materials, and student portals on ${settings.siteName}.`}
-        canonicalPath="/sitemap"
-      />
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-2">
-          <div>
-            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-              Professional&apos;s Academy
-            </p>
-            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-          </div>
-          <h1 className="text-3xl font-bold font-display">Sitemap</h1>
-        </div>
-      </section>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {sections.map((sec) => (
-            <div
-              key={sec.title}
-              className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3"
-            >
-              <h2 className="text-base font-bold text-[#0B1F3A] dark:text-white font-display">
-                {sec.title}
-              </h2>
-              <ul className="space-y-2 text-sm text-[#1D4ED8] dark:text-blue-400">
-                {sec.links.map((l) => (
-                  <li key={l.to}>
-                    <Link to={l.to} className="hover:underline">
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </div>
-    </PublicLayout>
-  );
-}
 
 export function VerifyCertificatePage() {
   const { certificateId } = useParams<{ certificateId: string }>();

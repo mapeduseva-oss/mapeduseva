@@ -149,7 +149,17 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
                 photoUrl: t.photoUrl || '',
               }))
             : DEFAULT_WEBSITE_SETTINGS.testimonials,
+          faqHeadline: remote.faqHeadline?.trim() || DEFAULT_WEBSITE_SETTINGS.faqHeadline,
+          faqSubtitle: remote.faqSubtitle?.trim() || DEFAULT_WEBSITE_SETTINGS.faqSubtitle,
           faqs: Array.isArray(remote.faqs) ? remote.faqs : DEFAULT_WEBSITE_SETTINGS.faqs,
+          corporateContactCard: {
+            ...DEFAULT_WEBSITE_SETTINGS.corporateContactCard!,
+            ...(remote.corporateContactCard || {}),
+          },
+          needAssistanceCard: {
+            ...DEFAULT_WEBSITE_SETTINGS.needAssistanceCard!,
+            ...(remote.needAssistanceCard || {}),
+          },
           subscriptionPlans: [],
           partnerSchools:
             Array.isArray(remote.partnerSchools) && remote.partnerSchools.length > 0

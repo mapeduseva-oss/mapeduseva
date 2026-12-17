@@ -436,13 +436,6 @@ export function TutorialDetailPage() {
                   <Smartphone className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>Access on mobile &amp; desktop</span>
                 </li>
-                <li className="flex items-center gap-2.5">
-                  <FileText className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>
-                    {tutorial.resources.length} downloadable resource
-                    {tutorial.resources.length === 1 ? '' : 's'}
-                  </span>
-                </li>
               </ul>
 
               <div className="space-y-2.5 pt-1">

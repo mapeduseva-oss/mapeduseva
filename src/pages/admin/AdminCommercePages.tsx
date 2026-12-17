@@ -378,7 +378,7 @@ export function AdminCouponsPage() {
     await upsertCoupon(
       {
         couponId,
-        code: code.trim().toUpperCase(),
+        code: code.trim().slice(0, 40),
         discountType,
         discountValue: Number(discountValue),
         minPurchaseAmount: Number(minPurchaseAmount),
@@ -406,10 +406,11 @@ export function AdminCouponsPage() {
             <input
               required
               minLength={3}
+              maxLength={40}
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="ACADEMY20"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono uppercase"
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="e.g. ACADEMY20 or Map@2026#off"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">

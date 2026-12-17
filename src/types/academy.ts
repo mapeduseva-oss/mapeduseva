@@ -726,6 +726,40 @@ export interface CourseDocumentItem {
   enabled: boolean;
 }
 
+export interface CorporateGrievanceCardConfig {
+  enabled: boolean;
+  showOnPrivacy: boolean;
+  showOnTerms: boolean;
+  showOnRefund: boolean;
+  showOnAgreements: boolean;
+  cardTitle: string;
+  organizationLabel: string;
+  organizationName: string;
+  organizationSubtext: string;
+  supportDeskLabel: string;
+  supportEmail: string;
+  supportPhone: string;
+  addressLabel: string;
+  officeAddress: string;
+  hoursLabel: string;
+  supportHours: string;
+  extraNote?: string;
+}
+
+export interface NeedAssistanceCardConfig {
+  enabled: boolean;
+  showOnPrivacy: boolean;
+  showOnTerms: boolean;
+  showOnRefund: boolean;
+  showOnAgreements: boolean;
+  title: string;
+  description: string;
+  email: string;
+  phone: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+}
+
 export interface WebsiteSettings {
   settingsId: string;
   siteName: string;
@@ -763,7 +797,11 @@ export interface WebsiteSettings {
   achievements: { label: string; value: string }[];
   teamMembers: TeamMemberItem[];
   testimonials: TestimonialItem[];
+  faqHeadline?: string;
+  faqSubtitle?: string;
   faqs: CourseFaq[];
+  corporateContactCard?: CorporateGrievanceCardConfig;
+  needAssistanceCard?: NeedAssistanceCardConfig;
   privacyPolicy: string;
   termsConditions: string;
   refundPolicy: string;
@@ -831,12 +869,27 @@ export interface WebsiteSettings {
   updatedAt: any;
 }
 
+export type PublicStatSourceKey =
+  | 'totalCourses'
+  | 'registeredStudents'
+  | 'expertInstructors'
+  | 'successfulEnrollments';
+
+export interface PublicStatItem {
+  id: string;
+  label: string;
+  value: string;
+  order: number;
+  sourceKey?: PublicStatSourceKey;
+}
+
 export interface PublicStats {
   statsId: string;
-  totalCourses: number;
-  registeredStudents: number;
-  expertInstructors: number;
-  successfulEnrollments: number;
+  items?: PublicStatItem[];
+  totalCourses?: number | string;
+  registeredStudents?: number | string;
+  expertInstructors?: number | string;
+  successfulEnrollments?: number | string;
   updatedAt: any;
 }
 

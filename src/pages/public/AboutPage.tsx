@@ -228,34 +228,47 @@ export function AboutPage() {
               Academic Leadership &amp; Faculty
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {settings.teamMembers.map((member) => (
-                <div
-                  key={member.id}
-                  className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 hover:border-[#1D4ED8]/50 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
-                >
-                  <div className="flex items-center gap-4">
-                    {member.photo && (
-                      <img
-                        src={member.photo}
-                        alt={member.name}
-                        referrerPolicy="no-referrer"
-                        className="w-14 h-14 rounded-full object-cover border border-amber-500/40"
-                      />
-                    )}
-                    <div>
-                      <h3 className="text-base font-bold text-[#0B1F3A] dark:text-white">
-                        {member.name}
-                      </h3>
-                      <p className="text-xs font-medium text-[#1D4ED8] dark:text-blue-400">
-                        {member.role}
-                      </p>
+              {settings.teamMembers.map((member) => {
+                const initials =
+                  (member.name || 'L')
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((p) => p.charAt(0).toUpperCase())
+                    .join('') || 'L';
+                return (
+                  <div
+                    key={member.id}
+                    className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 hover:border-[#1D4ED8]/50 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
+                  >
+                    <div className="flex items-center gap-4">
+                      {member.photo ? (
+                        <img
+                          src={member.photo}
+                          alt={member.name}
+                          referrerPolicy="no-referrer"
+                          className="w-14 h-14 rounded-full object-cover border border-amber-500/40 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-full bg-[#0B1F3A] text-amber-300 font-bold text-base flex items-center justify-center border border-amber-500/40 shrink-0">
+                          {initials}
+                        </div>
+                      )}
+                      <div>
+                        <h3 className="text-base font-bold text-[#0B1F3A] dark:text-white">
+                          {member.name}
+                        </h3>
+                        <p className="text-xs font-medium text-[#1D4ED8] dark:text-blue-400">
+                          {member.role}
+                        </p>
+                      </div>
                     </div>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {member.bio}
+                    </p>
                   </div>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {member.bio}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}

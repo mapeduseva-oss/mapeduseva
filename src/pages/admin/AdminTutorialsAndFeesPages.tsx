@@ -324,7 +324,7 @@ export function AdminTutorialsPage() {
                 <div className="flex flex-wrap gap-2">
                   <input
                     required
-                    type="url"
+                    type="text"
                     value={videoUrl}
                     onChange={(e) => setVideoUrl(e.target.value)}
                     placeholder="https://www.youtube.com/watch?v=... or https://.../video.mp4"

@@ -19,12 +19,17 @@ import {
   GraduationCap,
   IndianRupee,
   RefreshCw,
-  Save,
   UserCheck,
   Users,
 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
+import { PublicStatsManager } from '../../components/admin/PublicStatsManager';
 import { formatCompactNumber } from '../../utils/numberFormat';
+import {
+  buildDefaultPublicStatItems,
+  buildPublicStatsPayload,
+  resolvePublicStatItems,
+} from '../../utils/publicStats';
 import {
   getAllCourses,
   getAllEnrollments,
@@ -36,7 +41,15 @@ import {
   syncPublicStats,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
-import type { Course, Enrollment, Instructor, Order, Payment, UserProfile } from '../../types/academy';
+import type {
+  Course,
+  Enrollment,
+  Instructor,
+  Order,
+  Payment,
+  PublicStatItem,
+  UserProfile,
+} from '../../types/academy';
 
 function toJsDate(ts: any): Date | null {
   if (!ts) return null;
@@ -54,11 +67,10 @@ export function AdminOverviewPage() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncingStats, setSyncingStats] = useState(false);
-  const [statCourses, setStatCourses] = useState(0);
-  const [statStudents, setStatStudents] = useState(0);
-  const [statInstructors, setStatInstructors] = useState(0);
-  const [statEnrollments, setStatEnrollments] = useState(0);
+  const [resettingStats, setResettingStats] = useState(false);
+  const [statItems, setStatItems] = useState<PublicStatItem[]>([]);
   const [statsMsg, setStatsMsg] = useState<string | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
 
   const loadAll = async () => {
     setLoading(true);
@@ -79,15 +91,13 @@ export function AdminOverviewPage() {
       setPayments(pays);
       setEnrollments(enrs);
 
-      const liveCrs = crs.filter((c) => c.published).length;
-      const liveStu = u.filter((usr) => usr.role === 'student').length;
-      const liveInst = inst.filter((i) => i.status === 'active').length;
-      const liveEnr = enrs.filter((e) => e.enrollmentStatus !== 'suspended').length;
-
-      setStatCourses(pubStats ? pubStats.totalCourses : liveCrs);
-      setStatStudents(pubStats ? pubStats.registeredStudents : liveStu);
-      setStatInstructors(pubStats ? pubStats.expertInstructors : liveInst);
-      setStatEnrollments(pubStats ? pubStats.successfulEnrollments : liveEnr);
+      const liveFallbacks = {
+        totalCourses: crs.filter((c) => c.published).length,
+        registeredStudents: u.filter((usr) => usr.role === 'student').length,
+        expertInstructors: inst.filter((i) => i.status === 'active').length,
+        successfulEnrollments: enrs.filter((e) => e.enrollmentStatus !== 'suspended').length,
+      };
+      setStatItems(resolvePublicStatItems(pubStats, liveFallbacks));
     } finally {
       setLoading(false);
     }
@@ -152,31 +162,28 @@ export function AdminOverviewPage() {
     ].filter((x) => x.value > 0);
   }, [payments]);
 
-  const handleSaveCustomStats = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveCustomStats = async (itemsToSave: PublicStatItem[]) => {
     setSyncingStats(true);
     setStatsMsg(null);
+    setStatsError(null);
     try {
-      const next = {
-        totalCourses: Math.max(0, Math.floor(Number(statCourses) || 0)),
-        registeredStudents: Math.max(0, Math.floor(Number(statStudents) || 0)),
-        expertInstructors: Math.max(0, Math.floor(Number(statInstructors) || 0)),
-        successfulEnrollments: Math.max(0, Math.floor(Number(statEnrollments) || 0)),
-      };
-      await syncPublicStats(next);
-      setStatCourses(next.totalCourses);
-      setStatStudents(next.registeredStudents);
-      setStatInstructors(next.expertInstructors);
-      setStatEnrollments(next.successfulEnrollments);
-      setStatsMsg('Homepage impact counters updated.');
+      const payload = buildPublicStatsPayload(itemsToSave);
+      await syncPublicStats(payload);
+      setStatItems(payload.items || []);
+      setStatsMsg('Homepage impact counters and display order updated.');
+    } catch (err) {
+      setStatsError(
+        err instanceof Error ? err.message : 'Unable to update homepage statistics.'
+      );
     } finally {
       setSyncingStats(false);
     }
   };
 
   const handleSyncPublicStats = async () => {
-    setSyncingStats(true);
+    setResettingStats(true);
     setStatsMsg(null);
+    setStatsError(null);
     try {
       const liveCounts = {
         totalCourses: publishedCourses.length,
@@ -184,14 +191,17 @@ export function AdminOverviewPage() {
         expertInstructors: instructors.filter((i) => i.status === 'active').length,
         successfulEnrollments: enrollments.filter((e) => e.enrollmentStatus !== 'suspended').length,
       };
-      await syncPublicStats(liveCounts);
-      setStatCourses(liveCounts.totalCourses);
-      setStatStudents(liveCounts.registeredStudents);
-      setStatInstructors(liveCounts.expertInstructors);
-      setStatEnrollments(liveCounts.successfulEnrollments);
+      const defaultItems = buildDefaultPublicStatItems(liveCounts);
+      const payload = buildPublicStatsPayload(defaultItems);
+      await syncPublicStats(payload);
+      setStatItems(payload.items || defaultItems);
       setStatsMsg('Homepage counters reset to live database counts.');
+    } catch (err) {
+      setStatsError(
+        err instanceof Error ? err.message : 'Unable to reset homepage statistics.'
+      );
     } finally {
-      setSyncingStats(false);
+      setResettingStats(false);
     }
   };
 
@@ -211,10 +221,10 @@ export function AdminOverviewPage() {
             <button
               type="button"
               onClick={handleSyncPublicStats}
-              disabled={syncingStats}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800"
+              disabled={syncingStats || resettingStats}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncingStats ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${resettingStats ? 'animate-spin' : ''}`} />
               Sync Live DB Counts
             </button>
             <Link
@@ -275,98 +285,18 @@ export function AdminOverviewPage() {
           </div>
         </div>
 
-        {/* Editable Public Homepage Impact Counters */}
-        <form
-          onSubmit={handleSaveCustomStats}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                Public Homepage Impact Counters
-              </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Set any custom numbers for the 4 stats shown on the public Homepage hero strip, or reset them to live database counts.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleSyncPublicStats}
-                disabled={syncingStats}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${syncingStats ? 'animate-spin' : ''}`} />
-                Reset to Live DB Counts
-              </button>
-              <button
-                type="submit"
-                disabled={syncingStats}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5" />
-                Save Counters
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Total Courses
-              </label>
-              <input
-                type="number"
-                min={0}
-                required
-                value={statCourses}
-                onChange={(e) => setStatCourses(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums font-semibold"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Registered Students
-              </label>
-              <input
-                type="number"
-                min={0}
-                required
-                value={statStudents}
-                onChange={(e) => setStatStudents(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums font-semibold"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Expert Instructors
-              </label>
-              <input
-                type="number"
-                min={0}
-                required
-                value={statInstructors}
-                onChange={(e) => setStatInstructors(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums font-semibold"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Successful Enrollments
-              </label>
-              <input
-                type="number"
-                min={0}
-                required
-                value={statEnrollments}
-                onChange={(e) => setStatEnrollments(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 tabular-nums font-semibold"
-              />
-            </div>
-          </div>
-
-          {statsMsg && <p className="text-emerald-600 font-semibold">{statsMsg}</p>}
-        </form>
+        {/* Fully Customizable Public Homepage Impact Counters */}
+        <PublicStatsManager
+          items={statItems}
+          onChange={setStatItems}
+          onSave={handleSaveCustomStats}
+          onResetLive={handleSyncPublicStats}
+          saving={syncingStats}
+          resetting={resettingStats}
+          statusMessage={statsMsg}
+          errorMessage={statsError}
+          saveButtonLabel="Save Counters"
+        />
 
         {/* Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

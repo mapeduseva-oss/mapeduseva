@@ -65,6 +65,15 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, '') || 'item';
 }
 
+export function normalizeCustomSlug(raw: string): string {
+  const cleaned = (raw || '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/[/?#]+/g, '')
+    .replace(/^-+|-+$/g, '');
+  return cleaned || 'item';
+}
+
 // ---------- Website Settings & Stats ----------
 export async function getWebsiteSettings(): Promise<WebsiteSettings | null> {
   try {
@@ -253,10 +262,18 @@ export async function getInstructorCourses(uid: string): Promise<Course[]> {
 }
 
 export async function getCourseBySlug(slug: string): Promise<Course | null> {
+  const key = (() => {
+    try {
+      return decodeURIComponent(slug || '').trim();
+    } catch {
+      return (slug || '').trim();
+    }
+  })();
+  if (!key) return null;
   try {
     const q = query(
       collection(db, 'courses'),
-      where('slug', '==', slug),
+      where('slug', '==', key),
       where('published', '==', true),
       limit(1)
     );
@@ -327,10 +344,18 @@ export async function getAllBundles(): Promise<CourseBundle[]> {
 }
 
 export async function getBundleBySlug(slug: string): Promise<CourseBundle | null> {
+  const key = (() => {
+    try {
+      return decodeURIComponent(slug || '').trim();
+    } catch {
+      return (slug || '').trim();
+    }
+  })();
+  if (!key) return null;
   try {
     const q = query(
       collection(db, 'courseBundles'),
-      where('slug', '==', slug),
+      where('slug', '==', key),
       where('published', '==', true),
       limit(1)
     );
@@ -657,7 +682,7 @@ export async function createPendingOrderAndPayment(params: {
       ...(typeof params.gstRate === 'number' ? { gstRate: params.gstRate } : {}),
       ...(params.gstMode ? { gstMode: params.gstMode } : {}),
       ...(typeof params.gstEnabled === 'boolean' ? { gstEnabled: params.gstEnabled } : {}),
-      ...(params.sellerGstin ? { sellerGstin: params.sellerGstin.trim().toUpperCase().slice(0, 20) } : {}),
+      ...(params.sellerGstin ? { sellerGstin: params.sellerGstin.trim().slice(0, 20) } : {}),
       ...(params.sacCode ? { sacCode: params.sacCode.trim().slice(0, 20) } : {}),
       totalAmount: params.totalAmount,
       couponCode: params.couponCode || '',
@@ -801,15 +826,28 @@ export async function getAllPayments(): Promise<Payment[]> {
 }
 
 export async function validateCouponByCode(code: string): Promise<Coupon | null> {
+  const trimmed = code.trim();
+  if (!trimmed) return null;
   try {
-    const q = query(
+    const exactQuery = query(
       collection(db, 'coupons'),
-      where('code', '==', code.trim().toUpperCase()),
+      where('code', '==', trimmed),
       where('status', '==', 'active'),
       limit(1)
     );
-    const snap = await getDocs(q);
-    return snap.empty ? null : (snap.docs[0].data() as Coupon);
+    const exactSnap = await getDocs(exactQuery);
+    if (!exactSnap.empty) return exactSnap.docs[0].data() as Coupon;
+
+    const activeQuery = query(
+      collection(db, 'coupons'),
+      where('status', '==', 'active')
+    );
+    const activeSnap = await getDocs(activeQuery);
+    const lowerTarget = trimmed.toLowerCase();
+    const matched = activeSnap.docs
+      .map((d) => d.data() as Coupon)
+      .find((c) => (c.code || '').trim().toLowerCase() === lowerTarget);
+    return matched || null;
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'coupons');
   }

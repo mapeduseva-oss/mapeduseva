@@ -24,7 +24,7 @@ import { getActiveSocialPlatforms } from '../../components/SocialLinksRow';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
 import { useSettings } from '../../contexts/SettingsContext';
-import { formatCompactNumber } from '../../utils/numberFormat';
+import { formatStatDisplayValue, resolvePublicStatItems } from '../../utils/publicStats';
 import {
   BRAND_LOGO_PATH,
   BRAND_PARENT_UNIT,
@@ -222,24 +222,26 @@ export function HomePage() {
     return list.slice(0, 8);
   }, [tutorials, tutorialCategory]);
 
-  const liveMetrics = [
-    {
-      label: 'Total Courses',
-      value: stats ? stats.totalCourses : usingDemoPreview ? 0 : courses.length,
-    },
-    {
-      label: 'Registered Students',
-      value: stats?.registeredStudents ?? 0,
-    },
-    {
-      label: 'Expert Instructors',
-      value: stats ? stats.expertInstructors : usingDemoPreview ? 0 : instructorCount,
-    },
-    {
-      label: 'Successful Enrollments',
-      value: stats?.successfulEnrollments ?? 0,
-    },
-  ];
+  const liveMetrics = useMemo(
+    () =>
+      resolvePublicStatItems(stats, {
+        totalCourses: usingDemoPreview ? 0 : courses.length,
+        registeredStudents: 0,
+        expertInstructors: usingDemoPreview ? 0 : instructorCount,
+        successfulEnrollments: 0,
+      }),
+    [stats, usingDemoPreview, courses.length, instructorCount]
+  );
+
+  const statsGridClass = useMemo(() => {
+    const count = liveMetrics.length;
+    if (count <= 1) return 'grid-cols-1 max-w-sm mx-auto';
+    if (count === 2) return 'grid-cols-2 max-w-2xl mx-auto';
+    if (count === 3) return 'grid-cols-1 sm:grid-cols-3';
+    if (count === 5) return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
+    if (count >= 6) return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
+    return 'grid-cols-2 lg:grid-cols-4';
+  }, [liveMetrics.length]);
 
   const activeSocialUrls = getActiveSocialPlatforms(settings.socialPlatforms).map(
     (s) => s.safeUrl
@@ -353,24 +355,40 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Clean White KPI Stats Bar — Reference-matched */}
-      <section
-        data-design-section="stats"
-        className="bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
-          {liveMetrics.map((m) => (
-            <div key={m.label} className="space-y-1.5">
-              <p className="text-3xl sm:text-4xl font-extrabold text-[#B45309] dark:text-amber-400 tabular-nums font-display">
-                {loading ? '—' : formatCompactNumber(m.value)}
-              </p>
-              <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400">
-                {m.label}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* Clean Light KPI Stats Bar — Dynamic & Admin-Customizable */}
+      {(loading || liveMetrics.length > 0) && (
+        <section
+          data-design-section="stats"
+          className="bg-[#FAFAFA] dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 font-['Inter',system-ui,sans-serif]"
+        >
+          <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid ${statsGridClass} gap-6 text-center`}>
+            {liveMetrics.map((m) => {
+              const display = loading ? '—' : formatStatDisplayValue(m.value);
+              return (
+                <div key={m.id} className="space-y-2 px-2">
+                  <p className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#CFA229] dark:text-amber-400 leading-tight tracking-tight break-words">
+                    {display.split(/(\+)/g).map((part, pIdx) =>
+                      part === '+' ? (
+                        <span
+                          key={pIdx}
+                          className="inline-block font-bold text-[1em] leading-none align-baseline"
+                        >
+                          +
+                        </span>
+                      ) : (
+                        <React.Fragment key={pIdx}>{part}</React.Fragment>
+                      )
+                    )}
+                  </p>
+                  <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400 break-words">
+                    {m.label}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Demo Preview Notice if Firestore catalog hasn't been initialized yet */}
       {usingDemoPreview && (
