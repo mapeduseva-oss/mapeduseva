@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Award, BookOpen, Calendar, Eye, ShoppingCart, Star } from 'lucide-react';
+import { Award, BookOpen, Calendar, Clock, Eye, ShoppingCart, Star } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
 import { formatINR } from '../services/paymentService';
 import { formatCompactNumber } from '../utils/numberFormat';
@@ -24,25 +24,22 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
     ? Math.round(((course.price - course.discountedPrice) / course.price) * 100)
     : 0;
 
-  const handleBuyNow = async (e: React.MouseEvent) => {
+  const handlePrimaryAction = async (e: React.MouseEvent) => {
     e.preventDefault();
     if (enrolled) {
       navigate(`/student/learning/${course.courseId}`);
       return;
     }
     await addToCart(course);
-    navigate('/checkout');
-  };
-
-  const handleAddToCart = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    await addToCart(course);
   };
 
   return (
     <>
-      <article className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-[#1D4ED8]/50 hover:shadow-lg">
-        <Link to={`/courses/${course.slug}`} className="block aspect-[4/3] w-full overflow-hidden bg-slate-100 dark:bg-slate-800 relative">
+      <article className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg">
+        <Link
+          to={`/courses/${course.slug}`}
+          className="block aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800 relative"
+        >
           {course.thumbnail && !imgError ? (
             <img
               src={course.thumbnail}
@@ -57,22 +54,34 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
               <span className="text-xs font-medium text-slate-200 line-clamp-2">{course.title}</span>
             </div>
           )}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0B1F3A]/45 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0B1120]/65 to-transparent" />
+
+          {course.featured && (
+            <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-[#DC2626] text-white text-[10px] font-bold tracking-wide shadow-sm">
+              Featured
+            </span>
+          )}
+
+          {course.certificateEnabled && (
+            <span className="absolute bottom-2.5 left-3 px-2.5 py-1 rounded-md bg-[#0B1120]/85 backdrop-blur-xs text-amber-300 text-[10px] font-semibold inline-flex items-center gap-1 shadow-xs">
+              <Award className="w-3 h-3 text-amber-400 shrink-0" />
+              Certificate Included
+            </span>
+          )}
         </Link>
 
-        <div className="flex-1 flex flex-col p-5 gap-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-            <span className="text-[#1D4ED8] dark:text-blue-400 font-semibold truncate">{course.categoryName || 'Course'}</span>
-            {course.deliveryMode && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="shrink-0">{course.deliveryMode}</span>
-              </>
-            )}
-            <span aria-hidden="true">·</span>
-            <span className="shrink-0">{course.level}</span>
-            <span aria-hidden="true">·</span>
-            <span className="shrink-0 tabular-nums">{course.duration}</span>
+        <div className="flex-1 flex flex-col p-5 gap-2.5">
+          {/* Level + Duration row matching reference */}
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="font-semibold text-[#1D4ED8] dark:text-blue-400 truncate">
+              {course.level}
+              {course.categoryName ? ` · ${course.categoryName}` : ''}
+            </span>
+            <span className="inline-flex items-center gap-1 shrink-0 tabular-nums font-medium">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              {course.duration}
+            </span>
           </div>
 
           <Link to={`/courses/${course.slug}`} className="block">
@@ -81,7 +90,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
             </h3>
           </Link>
 
-          <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
             {course.shortDescription}
           </p>
 
@@ -107,30 +116,23 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
             </div>
           )}
 
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-0.5">
             <span className="truncate font-medium text-slate-700 dark:text-slate-300">
               {course.instructorName || 'Faculty Instructor'}
             </span>
-            <div className="flex items-center gap-3 shrink-0 tabular-nums">
-              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
-                <Star className="w-3.5 h-3.5 fill-current" />
-                {(course.rating ?? 4.8).toFixed(1)}
-                {(course.reviewCount ?? 0) > 0 && (
-                  <span className="text-slate-400">({formatCompactNumber(course.reviewCount ?? 0)})</span>
-                )}
-              </span>
-              {course.certificateEnabled && (
-                <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                  <Award className="w-3.5 h-3.5 text-amber-500" />
-                  Certificate
-                </span>
+            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold shrink-0 tabular-nums">
+              <Star className="w-3.5 h-3.5 fill-current" />
+              {(course.rating ?? 4.8).toFixed(1)}
+              {(course.reviewCount ?? 0) > 0 && (
+                <span className="text-slate-400">({formatCompactNumber(course.reviewCount ?? 0)})</span>
               )}
-            </div>
+            </span>
           </div>
 
-          <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-            <div className="flex items-baseline gap-1.5 tabular-nums min-w-0">
-              <span className="text-lg font-bold text-[#0B1F3A] dark:text-slate-100">
+          {/* Warm Amber Price + Clean Two-Button Footer matching reference */}
+          <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <span className="text-lg font-extrabold text-[#B45309] dark:text-amber-400">
                 {formatINR(course.discountedPrice)}
               </span>
               {hasDiscount && (
@@ -138,40 +140,40 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
                   <span className="text-xs text-slate-400 line-through">
                     {formatINR(course.price)}
                   </span>
-                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                    {discountPct}% off
+                  <span className="text-[11px] font-bold text-[#DC2626] dark:text-rose-400">
+                    {discountPct}% OFF
                   </span>
                 </>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2">
+              <Link
+                to={`/courses/${course.slug}`}
+                className="flex-1 text-center py-2 px-3 rounded-lg text-xs font-semibold border border-[#DC2626]/35 dark:border-amber-500/35 text-[#DC2626] dark:text-amber-300 hover:bg-red-50/70 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+              >
+                View Details
+              </Link>
+              <button
+                type="button"
+                onClick={handlePrimaryAction}
+                className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5 shadow-xs ${
+                  enrolled
+                    ? 'bg-[#0B1F3A] text-white hover:bg-[#1D4ED8]'
+                    : 'bg-amber-400 hover:bg-amber-300 text-[#0B1120]'
+                }`}
+              >
+                {!enrolled && <ShoppingCart className="w-3.5 h-3.5" />}
+                {enrolled ? 'Continue' : 'Add to Cart'}
+              </button>
               <button
                 type="button"
                 onClick={() => setQuickViewOpen(true)}
                 aria-label={`Quick view ${course.title}`}
-                title="Quick View Details"
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-[#1D4ED8]/50 transition-all duration-200"
+                title="Quick View"
+                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors shrink-0"
               >
-                <Eye className="w-4 h-4" />
-              </button>
-              {!enrolled && (
-                <button
-                  type="button"
-                  onClick={handleAddToCart}
-                  aria-label={`Add ${course.title} to cart`}
-                  title="Add to Cart"
-                  className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-[#1D4ED8]/50 transition-all duration-200"
-                >
-                  <ShoppingCart className="w-4 h-4" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleBuyNow}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] hover:shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
-              >
-                {enrolled ? 'Continue' : 'Buy Now'}
+                <Eye className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

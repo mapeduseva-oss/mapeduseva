@@ -116,6 +116,8 @@
         "banner": { "type": "string", "maxLength": 1000 },
         "promoVideoUrl": { "type": "string", "maxLength": 1000 },
         "brochureUrl": { "type": "string", "maxLength": 1000 },
+        "agreementTitle": { "type": "string", "maxLength": 180 },
+        "agreementUrl": { "type": "string", "maxLength": 1000 },
         "categoryId": { "type": "string", "maxLength": 128 },
         "categoryName": { "type": "string", "maxLength": 100 },
         "instructorId": { "type": "string", "maxLength": 128 },
@@ -648,6 +650,25 @@
             "accentColor": { "type": "string", "maxLength": 20 },
             "borderRadiusPx": { "type": "number" },
             "segments": { "type": "object" }
+          }
+        },
+        "courseAgreementTitle": { "type": "string", "maxLength": 180 },
+        "courseAgreementUrl": { "type": "string", "maxLength": 1000 },
+        "courseAgreementBody": { "type": "string", "maxLength": 12000 },
+        "allCoursesDocuments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "maxLength": 64 },
+              "title": { "type": "string", "maxLength": 180 },
+              "description": { "type": "string", "maxLength": 600 },
+              "docType": { "type": "string", "enum": ["agreement", "pdf", "study_material"] },
+              "fileUrl": { "type": "string", "maxLength": 1000 },
+              "fileType": { "type": "string", "maxLength": 40 },
+              "accessType": { "type": "string", "enum": ["public", "enrolled"] },
+              "enabled": { "type": "boolean" }
+            }
           }
         },
         "updatedAt": { "type": "string", "format": "date-time" }

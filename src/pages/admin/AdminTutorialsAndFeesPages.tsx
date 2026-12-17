@@ -343,9 +343,10 @@ export function AdminTutorialsPage() {
                         if (f) {
                           setUploadingVideo(true);
                           try {
-                            setVideoUrl(await uploadFileToStorage('tutorials/videos', f));
+                            setVideoUrl(await uploadFileToStorage('public/tutorials/videos', f));
                           } finally {
                             setUploadingVideo(false);
+                            e.target.value = '';
                           }
                         }
                       }}
@@ -412,7 +413,13 @@ export function AdminTutorialsPage() {
                       className="hidden"
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
-                        if (f) setThumbnailUrl(await uploadFileToStorage('tutorials', f));
+                        if (f) {
+                          try {
+                            setThumbnailUrl(await uploadFileToStorage('public/tutorials', f));
+                          } finally {
+                            e.target.value = '';
+                          }
+                        }
                       }}
                     />
                   </label>
@@ -435,7 +442,13 @@ export function AdminTutorialsPage() {
                       className="hidden"
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
-                        if (f) setMentorAvatarUrl(await uploadFileToStorage('instructors', f));
+                        if (f) {
+                          try {
+                            setMentorAvatarUrl(await uploadFileToStorage('public/instructors', f));
+                          } finally {
+                            e.target.value = '';
+                          }
+                        }
                       }}
                     />
                   </label>

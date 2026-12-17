@@ -80,6 +80,7 @@ export function AdminShell({
     { to: '/admin/cms/refund-policy', label: 'Refund & Returns Policy', icon: RotateCcw },
     { to: '/admin/cms/terms', label: 'Terms & Conditions', icon: FileCheck2 },
     { to: '/admin/cms/privacy-policy', label: 'Privacy Policy', icon: Lock },
+    { to: '/admin/cms/agreements', label: 'Agreements Copy', icon: FileCheck2 },
     { to: '/admin/roles', label: 'Admin Roles', icon: ShieldCheck },
     { to: '/admin/settings', label: 'Settings', icon: Settings },
     { to: '/admin/audit-logs', label: 'Audit Logs', icon: History },

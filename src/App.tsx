@@ -228,6 +228,7 @@ export default function App() {
                   <Route path="/terms" element={<LegalPolicyPage type="terms" />} />
                   <Route path="/refund-policy" element={<LegalPolicyPage type="refund" />} />
                   <Route path="/refund-returns-policy" element={<LegalPolicyPage type="refund" />} />
+                  <Route path="/agreements" element={<LegalPolicyPage type="agreements" />} />
                   <Route path="/verify-certificate/:certificateId" element={<VerifyCertificatePage />} />
                   <Route path="/sitemap" element={<SitemapPage />} />
 
@@ -617,6 +618,14 @@ export default function App() {
                     element={
                       <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
                         <AdminCmsPage section="privacy-policy" />
+                      </ProtectedAdminRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/cms/agreements"
+                    element={
+                      <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
+                        <AdminCmsPage section="agreements" />
                       </ProtectedAdminRoute>
                     }
                   />

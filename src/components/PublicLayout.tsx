@@ -238,6 +238,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               <li><Link to="/privacy-policy" className="hover:text-amber-300 transition-colors">Privacy Policy</Link></li>
               <li><Link to="/terms" className="hover:text-amber-300 transition-colors">Terms &amp; Conditions</Link></li>
               <li><Link to="/refund-policy" className="hover:text-amber-300 transition-colors">Refund &amp; Returns Policy</Link></li>
+              <li><Link to="/agreements" className="hover:text-amber-300 transition-colors">Agreements</Link></li>
               <li><Link to="/sitemap" className="hover:text-amber-300 transition-colors">Sitemap</Link></li>
             </ul>
           </div>

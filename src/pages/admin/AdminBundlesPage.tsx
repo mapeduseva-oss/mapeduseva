@@ -132,8 +132,15 @@ export function AdminBundlesPage() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await uploadFileToStorage('bundles/media', file);
-    setThumbnail(url);
+    setError(null);
+    try {
+      const url = await uploadFileToStorage('public/bundles/media', file);
+      setThumbnail(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to upload bundle image.');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  FileCheck2,
   Globe,
   Heart,
   Lock,
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
+import { CourseDocumentsSection } from '../../components/CourseDocumentsSection';
 import {
   SeoHead,
   buildCourseSeoDescription,
@@ -46,7 +48,9 @@ import {
   getCourseChapters,
   getCourseLessons,
   getCourseReviews,
+  getEnrolledStudyMaterials,
   getInstructorById,
+  getPublicStudyMaterials,
   getSingleEnrollment,
   getUserWishlist,
   isPaidActiveEnrollment,
@@ -55,7 +59,7 @@ import {
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
 import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
-import type { Chapter, Course, Instructor, Lesson, Review } from '../../types/academy';
+import type { Chapter, Course, Instructor, Lesson, Review, StudyMaterial } from '../../types/academy';
 
 export function CourseDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -70,6 +74,7 @@ export function CourseDetailPage() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [studyMaterials, setStudyMaterials] = useState<StudyMaterial[]>([]);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -91,18 +96,21 @@ export function CourseDetailPage() {
         }
         setCourse(found);
         if (found) {
-          const [ch, ls, rv, inst] = await Promise.all([
+          const [ch, ls, rv, inst, pubMats] = await Promise.all([
             getCourseChapters(found.courseId).catch(() => []),
             getCourseLessons(found.courseId).catch(() => []),
             getCourseReviews(found.courseId).catch(() => []),
             found.instructorId ? getInstructorById(found.instructorId).catch(() => null) : Promise.resolve(null),
+            getPublicStudyMaterials().catch(() => []),
           ]);
           setChapters(ch);
           setLessons(ls);
           setReviews(rv);
           setLiveInstructor(inst);
+          setStudyMaterials(pubMats);
         } else {
           setLiveInstructor(null);
+          setStudyMaterials([]);
         }
       } finally {
         setLoading(false);
@@ -113,7 +121,23 @@ export function CourseDetailPage() {
   useEffect(() => {
     if (!firebaseUser || !course) return;
     getSingleEnrollment(firebaseUser.uid, course.courseId)
-      .then((e) => setIsEnrolled(isPaidActiveEnrollment(e)))
+      .then((e) => {
+        const enrolled = isPaidActiveEnrollment(e);
+        setIsEnrolled(enrolled);
+        if (enrolled) {
+          getEnrolledStudyMaterials([course.courseId])
+            .then((enrolledMats) => {
+              setStudyMaterials((prev) => {
+                const map = new Map<string, StudyMaterial>();
+                for (const item of [...prev, ...enrolledMats]) {
+                  map.set(item.materialId, item);
+                }
+                return Array.from(map.values());
+              });
+            })
+            .catch(() => {});
+        }
+      })
       .catch(() => {});
     getUserWishlist(firebaseUser.uid)
       .then((w) => setIsWishlisted(w.some((item) => item.courseId === course.courseId)))
@@ -381,7 +405,7 @@ export function CourseDetailPage() {
               </div>
             )}
 
-            {(course.promoVideoUrl || course.brochureUrl) && (
+            {(course.promoVideoUrl || course.brochureUrl || course.agreementUrl || settings.courseAgreementUrl) && (
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 {course.promoVideoUrl && (
                   <button
@@ -404,22 +428,33 @@ export function CourseDetailPage() {
                     Download Syllabus PDF
                   </a>
                 )}
+                {(course.agreementUrl || settings.courseAgreementUrl) && (
+                  <a
+                    href={course.agreementUrl || settings.courseAgreementUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/35 transition-colors"
+                  >
+                    <FileCheck2 className="w-4 h-4 text-amber-400" />
+                    Agreement Copy PDF
+                  </a>
+                )}
               </div>
             )}
           </div>
 
           {/* Sticky Purchase Module */}
           <div className="lg:col-span-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl text-slate-900 dark:text-slate-100 rounded-2xl border border-amber-400/30 dark:border-slate-800 overflow-hidden shadow-2xl">
-            <div className="aspect-[16/9] bg-slate-800 relative">
+            <div className="bg-slate-900 relative overflow-hidden">
               {course.banner || course.thumbnail ? (
                 <img
                   src={course.banner || course.thumbnail}
                   alt={course.title}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  className="w-full h-auto max-h-64 object-contain mx-auto block"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center">
+                <div className="aspect-[16/9] w-full flex items-center justify-center">
                   <BookOpen className="w-10 h-10 text-amber-400" />
                 </div>
               )}
@@ -590,6 +625,14 @@ export function CourseDetailPage() {
               </div>
             )}
           </section>
+
+          {/* Enrollment Agreement, Syllabus & Course PDFs / Study Materials */}
+          <CourseDocumentsSection
+            course={course}
+            studyMaterials={studyMaterials}
+            isCourseEnrolled={isEnrolled}
+            hasAnyEnrollment={isEnrolled}
+          />
 
           {/* Requirements & Target Audience */}
           {course.requirements && course.requirements.length > 0 && (

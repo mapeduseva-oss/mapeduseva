@@ -265,16 +265,32 @@ export function HomePage() {
           ...(activeSocialUrls.length > 0 ? { sameAs: activeSocialUrls } : {}),
         }}
       />
-      {/* Hero Section */}
-      <section data-design-section="hero" className="academy-hero-surface academy-grid-pattern border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-14 lg:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+      {/* Hero Section — Reference-matched dark atmospheric banner */}
+      <section
+        data-design-section="hero"
+        className="relative bg-[#0B1120] text-white overflow-hidden border-b border-amber-500/25"
+      >
+        <img
+          src={GENERATED_ASSETS.hero}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0B1120]/95 via-[#0B1120]/85 to-[#0B1120]/65 pointer-events-none" />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-14 lg:pt-16 lg:pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
-              <h1 className="text-3xl sm:text-4xl lg:text-[52px] font-extrabold text-[#0B1F3A] dark:text-white leading-[1.1] tracking-tight text-balance font-display">
+              <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
+                {settings.siteName} · {BRAND_PARENT_UNIT}
+              </p>
+
+              <h1 className="text-3xl sm:text-4xl lg:text-[50px] font-extrabold text-white leading-[1.1] tracking-tight text-balance font-display">
                 {settings.heroTitle}
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+              <p className="text-base sm:text-lg text-slate-300 max-w-2xl leading-relaxed">
                 {settings.heroSubtitle}
               </p>
 
@@ -289,12 +305,12 @@ export function HomePage() {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search courses, exams, skills..."
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-white/15 bg-white/95 dark:bg-slate-900/95 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-400"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-5 py-3 rounded-xl text-sm font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 whitespace-nowrap shrink-0"
+                  className="px-5 py-3 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-all duration-200 whitespace-nowrap shrink-0"
                 >
                   Search Catalog
                 </button>
@@ -303,14 +319,14 @@ export function HomePage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   to="/courses"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-amber-400 text-[#0B1120] hover:bg-amber-300 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 whitespace-nowrap shrink-0"
                 >
-                  Explore Courses
+                  Browse Courses
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
                   to="/tutorials"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-[#0B1F3A] dark:text-white hover:border-[#1D4ED8] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0"
                 >
                   Video Tutorials
                 </Link>
@@ -318,14 +334,14 @@ export function HomePage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="relative h-full min-h-[300px] rounded-2xl overflow-hidden border border-white/60 dark:border-slate-800 bg-[#0B1F3A] shadow-xl">
+              <div className="relative rounded-2xl overflow-hidden border border-amber-400/25 bg-[#0B1F3A] shadow-2xl aspect-[4/3]">
                 <img
                   src={GENERATED_ASSETS.hero}
                   alt="Learners studying at Professional's Academy"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B1F3A]/90 via-[#0B1F3A]/45 to-transparent p-6 text-white">
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B1120]/95 via-[#0B1120]/50 to-transparent p-6 text-white">
                   <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
                   <p className="text-sm font-semibold text-white mt-0.5">
                     Mentor-led cohorts, timed mock exams &amp; QR-verified credentials.
@@ -334,23 +350,25 @@ export function HomePage() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Live Firebase Stats Strip */}
-          <div data-design-section="stats" className="mt-12 pt-8 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-2 lg:grid-cols-4 gap-6">
-            {liveMetrics.map((m) => (
-              <div
-                key={m.label}
-                className="p-4 rounded-xl bg-white/60 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200/70 dark:border-slate-800/70 space-y-1"
-              >
-                <p className="text-2xl sm:text-3xl font-extrabold text-[#0B1F3A] dark:text-white tabular-nums font-display">
-                  {loading ? '—' : formatCompactNumber(m.value)}
-                </p>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {m.label}
-                </p>
-              </div>
-            ))}
-          </div>
+      {/* Clean White KPI Stats Bar — Reference-matched */}
+      <section
+        data-design-section="stats"
+        className="bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
+          {liveMetrics.map((m) => (
+            <div key={m.label} className="space-y-1.5">
+              <p className="text-3xl sm:text-4xl font-extrabold text-[#B45309] dark:text-amber-400 tabular-nums font-display">
+                {loading ? '—' : formatCompactNumber(m.value)}
+              </p>
+              <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400">
+                {m.label}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -376,26 +394,14 @@ export function HomePage() {
       )}
 
       {/* Featured Courses Section */}
-      <section data-design-section="courses" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800/80 pb-5">
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-              Curated Curriculum
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#0B1F3A] dark:text-white font-display">
-              Featured Programs
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              Courses selected by our academic board for examination and industry readiness.
-            </p>
-          </div>
-          <Link
-            to="/courses"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
-          >
-            View All Courses
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+      <section data-design-section="courses" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-10">
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0B1F3A] dark:text-white font-display tracking-tight">
+            Featured Courses
+          </h2>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+            Start learning with our most popular courses curated by our academic board
+          </p>
         </div>
 
         {loading ? (
@@ -418,6 +424,16 @@ export function HomePage() {
             ))}
           </div>
         )}
+
+        <div className="text-center pt-2">
+          <Link
+            to="/courses"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 text-[#0B1F3A] dark:text-white hover:border-[#0B1F3A] dark:hover:border-amber-400 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors"
+          >
+            View All Courses
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
       </section>
 
       {/* Course Bundles Section */}
@@ -766,6 +782,34 @@ export function HomePage() {
         </section>
       )}
 
+      {/* Ready to Start Learning CTA Banner — Reference-matched */}
+      <section className="relative bg-[#0B1120] text-white py-16 lg:py-20 overflow-hidden border-t border-slate-800">
+        <img
+          src={GENERATED_ASSETS.hero}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-[#0B1120]/75 pointer-events-none" />
+        <div className="relative max-w-3xl mx-auto px-4 text-center space-y-5">
+          <h2 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight">
+            Ready to Start Learning?
+          </h2>
+          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            Join learners advancing their academic and professional goals with {settings.siteName}.
+          </p>
+          <div className="pt-1">
+            <Link
+              to="/courses"
+              className="inline-flex items-center gap-2 px-7 py-3 rounded-xl text-sm font-bold bg-amber-400 text-[#0B1120] hover:bg-amber-300 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200"
+            >
+              Get Started
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
     </PublicLayout>
   );
 }

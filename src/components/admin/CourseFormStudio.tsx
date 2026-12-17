@@ -116,6 +116,8 @@ export function CourseFormStudio({
   const [banner, setBanner] = useState(seed?.banner || '');
   const [promoVideoUrl, setPromoVideoUrl] = useState(seed?.promoVideoUrl || '');
   const [brochureUrl, setBrochureUrl] = useState(seed?.brochureUrl || '');
+  const [agreementTitle, setAgreementTitle] = useState(seed?.agreementTitle || '');
+  const [agreementUrl, setAgreementUrl] = useState(seed?.agreementUrl || '');
   const [uploadingField, setUploadingField] = useState<string | null>(null);
 
   // Step 2: Pricing & Schedule
@@ -222,6 +224,7 @@ export function CourseFormStudio({
       setError(err instanceof Error ? err.message : 'File upload failed.');
     } finally {
       setUploadingField(null);
+      e.target.value = '';
     }
   };
 
@@ -351,6 +354,8 @@ export function CourseFormStudio({
         banner: banner.trim().slice(0, 1000),
         promoVideoUrl: promoVideoUrl.trim().slice(0, 1000),
         brochureUrl: brochureUrl.trim().slice(0, 1000),
+        agreementTitle: agreementTitle.trim().slice(0, 180),
+        agreementUrl: agreementUrl.trim().slice(0, 1000),
         categoryId,
         categoryName: activeCategory?.name || '',
         instructorId,
@@ -851,6 +856,48 @@ export function CourseFormStudio({
                           className="hidden"
                           onChange={(e) =>
                             handleFileUpload(e, 'courses/brochures', 'brochure', setBrochureUrl)
+                          }
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1 inline-flex items-center gap-1">
+                      <FileText className="w-3.5 h-3.5 text-amber-600" />
+                      Course Agreement Title (optional override)
+                    </label>
+                    <input
+                      maxLength={180}
+                      value={agreementTitle}
+                      onChange={(e) => setAgreementTitle(e.target.value)}
+                      placeholder="Uses Global All-Courses Agreement if blank"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1 inline-flex items-center gap-1">
+                      <FileText className="w-3.5 h-3.5 text-amber-600" />
+                      Course Agreement Copy PDF (optional override)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        maxLength={1000}
+                        value={agreementUrl}
+                        onChange={(e) => setAgreementUrl(e.target.value)}
+                        placeholder="https://.../course-agreement.pdf or upload"
+                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                      <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer flex items-center gap-1.5 hover:border-[#1D4ED8]">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{uploadingField === 'agreement' ? '...' : 'PDF'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,application/pdf,.doc,.docx"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleFileUpload(e, 'courses/agreements', 'agreement', setAgreementUrl)
                           }
                         />
                       </label>

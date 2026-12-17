@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Award, Building2, CheckCircle2, ChevronDown, Clock, FileText, Mail, MapPin, Phone, ShieldCheck, XCircle } from 'lucide-react';
+import { Award, Building2, CheckCircle2, ChevronDown, Clock, Download, FileText, Mail, MapPin, Phone, ShieldCheck, XCircle } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { BrandLockup } from '../../components/BrandLockup';
 import { SeoHead } from '../../components/SeoHead';
 import { useSettings } from '../../contexts/SettingsContext';
-import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
+import { BRAND_PARENT_UNIT, DEFAULT_WEBSITE_SETTINGS } from '../../data/demoSeedData';
 import { getCertificateById } from '../../services/firestoreService';
 import type { Certificate } from '../../types/academy';
 
@@ -165,7 +165,7 @@ export function parsePolicySections(rawText: string, fallbackHeading = 'Policy O
 export function LegalPolicyPage({
   type,
 }: {
-  type: 'privacy' | 'terms' | 'refund';
+  type: 'privacy' | 'terms' | 'refund' | 'agreements';
 }) {
   const { settings } = useSettings();
   const metaMap = {
@@ -187,6 +187,12 @@ export function LegalPolicyPage({
         'Clear eligibility rules, review timelines, cancellation guidelines, and billing support for digital courses.',
       canonical: '/refund-policy',
     },
+    agreements: {
+      title: settings.courseAgreementTitle || 'Student Enrollment & Course Agreements',
+      subtitle:
+        'Standard enrollment terms, academic integrity guidelines, certification requirements, and downloadable agreement copy for all courses.',
+      canonical: '/agreements',
+    },
   };
 
   const meta = metaMap[type];
@@ -195,6 +201,8 @@ export function LegalPolicyPage({
       ? settings.privacyPolicy
       : type === 'terms'
       ? settings.termsConditions
+      : type === 'agreements'
+      ? settings.courseAgreementBody || DEFAULT_WEBSITE_SETTINGS.courseAgreementBody || ''
       : settings.refundPolicy;
 
   const combinedBody =
@@ -231,6 +239,7 @@ export function LegalPolicyPage({
     { to: '/privacy-policy', label: 'Privacy Policy', active: type === 'privacy' },
     { to: '/terms', label: 'Terms & Conditions', active: type === 'terms' },
     { to: '/refund-policy', label: 'Refund & Returns Policy', active: type === 'refund' },
+    { to: '/agreements', label: 'Agreements', active: type === 'agreements' },
   ];
 
   return (
@@ -261,9 +270,22 @@ export function LegalPolicyPage({
               {meta.title}
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">{meta.subtitle}</p>
-            <p className="text-xs text-slate-400 pt-1">
-              Last Updated: <span className="text-slate-200 font-medium">{updatedLabel}</span>
-            </p>
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <p className="text-xs text-slate-400">
+                Last Updated: <span className="text-slate-200 font-medium">{updatedLabel}</span>
+              </p>
+              {type === 'agreements' && settings.courseAgreementUrl && (
+                <a
+                  href={settings.courseAgreementUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-[#0B1F3A] hover:bg-amber-300 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download Official Agreement Copy PDF
+                </a>
+              )}
+            </div>
           </div>
 
           {/* Quick Institutional Page Switcher */}
@@ -445,6 +467,7 @@ export function SitemapPage() {
         { to: '/privacy-policy', label: 'Privacy Policy' },
         { to: '/terms', label: 'Terms & Conditions' },
         { to: '/refund-policy', label: 'Refund & Returns Policy' },
+        { to: '/agreements', label: 'Student & Course Agreements' },
       ],
     },
     {

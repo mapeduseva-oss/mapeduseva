@@ -144,12 +144,12 @@ export function BlogPage() {
 
         <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
           {activePost.coverImage && (
-            <div className="aspect-[16/8] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900">
+            <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900">
               <img
                 src={activePost.coverImage}
                 alt={activePost.title}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                className="w-full h-auto max-h-[440px] object-contain mx-auto block"
               />
             </div>
           )}

@@ -18,6 +18,7 @@ import {
   Share2,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
 import { LearnerOutcomesEditor } from '../../components/admin/LearnerOutcomesEditor';
@@ -53,7 +54,10 @@ import {
   writeAuditLog,
 } from '../../services/firestoreService';
 import { calculateOrderGst, formatINR } from '../../services/paymentService';
-import { uploadFileToStorage } from '../../services/storageService';
+import {
+  uploadCmsImageWithFallback,
+  uploadFileToStorage,
+} from '../../services/storageService';
 import {
   DEFAULT_WEBSITE_SETTINGS,
   SOCIAL_PLATFORM_OPTIONS,
@@ -345,7 +349,8 @@ export type CmsSection =
   | 'blog'
   | 'refund-policy'
   | 'terms'
-  | 'privacy-policy';
+  | 'privacy-policy'
+  | 'agreements';
 
 const CMS_SECTION_META: Record<
   CmsSection,
@@ -406,6 +411,13 @@ const CMS_SECTION_META: Record<
     liveHref: '/privacy-policy',
     liveLabel: 'View Live Privacy Policy',
     saveLabel: 'Save Privacy Policy',
+  },
+  agreements: {
+    title: 'Edit Course & Enrollment Agreements',
+    subtitle: 'Manage the Agreement Copy text and Agreement PDF displayed on all course pages and /agreements.',
+    liveHref: '/agreements',
+    liveLabel: 'View Live Agreements Page',
+    saveLabel: 'Save Agreements Page',
   },
 };
 
@@ -501,11 +513,20 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [mapLat, setMapLat] = useState(settings.mapLat);
   const [mapLng, setMapLng] = useState(settings.mapLng);
 
-  // Legal Policies
+  // Legal Policies & Agreements
   const [privacyPolicy, setPrivacyPolicy] = useState(settings.privacyPolicy);
   const [termsConditions, setTermsConditions] = useState(settings.termsConditions);
   const [refundPolicy, setRefundPolicy] = useState(settings.refundPolicy);
   const [cancellationPolicy, setCancellationPolicy] = useState(settings.cancellationPolicy);
+  const [courseAgreementTitle, setCourseAgreementTitle] = useState(
+    settings.courseAgreementTitle ||
+      DEFAULT_WEBSITE_SETTINGS.courseAgreementTitle ||
+      'Student Enrollment & Course Learning Agreement'
+  );
+  const [courseAgreementUrl, setCourseAgreementUrl] = useState(settings.courseAgreementUrl || '');
+  const [courseAgreementBody, setCourseAgreementBody] = useState(
+    settings.courseAgreementBody || DEFAULT_WEBSITE_SETTINGS.courseAgreementBody || ''
+  );
 
   // Careers
   const [careersHeadline, setCareersHeadline] = useState(settings.careersHeadline || '');
@@ -525,6 +546,11 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [saving, setSaving] = useState(false);
   const [seedBusy, setSeedBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [saveErrorMsg, setSaveErrorMsg] = useState<string | null>(null);
+  const [uploadingField, setUploadingField] = useState<string | null>(null);
+  const [popupUploadMsg, setPopupUploadMsg] = useState<string | null>(null);
+  const [popupUploadError, setPopupUploadError] = useState<string | null>(null);
+  const [blogUploadError, setBlogUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     setHeroTitle(settings.heroTitle);
@@ -587,6 +613,15 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setTermsConditions(settings.termsConditions);
     setRefundPolicy(settings.refundPolicy);
     setCancellationPolicy(settings.cancellationPolicy);
+    setCourseAgreementTitle(
+      settings.courseAgreementTitle ||
+        DEFAULT_WEBSITE_SETTINGS.courseAgreementTitle ||
+        'Student Enrollment & Course Learning Agreement'
+    );
+    setCourseAgreementUrl(settings.courseAgreementUrl || '');
+    setCourseAgreementBody(
+      settings.courseAgreementBody || DEFAULT_WEBSITE_SETTINGS.courseAgreementBody || ''
+    );
     setCareersHeadline(settings.careersHeadline || '');
     setCareersSubtitle(settings.careersSubtitle || '');
     setCareersIntro(settings.careersIntro || '');
@@ -633,6 +668,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     e.preventDefault();
     setSaving(true);
     setStatusMsg(null);
+    setSaveErrorMsg(null);
     try {
       const cleanedOpenings = careersOpenings
         .filter((job) => job.title.trim())
@@ -707,6 +743,8 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         }));
 
       await saveWebsiteSettings({
+        siteName: settings.siteName?.trim() || DEFAULT_WEBSITE_SETTINGS.siteName,
+        tagline: settings.tagline?.trim() || DEFAULT_WEBSITE_SETTINGS.tagline,
         heroTitle: heroTitle.trim(),
         heroSubtitle: heroSubtitle.trim(),
         heroBadge: heroBadge.trim(),
@@ -762,6 +800,9 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         termsConditions: termsConditions.trim(),
         refundPolicy: refundPolicy.trim(),
         cancellationPolicy: cancellationPolicy.trim(),
+        courseAgreementTitle: courseAgreementTitle.trim().slice(0, 180),
+        courseAgreementUrl: courseAgreementUrl.trim().slice(0, 1000),
+        courseAgreementBody: courseAgreementBody.trim().slice(0, 12000),
         careersHeadline: careersHeadline.trim(),
         careersSubtitle: careersSubtitle.trim(),
         careersIntro: careersIntro.trim(),
@@ -800,7 +841,14 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
       }
 
       await refreshSettings();
+      setPopupUploadMsg(null);
       setStatusMsg('Website CMS content published to Firestore.');
+    } catch (err) {
+      setSaveErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Unable to publish Website CMS changes. Please try again.'
+      );
     } finally {
       setSaving(false);
     }
@@ -902,6 +950,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                   { to: '/admin/cms/refund-policy', label: 'Refund & Returns' },
                   { to: '/admin/cms/terms', label: 'Terms & Conditions' },
                   { to: '/admin/cms/privacy-policy', label: 'Privacy Policy' },
+                  { to: '/admin/cms/agreements', label: 'Agreements' },
                 ].map((item) => (
                   <Link
                     key={item.to}
@@ -919,6 +968,12 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         {statusMsg && (
           <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
             {statusMsg}
+          </div>
+        )}
+
+        {saveErrorMsg && (
+          <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300">
+            {saveErrorMsg}
           </div>
         )}
 
@@ -1172,6 +1227,122 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                     rows={20}
                     value={privacyPolicy}
                     onChange={(e) => setPrivacyPolicy(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed font-sans"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SECTION: AGREEMENTS */}
+          {section === 'agreements' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Appears across all course pages &amp; at <code className="font-mono">/agreements</code>. Use numbered headings (<code className="font-mono">1. Section Title</code>) for Table of Contents.
+                </p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCourseAgreementTitle(
+                        DEFAULT_WEBSITE_SETTINGS.courseAgreementTitle ||
+                          'Student Enrollment & Course Learning Agreement'
+                      );
+                      setCourseAgreementBody(DEFAULT_WEBSITE_SETTINGS.courseAgreementBody || '');
+                      setStatusMsg(
+                        'Loaded structured Agreement Copy reference template. Click Save Changes to publish.'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[11px] font-semibold hover:bg-amber-100"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Load Reference Template
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPolicyPreview((p) => !p)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold"
+                  >
+                    <Eye className="w-3 h-3" />
+                    {policyPreview ? 'Edit Text' : 'Preview Layout'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold mb-1.5">Agreement Title</label>
+                  <input
+                    value={courseAgreementTitle}
+                    onChange={(e) => setCourseAgreementTitle(e.target.value)}
+                    maxLength={180}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1.5">Agreement Copy PDF URL (Optional)</label>
+                  <div className="flex gap-2">
+                    <input
+                      value={courseAgreementUrl}
+                      onChange={(e) => setCourseAgreementUrl(e.target.value)}
+                      maxLength={1000}
+                      placeholder="https://.../agreement.pdf or upload"
+                      className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1">
+                      <Upload className="w-3.5 h-3.5" />
+                      Upload PDF
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf,.doc,.docx"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            setCourseAgreementUrl(
+                              await uploadFileToStorage('courses/agreements', f)
+                            );
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {policyPreview ? (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 divide-y divide-slate-200 dark:divide-slate-800">
+                  {parsePolicySections(courseAgreementBody, courseAgreementTitle || 'Agreements').map(
+                    (sec) => (
+                      <div key={sec.id} className="p-4 space-y-2">
+                        <h4 className="text-sm font-bold text-[#0B1F3A] dark:text-white font-display">
+                          {sec.heading}
+                        </h4>
+                        {sec.blocks.map((b, bi) =>
+                          b.type === 'paragraph' ? (
+                            <p key={bi} className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                              {b.text}
+                            </p>
+                          ) : (
+                            <ul key={bi} className="list-disc pl-5 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                              {b.items.map((it, ii) => (
+                                <li key={ii}>{it}</li>
+                              ))}
+                            </ul>
+                          )
+                        )}
+                      </div>
+                    )
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-semibold mb-1.5">Agreement Copy Body</label>
+                  <textarea
+                    rows={16}
+                    value={courseAgreementBody}
+                    onChange={(e) => setCourseAgreementBody(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed font-sans"
                   />
                 </div>
@@ -2022,9 +2193,9 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                         </div>
                       </div>
 
-                      <div className="md:col-span-3">
+                      <div className="md:col-span-3 space-y-2">
                         <label className="block font-semibold mb-1">Cover Image URL</label>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <input
                             value={post.coverImage || ''}
                             onChange={(e) =>
@@ -2035,29 +2206,45 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                               )
                             }
                             placeholder="https://... or upload cover image"
-                            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                           />
-                          <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1">
-                            <Upload className="w-3.5 h-3.5" />
-                            Upload Cover
+                          <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1.5 font-semibold hover:border-[#1D4ED8]">
+                            <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                            {uploadingField === `blog-${post.id}` ? 'Uploading...' : 'Upload Cover'}
                             <input
                               type="file"
                               accept="image/*"
+                              disabled={uploadingField === `blog-${post.id}`}
                               className="hidden"
                               onChange={async (e) => {
                                 const f = e.target.files?.[0];
-                                if (f) {
-                                  const uploadedUrl = await uploadFileToStorage('blog', f);
+                                if (!f) return;
+                                setBlogUploadError(null);
+                                setUploadingField(`blog-${post.id}`);
+                                try {
+                                  const { url } = await uploadCmsImageWithFallback('public/blog', f);
                                   setBlogPosts((prev) =>
                                     prev.map((p) =>
-                                      p.id === post.id ? { ...p, coverImage: uploadedUrl } : p
+                                      p.id === post.id ? { ...p, coverImage: url } : p
                                     )
                                   );
+                                } catch (err) {
+                                  setBlogUploadError(
+                                    err instanceof Error ? err.message : 'Unable to upload blog cover image.'
+                                  );
+                                } finally {
+                                  setUploadingField(null);
+                                  e.target.value = '';
                                 }
                               }}
                             />
                           </label>
                         </div>
+                        {blogUploadError && (
+                          <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                            {blogUploadError}
+                          </p>
+                        )}
                       </div>
 
                       <div className="md:col-span-3">
@@ -2203,28 +2390,92 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
                   </div>
-                  <div className="md:col-span-2">
-                    <label className="block font-semibold mb-1">Popup Banner Image URL</label>
-                    <div className="flex gap-2">
+                  <div className="md:col-span-2 space-y-2.5">
+                    <label className="block font-semibold">Popup Banner Image URL</label>
+                    <div className="flex flex-wrap gap-2">
                       <input
                         value={popupBannerImage}
-                        onChange={(e) => setPopupBannerImage(e.target.value)}
-                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        onChange={(e) => {
+                          setPopupBannerImage(e.target.value);
+                          setPopupUploadError(null);
+                        }}
+                        placeholder="https://... or upload banner image"
+                        className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                       />
-                      <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1">
-                        <Upload className="w-3.5 h-3.5" />
-                        Upload Image
+                      <label className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer inline-flex items-center gap-1.5 font-semibold hover:border-[#1D4ED8] transition-colors">
+                        <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                        {uploadingField === 'popupBannerImage' ? 'Uploading...' : 'Upload Image'}
                         <input
                           type="file"
                           accept="image/*"
+                          disabled={uploadingField === 'popupBannerImage'}
                           className="hidden"
                           onChange={async (e) => {
                             const f = e.target.files?.[0];
-                            if (f) setPopupBannerImage(await uploadFileToStorage('branding/popup', f));
+                            if (!f) return;
+                            setPopupUploadError(null);
+                            setPopupUploadMsg(null);
+                            setUploadingField('popupBannerImage');
+                            try {
+                              const { url } = await uploadCmsImageWithFallback(
+                                'public/branding/popup',
+                                f
+                              );
+                              setPopupBannerImage(url);
+                              setPopupUploadMsg(
+                                'Popup banner image ready. Click "Save Homepage & Banners" below to publish it live.'
+                              );
+                            } catch (err) {
+                              setPopupUploadError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Unable to upload popup banner image.'
+                              );
+                            } finally {
+                              setUploadingField(null);
+                              e.target.value = '';
+                            }
                           }}
                         />
                       </label>
+                      {popupBannerImage && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPopupBannerImage('');
+                            setPopupUploadMsg(null);
+                            setPopupUploadError(null);
+                          }}
+                          className="px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 inline-flex items-center gap-1 font-semibold hover:bg-red-50 dark:hover:bg-red-950/30"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          Clear
+                        </button>
+                      )}
                     </div>
+
+                    {popupUploadError && (
+                      <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-[11px] font-semibold text-red-700 dark:text-red-300">
+                        {popupUploadError}
+                      </div>
+                    )}
+
+                    {popupUploadMsg && (
+                      <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {popupUploadMsg}
+                      </div>
+                    )}
+
+                    {popupBannerImage && (
+                      <div className="inline-block rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-transparent max-w-full">
+                        <img
+                          src={popupBannerImage}
+                          alt={popupBannerTitle || 'Popup banner preview'}
+                          referrerPolicy="no-referrer"
+                          className="w-auto max-w-full h-auto max-h-72 object-contain block"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2407,6 +2658,8 @@ export function AdminSettingsPage() {
   const [testMailMsg, setTestMailMsg] = useState<string | null>(null);
   const [socialError, setSocialError] = useState('');
   const [gstError, setGstError] = useState('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -2694,29 +2947,68 @@ export function AdminSettingsPage() {
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
           </div>
-          <div className="md:col-span-2">
-            <label className="block font-semibold mb-1">Custom Brand Logo URL</label>
-            <div className="flex gap-2">
+          <div className="md:col-span-2 space-y-2">
+            <label className="block font-semibold">Custom Brand Logo URL</label>
+            <div className="flex flex-wrap gap-2">
               <input
                 value={logo}
-                onChange={(e) => setLogo(e.target.value)}
+                onChange={(e) => {
+                  setLogo(e.target.value);
+                  setLogoUploadError(null);
+                }}
                 placeholder="Leave blank to use clean text-based wordmark"
-                className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
-              <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1">
-                <Upload className="w-3.5 h-3.5" />
-                Upload Logo
+              <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1.5 font-semibold hover:border-[#1D4ED8]">
+                <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
                 <input
                   type="file"
                   accept="image/*"
+                  disabled={uploadingLogo}
                   className="hidden"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
-                    if (f) setLogo(await uploadFileToStorage('branding', f));
+                    if (!f) return;
+                    setLogoUploadError(null);
+                    setUploadingLogo(true);
+                    try {
+                      const { url } = await uploadCmsImageWithFallback('public/branding', f);
+                      setLogo(url);
+                    } catch (err) {
+                      setLogoUploadError(
+                        err instanceof Error ? err.message : 'Unable to upload brand logo.'
+                      );
+                    } finally {
+                      setUploadingLogo(false);
+                      e.target.value = '';
+                    }
                   }}
                 />
               </label>
             </div>
+            {logoUploadError && (
+              <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                {logoUploadError}
+              </p>
+            )}
+            {logo && (
+              <div className="inline-flex items-center gap-3 p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+                <img
+                  src={logo}
+                  alt="Brand logo preview"
+                  referrerPolicy="no-referrer"
+                  className="h-10 w-auto max-w-[180px] object-contain"
+                />
+                <button
+                  type="button"
+                  onClick={() => setLogo('')}
+                  className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
           </div>
 
           <div>

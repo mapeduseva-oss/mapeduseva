@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
 import { BRAND_LOGO_PATH, BRAND_PARENT_UNIT } from '../data/demoSeedData';
@@ -18,28 +18,36 @@ export function BrandLockup({
   const [imgFailed, setImgFailed] = useState(false);
   const logoSrc = settings.logo?.trim() || BRAND_LOGO_PATH;
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [logoSrc]);
+
   const sizeMap = {
     xs: {
       gap: 'gap-2.5',
-      img: 'h-9 w-9',
+      img: 'h-9 w-auto max-w-[110px]',
+      fallback: 'h-9 w-9',
       title: 'text-[14.5px] leading-tight',
       unit: 'text-[10px] leading-tight',
     },
     sm: {
       gap: 'gap-3',
-      img: 'h-10 w-10',
+      img: 'h-10 w-auto max-w-[125px]',
+      fallback: 'h-10 w-10',
       title: 'text-base sm:text-lg leading-tight',
       unit: 'text-[10.5px] leading-tight',
     },
     md: {
       gap: 'gap-3',
-      img: 'h-12 w-12',
+      img: 'h-12 w-auto max-w-[150px]',
+      fallback: 'h-12 w-12',
       title: 'text-lg sm:text-xl leading-tight',
       unit: 'text-[11px] leading-tight',
     },
     lg: {
       gap: 'gap-3',
-      img: 'h-14 w-14',
+      img: 'h-14 w-auto max-w-[180px]',
+      fallback: 'h-14 w-14',
       title: 'text-xl sm:text-2xl leading-tight',
       unit: 'text-xs leading-tight',
     },
@@ -73,7 +81,7 @@ export function BrandLockup({
         </span>
       ) : (
         <span
-          className={`${sizeMap.img} rounded-lg bg-[#0B1F3A] text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/40`}
+          className={`${sizeMap.fallback} rounded-lg bg-[#0B1F3A] text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/40`}
         >
           <GraduationCap className="w-5 h-5" />
         </span>

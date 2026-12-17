@@ -364,7 +364,13 @@ export function AdminInstructorsPage() {
                   className="hidden"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
-                    if (f) setPhoto(await uploadFileToStorage('instructors', f));
+                    if (f) {
+                      try {
+                        setPhoto(await uploadFileToStorage('public/instructors', f));
+                      } finally {
+                        e.target.value = '';
+                      }
+                    }
                   }}
                 />
               </label>

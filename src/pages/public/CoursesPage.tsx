@@ -4,6 +4,7 @@ import { Search, SlidersHorizontal } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { CourseCard } from '../../components/CourseCard';
 import { BundleCard } from '../../components/BundleCard';
+import { CourseDocumentsSection } from '../../components/CourseDocumentsSection';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -12,12 +13,13 @@ import { BRAND_PARENT_UNIT, DEMO_CATEGORIES, DEMO_COURSES, DEMO_INSTRUCTORS } fr
 import {
   getActiveCategories,
   getActiveInstructors,
+  getPublicStudyMaterials,
   getPublishedBundles,
   getPublishedCourses,
   getStudentEnrollments,
   isPaidActiveEnrollment,
 } from '../../services/firestoreService';
-import type { Category, Course, CourseBundle, Instructor } from '../../types/academy';
+import type { Category, Course, CourseBundle, Instructor, StudyMaterial } from '../../types/academy';
 
 const PAGE_SIZE = 9;
 
@@ -28,6 +30,7 @@ export function CoursesPage() {
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [bundles, setBundles] = useState<CourseBundle[]>([]);
+  const [studyMaterials, setStudyMaterials] = useState<StudyMaterial[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [instructors, setInstructors] = useState<Instructor[]>([]);
   const [enrolledIds, setEnrolledIds] = useState<Set<string>>(new Set());
@@ -47,13 +50,15 @@ export function CoursesPage() {
     (async () => {
       setLoading(true);
       try {
-        const [c, cats, inst, b] = await Promise.all([
+        const [c, cats, inst, b, mats] = await Promise.all([
           getPublishedCourses(),
           getActiveCategories(),
           getActiveInstructors(),
           getPublishedBundles().catch(() => []),
+          getPublicStudyMaterials().catch(() => []),
         ]);
         setBundles(b);
+        setStudyMaterials(mats);
         if (c.length === 0) {
           setCourses(DEMO_COURSES as Course[]);
           setCategories(DEMO_CATEGORIES as Category[]);
@@ -349,6 +354,12 @@ export function CoursesPage() {
             </button>
           </div>
         )}
+
+        {/* All-Courses Agreement Copy & Shared Study PDFs */}
+        <CourseDocumentsSection
+          studyMaterials={studyMaterials}
+          hasAnyEnrollment={enrolledIds.size > 0}
+        />
 
         {/* Course Bundles Section */}
         {bundles.length > 0 && (

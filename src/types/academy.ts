@@ -102,6 +102,8 @@ export interface Course {
   banner?: string;
   promoVideoUrl?: string;
   brochureUrl?: string;
+  agreementTitle?: string;
+  agreementUrl?: string;
   categoryId: string;
   categoryName?: string;
   instructorId: string;
@@ -713,6 +715,17 @@ export interface WebsiteDesignSettings {
   segments: Partial<Record<WebsiteSegmentKey, SectionDesignStyle>>;
 }
 
+export interface CourseDocumentItem {
+  id: string;
+  title: string;
+  description?: string;
+  docType: 'agreement' | 'pdf' | 'study_material';
+  fileUrl: string;
+  fileType?: string;
+  accessType: 'public' | 'enrolled';
+  enabled: boolean;
+}
+
 export interface WebsiteSettings {
   settingsId: string;
   siteName: string;
@@ -755,6 +768,10 @@ export interface WebsiteSettings {
   termsConditions: string;
   refundPolicy: string;
   cancellationPolicy: string;
+  courseAgreementTitle?: string;
+  courseAgreementUrl?: string;
+  courseAgreementBody?: string;
+  allCoursesDocuments?: CourseDocumentItem[];
   contactHeadline?: string;
   contactSubtitle?: string;
   officeHours?: string;

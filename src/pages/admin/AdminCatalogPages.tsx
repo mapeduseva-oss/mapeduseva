@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Edit2, Eye, EyeOff, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
+import { AllCoursesDocsManager } from '../../components/admin/AllCoursesDocsManager';
 import { CourseFormStudio } from '../../components/admin/CourseFormStudio';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -185,6 +186,8 @@ export function AdminCoursesPage() {
             }}
           />
         )}
+
+        <AllCoursesDocsManager />
 
         {/* Filter & Search Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">

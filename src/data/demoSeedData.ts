@@ -6,6 +6,7 @@ import type {
   Category,
   Course,
   CourseBundle,
+  CourseDocumentItem,
   Instructor,
   PartnerItem,
   PartnerSchoolItem,
@@ -456,6 +457,17 @@ Enrolled learners wishing to cancel a scheduled cohort seat prior to batch comme
 
 3. Platform-Initiated Cancellations
 In the rare event that a scheduled live cohort is cancelled or rescheduled by the academy, affected paid learners will be offered either a transfer to an equivalent batch or a full refund of the paid fee.`,
+  courseAgreementTitle: 'Student Enrollment & Course Learning Agreement',
+  courseAgreementUrl: '',
+  courseAgreementBody: `1. Enrollment & Course Access Agreement
+This Enrollment Agreement governs all courses, cohorts, mock test series, and downloadable study materials offered by Professional's Academy (A Unit of M.A.P. Enterprises). By enrolling in any course, you confirm that you have reviewed the course schedule, syllabus, and fee structure.
+
+2. Single-Learner License & Intellectual Property
+All course PDFs, lecture notes, recordings, worksheets, and assessments are licensed exclusively for the registered learner's personal study. Unauthorized copying, commercial redistribution, or sharing of credentials is strictly prohibited.
+
+3. Academic Integrity & Certification
+Course completion certificates with QR verification are issued upon completing required modules and passing milestone evaluations within the active validity window.`,
+  allCoursesDocuments: [] satisfies CourseDocumentItem[],
   contactHeadline: 'Contact Admissions & Support',
   contactSubtitle:
     'Have a question about a course syllabus, institutional cohort, or enrollment? Reach us directly.',

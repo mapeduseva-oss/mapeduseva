@@ -175,7 +175,7 @@ service cloud.firestore {
 
     function isValidCourse(data) {
       return data.keys().hasAll(['courseId', 'title', 'slug', 'shortDescription', 'description', 'categoryId', 'instructorId', 'price', 'discountedPrice', 'level', 'duration', 'language', 'featured', 'published', 'certificateEnabled', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'startDate', 'endDate', 'enrollmentOpenDate', 'enrollmentCloseDate', 'rescheduleNote', 'isRescheduled', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'agreementTitle', 'agreementUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'startDate', 'endDate', 'enrollmentOpenDate', 'enrollmentCloseDate', 'rescheduleNote', 'isRescheduled', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
         && isValidId(data.courseId)
         && isValidString(data.title, 3, 180)
         && isValidOptionalString(data, 'subtitle', 200)
@@ -186,6 +186,8 @@ service cloud.firestore {
         && isValidOptionalString(data, 'banner', 1000)
         && isValidOptionalString(data, 'promoVideoUrl', 1000)
         && isValidOptionalString(data, 'brochureUrl', 1000)
+        && isValidOptionalString(data, 'agreementTitle', 180)
+        && isValidOptionalString(data, 'agreementUrl', 1000)
         && isValidId(data.categoryId)
         && isValidOptionalString(data, 'categoryName', 100)
         && isValidId(data.instructorId)
@@ -549,6 +551,10 @@ service cloud.firestore {
         && isValidBoundedList(data, 'learningPathSteps', 20)
         && (!('numberFormatting' in data) || data.numberFormatting is map)
         && (!('designSettings' in data) || data.designSettings is map)
+        && isValidOptionalString(data, 'courseAgreementTitle', 180)
+        && isValidOptionalString(data, 'courseAgreementUrl', 1000)
+        && isValidOptionalString(data, 'courseAgreementBody', 12000)
+        && isValidBoundedList(data, 'allCoursesDocuments', 30)
         && data.updatedAt is timestamp;
     }
 

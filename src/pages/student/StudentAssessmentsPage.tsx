@@ -171,10 +171,11 @@ export function StudentAssignmentsPage() {
     if (!file || !firebaseUser) return;
     setUploading(true);
     try {
-      const url = await uploadFileToStorage(`submissions/${firebaseUser.uid}`, file);
+      const url = await uploadFileToStorage(`users/${firebaseUser.uid}/submissions`, file);
       setFileUrl(url);
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 

@@ -170,7 +170,7 @@ export function AdminStudyMaterialsPage() {
                 onChange={(e) => setCourseId(e.target.value)}
                 className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               >
-                <option value="">All / Public</option>
+                <option value="">All Courses (Shown on Course Pages)</option>
                 {courses.map((c) => (
                   <option key={c.courseId} value={c.courseId}>
                     {c.title}
@@ -199,11 +199,12 @@ export function AdminStudyMaterialsPage() {
                     if (!f) return;
                     setUploading(true);
                     try {
-                      const url = await uploadFileToStorage('study-materials', f);
+                      const url = await uploadFileToStorage('public/study-materials', f);
                       setFileURL(url);
                       setFileType(f.name.split('.').pop()?.toUpperCase() || 'FILE');
                     } finally {
                       setUploading(false);
+                      e.target.value = '';
                     }
                   }}
                 />
