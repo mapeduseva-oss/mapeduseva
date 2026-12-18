@@ -392,6 +392,9 @@ export function AdminInstructorsPage() {
                 {uploadError}
               </p>
             )}
+            <p className="text-[11px] text-slate-500 mt-1">
+              Recommended: 400 × 400 px (1:1 square portrait) · PNG, JPG, WEBP up to 20 MB
+            </p>
           </div>
           <div>
             <label className="block font-semibold mb-1">Biography</label>

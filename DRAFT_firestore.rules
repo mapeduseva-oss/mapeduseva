@@ -528,6 +528,7 @@ service cloud.firestore {
       return data.keys().hasAll(['settingsId', 'siteName', 'tagline', 'updatedAt'])
         && data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120
         && data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200
+        && isValidOptionalString(data, 'footerCopyright', 300)
         && (!('currency' in data) || isValidString(data.currency, 3, 10))
         && (!('gstEnabled' in data) || data.gstEnabled is bool)
         && (!('gstRate' in data) || (data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28))
@@ -561,6 +562,8 @@ service cloud.firestore {
         && isValidBoundedList(data, 'teamMembers', 100)
         && (!('corporateContactCard' in data) || data.corporateContactCard is map)
         && (!('needAssistanceCard' in data) || data.needAssistanceCard is map)
+        && (!('heroCard' in data) || data.heroCard is map)
+        && (!('heroBackground' in data) || data.heroBackground is map)
         && data.updatedAt is timestamp;
     }
 

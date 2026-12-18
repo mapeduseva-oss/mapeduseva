@@ -203,6 +203,9 @@ export function PartnersEditor({
                   aria-label="Partner Logo Image URL"
                   className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-[11px] text-slate-600 dark:text-slate-300"
                 />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Recommended: 400 × 200 px (2:1 wide) or 300 × 300 px (1:1 square) · Transparent PNG, SVG, or WEBP up to 20 MB
+                </p>
               </div>
             </div>
           ))}

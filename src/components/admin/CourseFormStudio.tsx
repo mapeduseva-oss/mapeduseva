@@ -793,6 +793,9 @@ export function CourseFormStudio({
                         />
                       </label>
                     </div>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Recommended: 1280 × 800 px (16:10 card ratio) · Min 800 × 500 px · JPG, PNG, WEBP up to 20 MB
+                    </p>
                   </div>
 
                   <div>
@@ -818,6 +821,9 @@ export function CourseFormStudio({
                         />
                       </label>
                     </div>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Recommended: 1280 × 720 px (16:9) or 1600 × 600 px wide banner · JPG, PNG, WEBP up to 20 MB
+                    </p>
                   </div>
 
                   <div>

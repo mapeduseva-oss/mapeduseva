@@ -769,15 +769,48 @@ export interface NeedAssistanceCardConfig {
   ctaUrl?: string;
 }
 
+export interface HeroShowcaseCardConfig {
+  enabled?: boolean;
+  imageUrl?: string;
+  imageAlt?: string;
+  imageFit?: 'cover' | 'contain';
+  backgroundType?: 'solid' | 'gradient';
+  backgroundColor?: string;
+  gradientFrom?: string;
+  gradientTo?: string;
+  gradientDirection?: 'to-br' | 'to-r' | 'to-b' | 'to-tr';
+  overlayEnabled?: boolean;
+  overlayColor?: string;
+  showCaption?: boolean;
+  captionBadge?: string;
+  captionTitle?: string;
+  captionBadgeColor?: string;
+  captionTextColor?: string;
+  borderColor?: string;
+}
+
+export interface HeroBackgroundConfig {
+  imageUrl?: string;
+  imageOpacity?: number;
+  backgroundType?: 'solid' | 'gradient';
+  backgroundColor?: string;
+  gradientFrom?: string;
+  gradientTo?: string;
+  overlayOpacity?: number;
+}
+
 export interface WebsiteSettings {
   settingsId: string;
   siteName: string;
   tagline: string;
+  footerCopyright?: string;
   logo?: string;
   favicon?: string;
   heroTitle: string;
   heroSubtitle: string;
   heroBadge?: string;
+  heroCard?: HeroShowcaseCardConfig;
+  heroBackground?: HeroBackgroundConfig;
   promoBanner?: string;
   popupBannerEnabled?: boolean;
   popupBannerBadge?: string;

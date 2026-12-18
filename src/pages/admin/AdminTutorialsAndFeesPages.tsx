@@ -442,6 +442,9 @@ export function AdminTutorialsPage() {
                     />
                   </label>
                 </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Recommended: 1280 × 720 px (16:9 ratio) · Min 800 × 450 px · JPG, PNG, WEBP up to 20 MB
+                </p>
               </div>
 
               <div>
@@ -482,6 +485,9 @@ export function AdminTutorialsPage() {
                     />
                   </label>
                 </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Recommended: 300 × 300 px (1:1 square, cropped circular) · PNG, JPG, WEBP up to 20 MB
+                </p>
               </div>
 
               <div>

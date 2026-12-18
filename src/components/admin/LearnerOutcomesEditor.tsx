@@ -207,6 +207,9 @@ export function LearnerOutcomesEditor({
                     placeholder="Uploaded automatically above, or paste https://... image URL"
                     className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-[11px] text-slate-600 dark:text-slate-300"
                   />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    Recommended: 300 × 300 px (1:1 square headshot, cropped circular) · PNG, JPG, WEBP up to 20 MB
+                  </p>
                 </div>
                 <div className="md:col-span-2">
                   <label className="block font-semibold mb-1">Outcome / Quote</label>

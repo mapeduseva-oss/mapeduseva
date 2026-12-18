@@ -519,6 +519,7 @@
         "settingsId": { "type": "string", "maxLength": 64 },
         "siteName": { "type": "string", "maxLength": 120 },
         "tagline": { "type": "string", "maxLength": 200 },
+        "footerCopyright": { "type": "string", "maxLength": 300 },
         "logo": { "type": "string", "maxLength": 400000 },
         "favicon": { "type": "string", "maxLength": 400000 },
         "heroTitle": { "type": "string", "maxLength": 240 },
@@ -650,6 +651,40 @@
             "accentColor": { "type": "string", "maxLength": 20 },
             "borderRadiusPx": { "type": "number" },
             "segments": { "type": "object" }
+          }
+        },
+        "heroCard": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "imageUrl": { "type": "string", "maxLength": 400000 },
+            "imageAlt": { "type": "string", "maxLength": 200 },
+            "imageFit": { "type": "string", "enum": ["cover", "contain"] },
+            "backgroundType": { "type": "string", "enum": ["solid", "gradient"] },
+            "backgroundColor": { "type": "string", "maxLength": 20 },
+            "gradientFrom": { "type": "string", "maxLength": 20 },
+            "gradientTo": { "type": "string", "maxLength": 20 },
+            "gradientDirection": { "type": "string", "maxLength": 16 },
+            "overlayEnabled": { "type": "boolean" },
+            "overlayColor": { "type": "string", "maxLength": 20 },
+            "showCaption": { "type": "boolean" },
+            "captionBadge": { "type": "string", "maxLength": 140 },
+            "captionTitle": { "type": "string", "maxLength": 280 },
+            "captionBadgeColor": { "type": "string", "maxLength": 20 },
+            "captionTextColor": { "type": "string", "maxLength": 20 },
+            "borderColor": { "type": "string", "maxLength": 20 }
+          }
+        },
+        "heroBackground": {
+          "type": "object",
+          "properties": {
+            "imageUrl": { "type": "string", "maxLength": 400000 },
+            "imageOpacity": { "type": "number" },
+            "backgroundType": { "type": "string", "enum": ["solid", "gradient"] },
+            "backgroundColor": { "type": "string", "maxLength": 20 },
+            "gradientFrom": { "type": "string", "maxLength": 20 },
+            "gradientTo": { "type": "string", "maxLength": 20 },
+            "overlayOpacity": { "type": "number" }
           }
         },
         "courseAgreementTitle": { "type": "string", "maxLength": 180 },

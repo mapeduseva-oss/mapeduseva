@@ -335,6 +335,9 @@ export function AdminBundlesPage() {
                     />
                   </label>
                 </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Recommended: 1200 × 900 px (4:3 card ratio) · Min 800 × 600 px · JPG, PNG, WEBP up to 20 MB
+                </p>
               </div>
 
               <div className="md:col-span-2">

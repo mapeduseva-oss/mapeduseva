@@ -30,6 +30,7 @@ import {
   LeadershipFacultyEditor,
   PolicySupportCardsEditor,
 } from '../../components/admin/CmsContentEditors';
+import { HeroMediaAndBgEditor } from '../../components/admin/HeroMediaAndBgEditor';
 import {
   WhyChooseAndJourneyEditor,
   type LearningJourneyStep,
@@ -83,6 +84,8 @@ import type {
   ContactMessage,
   CorporateGrievanceCardConfig,
   CourseFaq,
+  HeroBackgroundConfig,
+  HeroShowcaseCardConfig,
   JobApplication,
   NeedAssistanceCardConfig,
   NotificationItem,
@@ -467,6 +470,15 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [heroEyebrowStyle, setHeroEyebrowStyle] = useState<SectionDesignStyle>(
     settings.designSettings?.segments?.heroEyebrow || {}
   );
+  const [heroCard, setHeroCard] = useState<HeroShowcaseCardConfig>(
+    settings.heroCard || DEFAULT_WEBSITE_SETTINGS.heroCard!
+  );
+  const [heroBackground, setHeroBackground] = useState<HeroBackgroundConfig>(
+    settings.heroBackground || DEFAULT_WEBSITE_SETTINGS.heroBackground!
+  );
+  const [footerCopyright, setFooterCopyright] = useState(
+    settings.footerCopyright ?? DEFAULT_WEBSITE_SETTINGS.footerCopyright ?? ''
+  );
   const [promoBanner, setPromoBanner] = useState(settings.promoBanner || '');
   const [popupBannerEnabled, setPopupBannerEnabled] = useState(
     settings.popupBannerEnabled !== false
@@ -611,6 +623,11 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setHeroSubtitle(settings.heroSubtitle);
     setHeroBadge(settings.heroBadge || '');
     setHeroEyebrowStyle(settings.designSettings?.segments?.heroEyebrow || {});
+    setHeroCard(settings.heroCard || DEFAULT_WEBSITE_SETTINGS.heroCard!);
+    setHeroBackground(settings.heroBackground || DEFAULT_WEBSITE_SETTINGS.heroBackground!);
+    setFooterCopyright(
+      settings.footerCopyright ?? DEFAULT_WEBSITE_SETTINGS.footerCopyright ?? ''
+    );
     setPromoBanner(settings.promoBanner || '');
     setPopupBannerEnabled(settings.popupBannerEnabled !== false);
     setPopupBannerBadge(settings.popupBannerBadge || '');
@@ -848,6 +865,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
       await saveWebsiteSettings({
         siteName: settings.siteName?.trim() || DEFAULT_WEBSITE_SETTINGS.siteName,
         tagline: settings.tagline?.trim() || DEFAULT_WEBSITE_SETTINGS.tagline,
+        footerCopyright: footerCopyright.trim().slice(0, 300),
         heroTitle: heroTitle.trim(),
         heroSubtitle: heroSubtitle.trim(),
         heroBadge: heroBadge.trim(),
@@ -956,6 +974,38 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         },
         ...(section === 'homepage'
           ? {
+              heroCard: {
+                enabled: heroCard.enabled !== false,
+                imageUrl: (heroCard.imageUrl ?? '').trim().slice(0, 400000),
+                imageAlt: (heroCard.imageAlt || '').trim().slice(0, 200),
+                imageFit: heroCard.imageFit === 'contain' ? 'contain' : 'cover',
+                backgroundType: heroCard.backgroundType === 'gradient' ? 'gradient' : 'solid',
+                backgroundColor: (heroCard.backgroundColor || '#0B1F3A').trim().slice(0, 20),
+                gradientFrom: (heroCard.gradientFrom || '#0B1F3A').trim().slice(0, 20),
+                gradientTo: (heroCard.gradientTo || '#1D4ED8').trim().slice(0, 20),
+                gradientDirection: heroCard.gradientDirection || 'to-br',
+                overlayEnabled: heroCard.overlayEnabled !== false,
+                overlayColor: (heroCard.overlayColor || '#0B1120').trim().slice(0, 20),
+                showCaption: heroCard.showCaption !== false,
+                captionBadge: (heroCard.captionBadge ?? '').trim().slice(0, 140),
+                captionTitle: (heroCard.captionTitle ?? '').trim().slice(0, 280),
+                captionBadgeColor: (heroCard.captionBadgeColor || '#FCD34D').trim().slice(0, 20),
+                captionTextColor: (heroCard.captionTextColor || '#FFFFFF').trim().slice(0, 20),
+                borderColor: (heroCard.borderColor ?? '').trim().slice(0, 20),
+              },
+              heroBackground: {
+                imageUrl: (heroBackground.imageUrl ?? '').trim().slice(0, 400000),
+                imageOpacity: Math.min(100, Math.max(0, Number(heroBackground.imageOpacity ?? 20))),
+                backgroundType:
+                  heroBackground.backgroundType === 'gradient' ? 'gradient' : 'solid',
+                backgroundColor: (heroBackground.backgroundColor || '#0B1120').trim().slice(0, 20),
+                gradientFrom: (heroBackground.gradientFrom || '#0B1120').trim().slice(0, 20),
+                gradientTo: (heroBackground.gradientTo || '#1E293B').trim().slice(0, 20),
+                overlayOpacity: Math.min(
+                  100,
+                  Math.max(0, Number(heroBackground.overlayOpacity ?? 85))
+                ),
+              },
               designSettings: {
                 ...(settings.designSettings || { segments: {} }),
                 segments: {
@@ -2338,7 +2388,12 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                       </div>
 
                       <div className="md:col-span-3 space-y-2">
-                        <label className="block font-semibold mb-1">Cover Image URL</label>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <label className="block font-semibold mb-1">Cover Image URL</label>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            Recommended: 1280 × 720 px (16:9 landscape) · JPG, PNG, WEBP up to 20 MB
+                          </span>
+                        </div>
                         <div className="flex flex-wrap gap-2">
                           <input
                             value={post.coverImage || ''}
@@ -2631,12 +2686,35 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 </div>
               </div>
 
+              <HeroMediaAndBgEditor
+                heroCard={heroCard}
+                setHeroCard={setHeroCard}
+                heroBackground={heroBackground}
+                setHeroBackground={setHeroBackground}
+              />
+
               <div>
                 <label className="block font-semibold mb-1">Top Promo Announcement Bar (leave empty to hide)</label>
                 <input
                   value={promoBanner}
                   onChange={(e) => setPromoBanner(e.target.value)}
                   placeholder="e.g. Admissions Open: Use WELCOME10 for 10% off"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+                  <label className="block font-semibold">Footer Copyright Text</label>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Supports letters, numbers, symbols (©, ·, —), and {'{year}'} · Leave blank for auto-generated copyright
+                  </span>
+                </div>
+                <input
+                  maxLength={300}
+                  value={footerCopyright}
+                  onChange={(e) => setFooterCopyright(e.target.value)}
+                  placeholder="© 2026 Professional's Academy · A Unit of M.A.P. Enterprises. All rights reserved."
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
@@ -2706,7 +2784,12 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                     />
                   </div>
                   <div className="md:col-span-2 space-y-2.5">
-                    <label className="block font-semibold">Popup Banner Image URL</label>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <label className="block font-semibold">Popup Banner Image URL</label>
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        Auto-fits any ratio (no crop) · e.g. 1200 × 800 px, 1080 × 1080 px, or 900 × 1200 px · Max 20 MB
+                      </span>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <input
                         value={popupBannerImage}
@@ -2860,6 +2943,9 @@ export function AdminSettingsPage() {
   const { settings, refreshSettings } = useSettings();
   const [siteName, setSiteName] = useState(settings.siteName);
   const [tagline, setTagline] = useState(settings.tagline);
+  const [footerCopyright, setFooterCopyright] = useState(
+    settings.footerCopyright ?? DEFAULT_WEBSITE_SETTINGS.footerCopyright ?? ''
+  );
   const [logo, setLogo] = useState(settings.logo || '');
   const [contactEmail, setContactEmail] = useState(settings.contactEmail);
   const [enquiryEmail, setEnquiryEmail] = useState(
@@ -2946,6 +3032,9 @@ export function AdminSettingsPage() {
   useEffect(() => {
     setSiteName(settings.siteName);
     setTagline(settings.tagline);
+    setFooterCopyright(
+      settings.footerCopyright ?? DEFAULT_WEBSITE_SETTINGS.footerCopyright ?? ''
+    );
     setLogo(settings.logo || '');
     setContactEmail(settings.contactEmail);
     setEnquiryEmail(settings.enquiryEmail || 'enquiry@mapeduseva.co.in');
@@ -3122,6 +3211,7 @@ export function AdminSettingsPage() {
     await saveWebsiteSettings({
       siteName: siteName.trim(),
       tagline: tagline.trim(),
+      footerCopyright: footerCopyright.trim().slice(0, 300),
       logo: logo.trim(),
       contactEmail: contactEmail.trim(),
       enquiryEmail: enquiryEmail.trim(),
@@ -3209,8 +3299,28 @@ export function AdminSettingsPage() {
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
           </div>
+          <div className="md:col-span-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+              <label className="block font-semibold">Footer Copyright Text</label>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Supports letters, numbers, symbols (©, ·, —), and {'{year}'} · Leave blank to auto-generate
+              </span>
+            </div>
+            <input
+              maxLength={300}
+              value={footerCopyright}
+              onChange={(e) => setFooterCopyright(e.target.value)}
+              placeholder="© 2026 Professional's Academy · A Unit of M.A.P. Enterprises. All rights reserved."
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
           <div className="md:col-span-2 space-y-2">
-            <label className="block font-semibold">Custom Brand Logo URL</label>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <label className="block font-semibold">Custom Brand Logo URL</label>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Recommended: 256 × 256 px (1:1 emblem) or 400 × 120 px · Transparent PNG / SVG / WEBP up to 20 MB
+              </span>
+            </div>
             <div className="flex flex-wrap gap-2">
               <input
                 value={logo}

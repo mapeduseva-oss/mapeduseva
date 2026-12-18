@@ -368,6 +368,9 @@ export function PaymentGatewaysManager({
                         />
                       </label>
                     </div>
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      Recommended: 240 × 120 px (wide) or 200 × 200 px (1:1 square) · Transparent PNG, SVG, or WEBP
+                    </p>
                   </div>
                 </div>
 

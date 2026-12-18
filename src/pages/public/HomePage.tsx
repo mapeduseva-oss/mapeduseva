@@ -20,6 +20,7 @@ import { CourseCard } from '../../components/CourseCard';
 import { BundleCard } from '../../components/BundleCard';
 import { TutorialCard } from '../../components/TutorialCard';
 import { SeoHead } from '../../components/SeoHead';
+import { sanitizeHexColor } from '../../components/DesignStyleInjector';
 import { getActiveSocialPlatforms } from '../../components/SocialLinksRow';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
@@ -28,6 +29,7 @@ import { formatStatDisplayValue, resolvePublicStatItems } from '../../utils/publ
 import {
   BRAND_LOGO_PATH,
   BRAND_PARENT_UNIT,
+  DEFAULT_WEBSITE_SETTINGS,
   DEMO_CATEGORIES,
   DEMO_COURSES,
   DEMO_TUTORIALS,
@@ -256,8 +258,80 @@ export function HomePage() {
     (s) => s.safeUrl
   );
 
+  const heroCard = {
+    ...DEFAULT_WEBSITE_SETTINGS.heroCard!,
+    ...(settings.heroCard || {}),
+  };
+  const heroBg = {
+    ...DEFAULT_WEBSITE_SETTINGS.heroBackground!,
+    ...(settings.heroBackground || {}),
+  };
+
+  const heroDynamicCss = useMemo(() => {
+    const heroBgColor = sanitizeHexColor(heroBg.backgroundColor) || '#0B1120';
+    const heroGradFrom = sanitizeHexColor(heroBg.gradientFrom) || '#0B1120';
+    const heroGradTo = sanitizeHexColor(heroBg.gradientTo) || '#1E293B';
+    const heroImgOpacity = Math.min(100, Math.max(0, Number(heroBg.imageOpacity ?? 20))) / 100;
+    const heroOverlayOpacity = Math.min(100, Math.max(0, Number(heroBg.overlayOpacity ?? 85))) / 100;
+
+    const cardBgColor = sanitizeHexColor(heroCard.backgroundColor) || '#0B1F3A';
+    const cardGradFrom = sanitizeHexColor(heroCard.gradientFrom) || '#0B1F3A';
+    const cardGradTo = sanitizeHexColor(heroCard.gradientTo) || '#1D4ED8';
+    const dirMap: Record<string, string> = {
+      'to-br': '135deg',
+      'to-r': '90deg',
+      'to-b': '180deg',
+      'to-tr': '45deg',
+    };
+    const cardGradDeg = dirMap[heroCard.gradientDirection || 'to-br'] || '135deg';
+    const cardBorderColor = sanitizeHexColor(heroCard.borderColor);
+    const cardOverlayColor = sanitizeHexColor(heroCard.overlayColor) || '#0B1120';
+    const badgeColor = sanitizeHexColor(heroCard.captionBadgeColor) || '#FCD34D';
+    const captionColor = sanitizeHexColor(heroCard.captionTextColor) || '#FFFFFF';
+
+    return `
+      #hero-banner-section {
+        background: ${
+          heroBg.backgroundType === 'gradient'
+            ? `linear-gradient(135deg, ${heroGradFrom} 0%, ${heroGradTo} 100%)`
+            : heroBgColor
+        };
+      }
+      #hero-banner-bg-image {
+        opacity: ${heroImgOpacity};
+      }
+      #hero-banner-bg-scrim {
+        background: linear-gradient(90deg, ${heroBg.backgroundType === 'gradient' ? heroGradFrom : heroBgColor} 0%, ${heroBg.backgroundType === 'gradient' ? heroGradFrom : heroBgColor} 55%, transparent 100%);
+        opacity: ${heroOverlayOpacity};
+      }
+      #hero-showcase-card {
+        background: ${
+          heroCard.backgroundType === 'gradient'
+            ? `linear-gradient(${cardGradDeg}, ${cardGradFrom} 0%, ${cardGradTo} 100%)`
+            : cardBgColor
+        };
+        ${cardBorderColor ? `border-color: ${cardBorderColor}40;` : 'border-color: transparent;'}
+      }
+      #hero-showcase-card-overlay {
+        background: linear-gradient(to top, ${cardOverlayColor}f2 0%, ${cardOverlayColor}85 52%, transparent 100%);
+      }
+      #hero-showcase-card-badge {
+        color: ${badgeColor};
+      }
+      #hero-showcase-card-title {
+        color: ${captionColor};
+      }
+    `;
+  }, [heroBg, heroCard]);
+
+  const showHeroCard = heroCard.enabled !== false;
+  const heroCardImageUrl = typeof heroCard.imageUrl === 'string' ? heroCard.imageUrl.trim() : '';
+  const heroBgImageUrl = typeof heroBg.imageUrl === 'string' ? heroBg.imageUrl.trim() : '';
+  const heroCaptionVisible = heroCard.showCaption !== false && Boolean((heroCard.captionBadge || '').trim() || (heroCard.captionTitle || '').trim());
+
   return (
     <PublicLayout>
+      <style>{heroDynamicCss}</style>
       <SeoHead
         title={settings.seoTitle || `${settings.siteName} — ${BRAND_PARENT_UNIT}`}
         description={
@@ -276,27 +350,38 @@ export function HomePage() {
           ...(activeSocialUrls.length > 0 ? { sameAs: activeSocialUrls } : {}),
         }}
       />
-      {/* Hero Section — Reference-matched dark atmospheric banner */}
+      {/* Hero Section — Admin-customizable background & showcase card */}
       <section
+        id="hero-banner-section"
         data-design-section="hero"
         className="relative bg-[#0B1120] text-white overflow-hidden border-b border-amber-500/25"
       >
-        <img
-          src={GENERATED_ASSETS.hero}
-          alt=""
-          aria-hidden="true"
-          data-design-backdrop="true"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
-        />
-        <div
-          data-design-backdrop="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#0B1120]/95 via-[#0B1120]/85 to-[#0B1120]/65 pointer-events-none"
-        />
+        {heroBgImageUrl && (
+          <>
+            <img
+              id="hero-banner-bg-image"
+              src={heroBgImageUrl}
+              alt=""
+              aria-hidden="true"
+              data-design-backdrop="true"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+            />
+            <div
+              id="hero-banner-bg-scrim"
+              data-design-backdrop="true"
+              className="absolute inset-0 pointer-events-none"
+            />
+          </>
+        )}
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-14 lg:pt-16 lg:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
+            <div
+              className={`${
+                showHeroCard ? 'lg:col-span-7' : 'lg:col-span-12 max-w-3xl'
+              } flex flex-col justify-center space-y-6`}
+            >
               <p
                 data-design-section="heroEyebrow"
                 data-design-eyebrow="true"
@@ -352,22 +437,49 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="lg:col-span-5">
-              <div className="relative rounded-2xl overflow-hidden border border-amber-400/25 bg-[#0B1F3A] shadow-2xl aspect-[4/3]">
-                <img
-                  src={GENERATED_ASSETS.hero}
-                  alt="Learners studying at Professional's Academy"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B1120]/95 via-[#0B1120]/50 to-transparent p-6 text-white">
-                  <p className="text-sm font-bold text-amber-300">{BRAND_PARENT_UNIT}</p>
-                  <p className="text-sm font-semibold text-white mt-0.5">
-                    Mentor-led cohorts, timed mock exams &amp; QR-verified credentials.
-                  </p>
+            {showHeroCard && (
+              <div className="lg:col-span-5">
+                <div
+                  id="hero-showcase-card"
+                  className="relative rounded-2xl overflow-hidden border shadow-2xl aspect-[4/3] flex flex-col justify-end"
+                >
+                  {heroCardImageUrl && (
+                    <img
+                      src={heroCardImageUrl}
+                      alt={heroCard.imageAlt || "Learners studying at Professional's Academy"}
+                      referrerPolicy="no-referrer"
+                      className={`absolute inset-0 w-full h-full ${
+                        heroCard.imageFit === 'contain' ? 'object-contain p-3' : 'object-cover'
+                      }`}
+                    />
+                  )}
+                  {heroCard.overlayEnabled !== false && heroCardImageUrl && (
+                    <div
+                      id="hero-showcase-card-overlay"
+                      aria-hidden="true"
+                      className="absolute inset-0 pointer-events-none"
+                    />
+                  )}
+                  {heroCaptionVisible && (
+                    <div className="relative z-10 p-6">
+                      {(heroCard.captionBadge || '').trim() && (
+                        <p id="hero-showcase-card-badge" className="text-sm font-bold">
+                          {heroCard.captionBadge}
+                        </p>
+                      )}
+                      {(heroCard.captionTitle || '').trim() && (
+                        <p
+                          id="hero-showcase-card-title"
+                          className="text-sm sm:text-base font-semibold mt-1 leading-snug"
+                        >
+                          {heroCard.captionTitle}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>

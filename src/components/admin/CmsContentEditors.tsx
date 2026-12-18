@@ -221,6 +221,9 @@ export function LeadershipFacultyEditor({ members, onChange }: LeadershipFaculty
                         />
                       </label>
                     </div>
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      Recommended: 400 × 400 px (1:1 square, circular crop) · PNG, JPG, WEBP up to 20 MB
+                    </p>
                   </div>
                 </div>
 

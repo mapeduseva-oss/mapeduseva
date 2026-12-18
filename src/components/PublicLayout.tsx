@@ -256,7 +256,10 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="border-t border-slate-800/80 py-5 px-4 text-center text-xs text-slate-400">
-          © {new Date().getFullYear()} {settings.siteName} · {BRAND_PARENT_UNIT}. All rights reserved.
+          {(
+            (settings.footerCopyright ?? '').trim() ||
+            `© ${new Date().getFullYear()} ${settings.siteName} · ${BRAND_PARENT_UNIT}. All rights reserved.`
+          ).replace(/\{year\}/gi, String(new Date().getFullYear()))}
         </div>
       </footer>
 

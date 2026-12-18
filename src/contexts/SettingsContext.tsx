@@ -95,6 +95,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           ...remote,
           siteName: remote.siteName?.trim() || DEFAULT_WEBSITE_SETTINGS.siteName,
           tagline: remote.tagline?.trim() || DEFAULT_WEBSITE_SETTINGS.tagline,
+          footerCopyright:
+            typeof remote.footerCopyright === 'string'
+              ? remote.footerCopyright.trim()
+              : DEFAULT_WEBSITE_SETTINGS.footerCopyright,
           logo: remote.logo?.trim()
             ? resolveAssetPath(remote.logo)
             : DEFAULT_WEBSITE_SETTINGS.logo,
@@ -104,6 +108,26 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           popupBannerImage: remote.popupBannerImage?.trim()
             ? resolveAssetPath(remote.popupBannerImage)
             : DEFAULT_WEBSITE_SETTINGS.popupBannerImage,
+          heroCard: {
+            ...DEFAULT_WEBSITE_SETTINGS.heroCard!,
+            ...(remote.heroCard || {}),
+            imageUrl:
+              typeof remote.heroCard?.imageUrl === 'string'
+                ? remote.heroCard.imageUrl.trim()
+                  ? resolveAssetPath(remote.heroCard.imageUrl)
+                  : ''
+                : DEFAULT_WEBSITE_SETTINGS.heroCard?.imageUrl || '',
+          },
+          heroBackground: {
+            ...DEFAULT_WEBSITE_SETTINGS.heroBackground!,
+            ...(remote.heroBackground || {}),
+            imageUrl:
+              typeof remote.heroBackground?.imageUrl === 'string'
+                ? remote.heroBackground.imageUrl.trim()
+                  ? resolveAssetPath(remote.heroBackground.imageUrl)
+                  : ''
+                : DEFAULT_WEBSITE_SETTINGS.heroBackground?.imageUrl || '',
+          },
           contactHeadline:
             remote.contactHeadline?.trim() || DEFAULT_WEBSITE_SETTINGS.contactHeadline,
           contactSubtitle:
