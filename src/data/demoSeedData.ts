@@ -198,6 +198,11 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
     captionBadgeColor: '#FCD34D',
     captionTextColor: '#FFFFFF',
     borderColor: '#FBBF24',
+    slides: [],
+    autoPlay: true,
+    slideIntervalSec: 4,
+    transitionStyle: 'slide',
+    showControls: true,
   },
   heroBackground: {
     imageUrl: GENERATED_ASSETS.hero,
@@ -794,7 +799,7 @@ Course completion certificates with QR verification are issued upon completing r
     decimals: 1,
     trimTrailingZeros: true,
     uppercaseSuffix: true,
-    applyToPrices: true,
+    applyToPrices: false,
     applyToCounts: true,
   },
   designSettings: {

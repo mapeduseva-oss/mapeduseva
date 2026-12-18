@@ -675,7 +675,25 @@
             "captionTitle": { "type": "string", "maxLength": 280 },
             "captionBadgeColor": { "type": "string", "maxLength": 20 },
             "captionTextColor": { "type": "string", "maxLength": 20 },
-            "borderColor": { "type": "string", "maxLength": 20 }
+            "borderColor": { "type": "string", "maxLength": 20 },
+            "autoPlay": { "type": "boolean" },
+            "slideIntervalSec": { "type": "number" },
+            "transitionStyle": { "type": "string", "enum": ["slide", "fade"] },
+            "showControls": { "type": "boolean" },
+            "slides": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "maxLength": 64 },
+                  "imageUrl": { "type": "string", "maxLength": 400000 },
+                  "imageAlt": { "type": "string", "maxLength": 200 },
+                  "captionBadge": { "type": "string", "maxLength": 140 },
+                  "captionTitle": { "type": "string", "maxLength": 280 }
+                },
+                "required": ["id", "imageUrl"]
+              }
+            }
           }
         },
         "heroBackground": {

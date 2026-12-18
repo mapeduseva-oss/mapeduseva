@@ -996,21 +996,19 @@ export function AdminDesignStudioPage() {
                     </span>
                   </label>
 
-                  <label className="flex items-center gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer">
+                  <label className="flex items-center gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 cursor-not-allowed opacity-85">
                     <input
                       type="checkbox"
-                      checked={draftNumberFormat.applyToPrices}
-                      onChange={(e) =>
-                        updateNumberFormat({ applyToPrices: e.target.checked })
-                      }
+                      checked={false}
+                      disabled
                       className="rounded accent-[#1D4ED8]"
                     />
                     <span>
                       <strong className="block text-slate-900 dark:text-white">
-                        Apply to Course &amp; Tutorial Prices
+                        Course Pricing Format Locked to Exact (₹12,999)
                       </strong>
                       <span className="text-[11px] text-slate-500">
-                        Format ₹25,000 as ₹25K on cards &amp; banners
+                        All course, bundle, tutorial &amp; checkout prices display full Indian comma format (e.g., ₹12,999)
                       </span>
                     </span>
                   </label>
@@ -1053,7 +1051,7 @@ export function AdminDesignStudioPage() {
                           {formatCompactNumber(num, { config: draftNumberFormat })}
                         </p>
                         <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-400 tabular-nums">
-                          {formatCompactCurrencyINR(num, { config: draftNumberFormat })}
+                          {formatCompactCurrencyINR(num, { exact: true })}
                         </p>
                       </div>
                     ))}
@@ -1111,7 +1109,7 @@ export function AdminDesignStudioPage() {
                   </div>
                   <div className="preview-card p-2.5 bg-white/90 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                     <p className="text-base font-extrabold tabular-nums">
-                      {formatCompactCurrencyINR(25000, { config: draftNumberFormat })}
+                      {formatCompactCurrencyINR(12999, { exact: true })}
                     </p>
                     <p className="text-[10px] opacity-70">Program Fee</p>
                   </div>

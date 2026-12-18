@@ -117,6 +117,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
                   ? resolveAssetPath(remote.heroCard.imageUrl)
                   : ''
                 : DEFAULT_WEBSITE_SETTINGS.heroCard?.imageUrl || '',
+            slides: Array.isArray(remote.heroCard?.slides)
+              ? remote.heroCard.slides.map((s) => ({
+                  ...s,
+                  imageUrl:
+                    typeof s?.imageUrl === 'string' && s.imageUrl.trim()
+                      ? resolveAssetPath(s.imageUrl)
+                      : '',
+                }))
+              : [],
           },
           heroBackground: {
             ...DEFAULT_WEBSITE_SETTINGS.heroBackground!,

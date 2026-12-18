@@ -6,7 +6,7 @@ export const DEFAULT_NUMBER_FORMATTING: NumberFormattingConfig = {
   decimals: 1,
   trimTrailingZeros: true,
   uppercaseSuffix: true,
-  applyToPrices: true,
+  applyToPrices: false,
   applyToCounts: true,
 };
 

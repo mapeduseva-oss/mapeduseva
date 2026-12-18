@@ -769,6 +769,14 @@ export interface NeedAssistanceCardConfig {
   ctaUrl?: string;
 }
 
+export interface HeroShowcaseSlide {
+  id: string;
+  imageUrl: string;
+  imageAlt?: string;
+  captionBadge?: string;
+  captionTitle?: string;
+}
+
 export interface HeroShowcaseCardConfig {
   enabled?: boolean;
   cardSize?: 'compact' | 'standard' | 'large' | 'xlarge' | 'full';
@@ -790,6 +798,11 @@ export interface HeroShowcaseCardConfig {
   captionBadgeColor?: string;
   captionTextColor?: string;
   borderColor?: string;
+  slides?: HeroShowcaseSlide[];
+  autoPlay?: boolean;
+  slideIntervalSec?: number;
+  transitionStyle?: 'slide' | 'fade';
+  showControls?: boolean;
 }
 
 export interface HeroBackgroundConfig {

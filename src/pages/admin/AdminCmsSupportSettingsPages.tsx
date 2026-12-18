@@ -1010,6 +1010,31 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 captionBadgeColor: (heroCard.captionBadgeColor || '#FCD34D').trim().slice(0, 20),
                 captionTextColor: (heroCard.captionTextColor || '#FFFFFF').trim().slice(0, 20),
                 borderColor: (heroCard.borderColor ?? '').trim().slice(0, 20),
+                autoPlay: heroCard.autoPlay !== false,
+                slideIntervalSec: Math.min(
+                  12,
+                  Math.max(2, Number(heroCard.slideIntervalSec ?? 4))
+                ),
+                transitionStyle: heroCard.transitionStyle === 'fade' ? 'fade' : 'slide',
+                showControls: heroCard.showControls !== false,
+                slides: Array.isArray(heroCard.slides)
+                  ? heroCard.slides
+                      .slice(0, 10)
+                      .filter(
+                        (s) =>
+                          s &&
+                          ((s.imageUrl || '').trim().length > 0 ||
+                            (s.captionBadge || '').trim().length > 0 ||
+                            (s.captionTitle || '').trim().length > 0)
+                      )
+                      .map((s) => ({
+                        id: (s.id || makeId('slide')).trim().slice(0, 64),
+                        imageUrl: (s.imageUrl || '').trim().slice(0, 400000),
+                        imageAlt: (s.imageAlt || '').trim().slice(0, 200),
+                        captionBadge: (s.captionBadge || '').trim().slice(0, 140),
+                        captionTitle: (s.captionTitle || '').trim().slice(0, 280),
+                      }))
+                  : [],
               },
               heroBackground: {
                 imageUrl: (heroBackground.imageUrl ?? '').trim().slice(0, 400000),

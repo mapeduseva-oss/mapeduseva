@@ -1,9 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import { Image as ImageIcon, Palette, RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Image as ImageIcon,
+  Palette,
+  Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { sanitizeHexColor } from '../DesignStyleInjector';
+import { HeroShowcaseCarousel } from '../HeroShowcaseCarousel';
 import { DEFAULT_WEBSITE_SETTINGS, GENERATED_ASSETS } from '../../data/demoSeedData';
+import { makeId } from '../../services/firestoreService';
 import { uploadCmsImageWithFallback } from '../../services/storageService';
-import type { HeroBackgroundConfig, HeroShowcaseCardConfig } from '../../types/academy';
+import type {
+  HeroBackgroundConfig,
+  HeroShowcaseCardConfig,
+  HeroShowcaseSlide,
+} from '../../types/academy';
 
 interface HeroMediaAndBgEditorProps {
   heroCard: HeroShowcaseCardConfig;
@@ -176,9 +193,10 @@ export function HeroMediaAndBgEditor({
   heroBackground,
   setHeroBackground,
 }: HeroMediaAndBgEditorProps) {
-  const [uploadingTarget, setUploadingTarget] = useState<'card' | 'bg' | null>(null);
+  const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+  const [previewSlideInfo, setPreviewSlideInfo] = useState({ index: 0, total: 1 });
 
   const mergedCard: HeroShowcaseCardConfig = {
     ...DEFAULT_WEBSITE_SETTINGS.heroCard!,
@@ -194,6 +212,12 @@ export function HeroMediaAndBgEditor({
   const activeAspectRatio: NonNullable<HeroShowcaseCardConfig['aspectRatio']> =
     mergedCard.aspectRatio || '4/3';
   const activeMinHeightPx = Math.min(760, Math.max(260, Number(mergedCard.minHeightPx ?? 440)));
+  const extraSlides: HeroShowcaseSlide[] = Array.isArray(mergedCard.slides)
+    ? mergedCard.slides
+    : [];
+  const slideIntervalSec = Math.min(12, Math.max(2, Number(mergedCard.slideIntervalSec ?? 4)));
+  const transitionStyle: 'slide' | 'fade' =
+    mergedCard.transitionStyle === 'fade' ? 'fade' : 'slide';
 
   const cardImgUrl = typeof mergedCard.imageUrl === 'string' ? mergedCard.imageUrl.trim() : '';
   const bgImgUrl = typeof mergedBg.imageUrl === 'string' ? mergedBg.imageUrl.trim() : '';
@@ -283,7 +307,7 @@ export function HeroMediaAndBgEditor({
       if (target === 'card') {
         setHeroCard((prev) => ({ ...DEFAULT_WEBSITE_SETTINGS.heroCard!, ...prev, imageUrl: url }));
         setMediaNotice(
-          'Hero showcase card image uploaded. Click "Save Homepage & Banners" below to publish live.'
+          'Primary hero showcase card image uploaded. Click "Save Homepage & Banners" below to publish live.'
         );
       } else {
         setHeroBackground((prev) => ({
@@ -300,6 +324,94 @@ export function HeroMediaAndBgEditor({
     } finally {
       setUploadingTarget(null);
     }
+  };
+
+  const handleUploadSlideImage = async (slideId: string, file?: File | null) => {
+    if (!file) return;
+    setMediaError(null);
+    setMediaNotice(null);
+    setUploadingTarget(`slide-${slideId}`);
+    try {
+      const { url } = await uploadCmsImageWithFallback(
+        'public/branding/hero-card-slides',
+        file,
+        undefined,
+        { maxWidth: 1200, maxHeight: 900, maxChars: 85_000 }
+      );
+      setHeroCard((prev) => {
+        const current = { ...DEFAULT_WEBSITE_SETTINGS.heroCard!, ...prev };
+        const nextSlides = (Array.isArray(current.slides) ? current.slides : []).map((s) =>
+          s.id === slideId ? { ...s, imageUrl: url } : s
+        );
+        return { ...current, slides: nextSlides };
+      });
+      setMediaNotice(
+        'Showcase slide image uploaded. Click "Save Homepage & Banners" below to publish live.'
+      );
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : 'Unable to upload showcase slide image.');
+    } finally {
+      setUploadingTarget(null);
+    }
+  };
+
+  const handleAddSlide = () => {
+    if (extraSlides.length >= 10) {
+      setMediaError('You can add up to 10 additional showcase cards (11 slides total).');
+      return;
+    }
+    setMediaError(null);
+    setHeroCard((prev) => {
+      const current = { ...DEFAULT_WEBSITE_SETTINGS.heroCard!, ...prev };
+      const list = Array.isArray(current.slides) ? current.slides : [];
+      return {
+        ...current,
+        slides: [
+          ...list,
+          {
+            id: makeId('slide'),
+            imageUrl: '',
+            imageAlt: `Showcase highlight ${list.length + 2}`,
+            captionBadge: '',
+            captionTitle: '',
+          },
+        ],
+      };
+    });
+  };
+
+  const handleUpdateSlide = (slideId: string, patch: Partial<HeroShowcaseSlide>) => {
+    setHeroCard((prev) => {
+      const current = { ...DEFAULT_WEBSITE_SETTINGS.heroCard!, ...prev };
+      const list = Array.isArray(current.slides) ? current.slides : [];
+      return {
+        ...current,
+        slides: list.map((s) => (s.id === slideId ? { ...s, ...patch } : s)),
+      };
+    });
+  };
+
+  const handleRemoveSlide = (slideId: string) => {
+    setHeroCard((prev) => {
+      const current = { ...DEFAULT_WEBSITE_SETTINGS.heroCard!, ...prev };
+      const list = Array.isArray(current.slides) ? current.slides : [];
+      return {
+        ...current,
+        slides: list.filter((s) => s.id !== slideId),
+      };
+    });
+  };
+
+  const handleMoveSlide = (index: number, direction: -1 | 1) => {
+    setHeroCard((prev) => {
+      const current = { ...DEFAULT_WEBSITE_SETTINGS.heroCard!, ...prev };
+      const list = [...(Array.isArray(current.slides) ? current.slides : [])];
+      const nextIndex = index + direction;
+      if (nextIndex < 0 || nextIndex >= list.length) return current;
+      const [moved] = list.splice(index, 1);
+      list.splice(nextIndex, 0, moved);
+      return { ...current, slides: list };
+    });
   };
 
   return (
@@ -356,9 +468,16 @@ export function HeroMediaAndBgEditor({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left: Live Visual Preview */}
           <div className="lg:col-span-5 space-y-2">
-            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Live Card Preview
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Live Showcase Box Preview
+              </p>
+              {previewSlideInfo.total > 1 && (
+                <span className="text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-400 tabular-nums">
+                  Card {previewSlideInfo.index + 1} of {previewSlideInfo.total}
+                </span>
+              )}
+            </div>
             <div
               id="admin-hero-banner-preview"
               className="relative p-3 rounded-xl overflow-hidden border border-slate-800"
@@ -380,57 +499,17 @@ export function HeroMediaAndBgEditor({
                 </>
               )}
               {mergedCard.enabled !== false ? (
-                <div
-                  id="admin-hero-card-preview"
-                  className="relative z-10 rounded-xl overflow-hidden border shadow-lg flex flex-col justify-end"
-                >
-                  {cardImgUrl && (
-                    <img
-                      src={cardImgUrl}
-                      alt={mergedCard.imageAlt || 'Hero showcase card'}
-                      className={
-                        activeAspectRatio === 'auto'
-                          ? `relative w-full h-auto block ${
-                              mergedCard.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
-                            }`
-                          : `absolute inset-0 w-full h-full ${
-                              mergedCard.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
-                            }`
-                      }
-                    />
-                  )}
-                  {mergedCard.overlayEnabled !== false && cardImgUrl && (
-                    <div
-                      id="admin-hero-card-preview-overlay"
-                      aria-hidden="true"
-                      className="absolute inset-0 pointer-events-none"
-                    />
-                  )}
-                  {mergedCard.showCaption !== false &&
-                    ((mergedCard.captionBadge || '').trim() ||
-                      (mergedCard.captionTitle || '').trim()) && (
-                      <div
-                        className={`${
-                          activeAspectRatio === 'auto' && cardImgUrl
-                            ? 'absolute inset-x-0 bottom-0'
-                            : 'relative'
-                        } z-10 p-4`}
-                      >
-                        {(mergedCard.captionBadge || '').trim() && (
-                          <p id="admin-hero-card-preview-badge" className="text-xs font-bold">
-                            {mergedCard.captionBadge}
-                          </p>
-                        )}
-                        {(mergedCard.captionTitle || '').trim() && (
-                          <p
-                            id="admin-hero-card-preview-title"
-                            className="text-xs font-semibold mt-0.5 leading-snug"
-                          >
-                            {mergedCard.captionTitle}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                <div className="relative z-10">
+                  <HeroShowcaseCarousel
+                    heroCard={mergedCard}
+                    cardId="admin-hero-card-preview"
+                    compactPreview
+                    onActiveSlideChange={(index, total) =>
+                      setPreviewSlideInfo((prev) =>
+                        prev.index === index && prev.total === total ? prev : { index, total }
+                      )
+                    }
+                  />
                 </div>
               ) : (
                 <div className="relative z-10 py-10 text-center text-xs text-slate-300 border border-dashed border-slate-600 rounded-xl">
@@ -448,6 +527,13 @@ export function HeroMediaAndBgEditor({
                   ? 'Height matches uploaded image'
                   : `Desktop Min Height: ${activeMinHeightPx} px`}
               </p>
+              {previewSlideInfo.total > 1 && (
+                <p className="text-[#1D4ED8] dark:text-blue-400 font-medium">
+                  Moving Carousel: {previewSlideInfo.total} cards ·{' '}
+                  {mergedCard.autoPlay !== false ? `Auto every ${slideIntervalSec}s` : 'Manual'} ·{' '}
+                  {transitionStyle === 'fade' ? 'Cross-Fade' : 'Horizontal Slide'}
+                </p>
+              )}
             </div>
           </div>
 
@@ -981,6 +1067,229 @@ export function HeroMediaAndBgEditor({
               )}
             </div>
           </div>
+        </div>
+
+        {/* Additional Moving Showcase Cards (Carousel inside the same Showcase Box) */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h5 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Play className="w-4 h-4 text-[#1D4ED8]" />
+                Additional Moving Showcase Cards ({extraSlides.length} Extra ·{' '}
+                {previewSlideInfo.total} Total Active)
+              </h5>
+              <p className="text-[11px] text-slate-500">
+                Add more image showcase cards that automatically move inside this same Showcase Box (up to 10 extra cards). {recommendedCardSizeLabel}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddSlide}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1D4ED8] text-white font-semibold hover:bg-[#1E40AF] transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Showcase Card
+            </button>
+          </div>
+
+          {/* Playback & Movement Settings */}
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
+            <label className="flex items-center gap-2 font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={mergedCard.autoPlay !== false}
+                onChange={(e) =>
+                  setHeroCard((prev) => ({
+                    ...mergedCard,
+                    ...prev,
+                    autoPlay: e.target.checked,
+                  }))
+                }
+              />
+              Auto-Move Slides
+            </label>
+
+            <label className="flex items-center gap-2 font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={mergedCard.showControls !== false}
+                onChange={(e) =>
+                  setHeroCard((prev) => ({
+                    ...mergedCard,
+                    ...prev,
+                    showControls: e.target.checked,
+                  }))
+                }
+              />
+              Show Arrows &amp; Dots
+            </label>
+
+            <div>
+              <label className="block font-semibold mb-1 text-[11px]">Movement Style</label>
+              <select
+                value={transitionStyle}
+                onChange={(e) =>
+                  setHeroCard((prev) => ({
+                    ...mergedCard,
+                    ...prev,
+                    transitionStyle: e.target.value as 'slide' | 'fade',
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              >
+                <option value="slide">Smooth Horizontal Slide</option>
+                <option value="fade">Cross-Fade Transition</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1 text-[11px]">
+                Slide Speed ({slideIntervalSec}s)
+              </label>
+              <input
+                type="range"
+                min={2}
+                max={12}
+                step={1}
+                value={slideIntervalSec}
+                onChange={(e) =>
+                  setHeroCard((prev) => ({
+                    ...mergedCard,
+                    ...prev,
+                    slideIntervalSec: Number(e.target.value),
+                  }))
+                }
+                className="w-full accent-[#1D4ED8]"
+              />
+            </div>
+          </div>
+
+          {extraSlides.length === 0 ? (
+            <div className="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-slate-500">
+              Currently showing 1 primary showcase card. Click <strong>Add Showcase Card</strong> to add more images that slide smoothly inside the same Showcase Box.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {extraSlides.map((slide, idx) => (
+                <div
+                  key={slide.id}
+                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-800 dark:text-slate-100">
+                      Additional Card #{idx + 1} (Slide {idx + 2})
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMoveSlide(idx, -1)}
+                        aria-label={`Move card ${idx + 1} up`}
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === extraSlides.length - 1}
+                        onClick={() => handleMoveSlide(idx, 1)}
+                        aria-label={`Move card ${idx + 1} down`}
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSlide(slide.id)}
+                        aria-label={`Remove showcase card ${idx + 1}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 font-semibold hover:bg-red-50 dark:hover:bg-red-950/30"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+                    <div className="md:col-span-3">
+                      <div className="aspect-[4/3] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 overflow-hidden flex items-center justify-center">
+                        {slide.imageUrl ? (
+                          <img
+                            src={slide.imageUrl}
+                            alt={slide.imageAlt || `Slide ${idx + 2}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <ImageIcon className="w-6 h-6 text-slate-400" />
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-9 space-y-2.5">
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          value={slide.imageUrl || ''}
+                          onChange={(e) =>
+                            handleUpdateSlide(slide.id, { imageUrl: e.target.value })
+                          }
+                          placeholder="Paste image URL (https://...) or upload an image file"
+                          aria-label={`Slide ${idx + 2} image URL`}
+                          className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-[#1D4ED8] cursor-pointer inline-flex items-center gap-1.5 font-semibold">
+                          <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                          {uploadingTarget === `slide-${slide.id}`
+                            ? 'Uploading...'
+                            : slide.imageUrl
+                            ? 'Replace Image'
+                            : 'Upload Image'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingTarget === `slide-${slide.id}`}
+                            className="hidden"
+                            onChange={(e) => {
+                              void handleUploadSlideImage(slide.id, e.target.files?.[0]);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <input
+                          value={slide.imageAlt || ''}
+                          onChange={(e) =>
+                            handleUpdateSlide(slide.id, { imageAlt: e.target.value })
+                          }
+                          placeholder="Image Alt Text"
+                          aria-label={`Slide ${idx + 2} alt text`}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <input
+                          value={slide.captionBadge || ''}
+                          onChange={(e) =>
+                            handleUpdateSlide(slide.id, { captionBadge: e.target.value })
+                          }
+                          placeholder="Caption Label (optional)"
+                          aria-label={`Slide ${idx + 2} caption label`}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <input
+                          value={slide.captionTitle || ''}
+                          onChange={(e) =>
+                            handleUpdateSlide(slide.id, { captionTitle: e.target.value })
+                          }
+                          placeholder="Caption Headline (optional)"
+                          aria-label={`Slide ${idx + 2} caption headline`}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

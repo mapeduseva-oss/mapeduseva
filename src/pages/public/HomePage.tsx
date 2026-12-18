@@ -18,6 +18,7 @@ import { CourseCard } from '../../components/CourseCard';
 import { BundleCard } from '../../components/BundleCard';
 import { TutorialCard } from '../../components/TutorialCard';
 import { PartnersMarquee } from '../../components/PartnersMarquee';
+import { HeroShowcaseCarousel } from '../../components/HeroShowcaseCarousel';
 import { SeoHead } from '../../components/SeoHead';
 import { sanitizeHexColor } from '../../components/DesignStyleInjector';
 import { getActiveSocialPlatforms } from '../../components/SocialLinksRow';
@@ -267,15 +268,9 @@ export function HomePage() {
   };
 
   const showHeroCard = heroCard.enabled !== false;
-  const heroCardImageUrl = typeof heroCard.imageUrl === 'string' ? heroCard.imageUrl.trim() : '';
   const heroBgImageUrl = typeof heroBg.imageUrl === 'string' ? heroBg.imageUrl.trim() : '';
-  const heroCaptionVisible =
-    heroCard.showCaption !== false &&
-    Boolean((heroCard.captionBadge || '').trim() || (heroCard.captionTitle || '').trim());
 
   const cardSize = heroCard.cardSize || 'large';
-  const cardAspectRatio = heroCard.aspectRatio || '4/3';
-  const cardMinHeightPx = Math.min(760, Math.max(260, Number(heroCard.minHeightPx ?? 440)));
 
   const heroContainerMaxClass =
     showHeroCard && (cardSize === 'large' || cardSize === 'xlarge' || cardSize === 'full')
@@ -312,33 +307,6 @@ export function HomePage() {
     const heroImgOpacity = Math.min(100, Math.max(0, Number(heroBg.imageOpacity ?? 20))) / 100;
     const heroOverlayOpacity = Math.min(100, Math.max(0, Number(heroBg.overlayOpacity ?? 85))) / 100;
 
-    const cardBgColor = sanitizeHexColor(heroCard.backgroundColor) || '#0B1F3A';
-    const cardGradFrom = sanitizeHexColor(heroCard.gradientFrom) || '#0B1F3A';
-    const cardGradTo = sanitizeHexColor(heroCard.gradientTo) || '#1D4ED8';
-    const dirMap: Record<string, string> = {
-      'to-br': '135deg',
-      'to-r': '90deg',
-      'to-b': '180deg',
-      'to-tr': '45deg',
-    };
-    const cardGradDeg = dirMap[heroCard.gradientDirection || 'to-br'] || '135deg';
-    const cardBorderColor = sanitizeHexColor(heroCard.borderColor);
-    const cardOverlayColor = sanitizeHexColor(heroCard.overlayColor) || '#0B1120';
-    const badgeColor = sanitizeHexColor(heroCard.captionBadgeColor) || '#FCD34D';
-    const captionColor = sanitizeHexColor(heroCard.captionTextColor) || '#FFFFFF';
-
-    const ratioCssMap: Record<string, string> = {
-      '4/3': '4 / 3',
-      '3/2': '3 / 2',
-      '16/10': '16 / 10',
-      '16/9': '16 / 9',
-      '1/1': '1 / 1',
-    };
-    const fixedRatioCss =
-      cardAspectRatio === 'auto' && heroCardImageUrl
-        ? null
-        : ratioCssMap[cardAspectRatio] || '4 / 3';
-
     return `
       #hero-banner-section {
         background: ${
@@ -354,31 +322,8 @@ export function HomePage() {
         background: linear-gradient(90deg, ${heroBg.backgroundType === 'gradient' ? heroGradFrom : heroBgColor} 0%, ${heroBg.backgroundType === 'gradient' ? heroGradFrom : heroBgColor} 55%, transparent 100%);
         opacity: ${heroOverlayOpacity};
       }
-      #hero-showcase-card {
-        background: ${
-          heroCard.backgroundType === 'gradient'
-            ? `linear-gradient(${cardGradDeg}, ${cardGradFrom} 0%, ${cardGradTo} 100%)`
-            : cardBgColor
-        };
-        ${cardBorderColor ? `border-color: ${cardBorderColor}40;` : 'border-color: transparent;'}
-        ${fixedRatioCss ? `aspect-ratio: ${fixedRatioCss};` : ''}
-      }
-      ${
-        fixedRatioCss
-          ? `@media (min-width: 1024px) { #hero-showcase-card { min-height: ${cardMinHeightPx}px; } }`
-          : ''
-      }
-      #hero-showcase-card-overlay {
-        background: linear-gradient(to top, ${cardOverlayColor}f2 0%, ${cardOverlayColor}85 52%, transparent 100%);
-      }
-      #hero-showcase-card-badge {
-        color: ${badgeColor};
-      }
-      #hero-showcase-card-title {
-        color: ${captionColor};
-      }
     `;
-  }, [cardAspectRatio, cardMinHeightPx, heroBg, heroCard, heroCardImageUrl]);
+  }, [heroBg]);
 
   return (
     <PublicLayout>
@@ -486,57 +431,7 @@ export function HomePage() {
 
             {showHeroCard && (
               <div className={heroCardColClass}>
-                <div
-                  id="hero-showcase-card"
-                  className="relative rounded-2xl overflow-hidden border shadow-2xl flex flex-col justify-end w-full"
-                >
-                  {heroCardImageUrl && (
-                    <img
-                      src={heroCardImageUrl}
-                      alt={heroCard.imageAlt || "Learners studying at Professional's Academy"}
-                      referrerPolicy="no-referrer"
-                      className={
-                        cardAspectRatio === 'auto'
-                          ? `relative w-full h-auto block ${
-                              heroCard.imageFit === 'contain' ? 'object-contain p-3' : 'object-cover'
-                            }`
-                          : `absolute inset-0 w-full h-full ${
-                              heroCard.imageFit === 'contain' ? 'object-contain p-3' : 'object-cover'
-                            }`
-                      }
-                    />
-                  )}
-                  {heroCard.overlayEnabled !== false && heroCardImageUrl && (
-                    <div
-                      id="hero-showcase-card-overlay"
-                      aria-hidden="true"
-                      className="absolute inset-0 pointer-events-none"
-                    />
-                  )}
-                  {heroCaptionVisible && (
-                    <div
-                      className={`${
-                        cardAspectRatio === 'auto' && heroCardImageUrl
-                          ? 'absolute inset-x-0 bottom-0'
-                          : 'relative'
-                      } z-10 p-6`}
-                    >
-                      {(heroCard.captionBadge || '').trim() && (
-                        <p id="hero-showcase-card-badge" className="text-sm font-bold">
-                          {heroCard.captionBadge}
-                        </p>
-                      )}
-                      {(heroCard.captionTitle || '').trim() && (
-                        <p
-                          id="hero-showcase-card-title"
-                          className="text-sm sm:text-base font-semibold mt-1 leading-snug"
-                        >
-                          {heroCard.captionTitle}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <HeroShowcaseCarousel heroCard={heroCard} cardId="hero-showcase-card" />
               </div>
             )}
           </div>

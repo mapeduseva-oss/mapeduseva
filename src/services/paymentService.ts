@@ -60,7 +60,7 @@ export interface EnkashCreateOrderResponse {
 }
 
 export function formatINR(amount: number, options?: { exact?: boolean }): string {
-  return formatCompactCurrencyINR(amount, options);
+  return formatCompactCurrencyINR(amount, { exact: options?.exact ?? true });
 }
 
 export interface GstCalculationResult {
