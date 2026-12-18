@@ -106,7 +106,7 @@ service cloud.firestore {
         && isValidString(data.fullName, 2, 120)
         && isValidString(data.email, 3, 254)
         && isValidOptionalString(data, 'mobile', 24)
-        && isValidOptionalString(data, 'photoURL', 1000)
+        && isValidOptionalString(data, 'photoURL', 400000)
         && isValidOptionalString(data, 'adminNotes', 2000)
         && data.role in ['student', 'instructor', 'course_manager', 'support_staff', 'admin', 'super_admin']
         && data.status in ['active', 'inactive']
@@ -122,7 +122,7 @@ service cloud.firestore {
         && isValidString(data.name, 2, 100)
         && isValidString(data.slug, 2, 120)
         && isValidOptionalString(data, 'description', 500)
-        && isValidOptionalString(data, 'image', 1000)
+        && isValidOptionalString(data, 'image', 400000)
         && data.status in ['active', 'inactive']
         && data.sortOrder is number
         && (!( 'isDemo' in data) || data.isDemo is bool)
@@ -136,7 +136,7 @@ service cloud.firestore {
         && isValidId(data.instructorId)
         && isValidOptionalString(data, 'uid', 128)
         && isValidString(data.name, 2, 120)
-        && isValidOptionalString(data, 'photo', 1000)
+        && isValidOptionalString(data, 'photo', 400000)
         && isValidString(data.qualification, 2, 200)
         && isValidOptionalString(data, 'specialization', 150)
         && isValidString(data.biography, 2, 2000)
@@ -182,12 +182,12 @@ service cloud.firestore {
         && isValidString(data.slug, 3, 200)
         && isValidString(data.shortDescription, 2, 400)
         && isValidString(data.description, 2, 12000)
-        && isValidOptionalString(data, 'thumbnail', 1000)
-        && isValidOptionalString(data, 'banner', 1000)
-        && isValidOptionalString(data, 'promoVideoUrl', 1000)
-        && isValidOptionalString(data, 'brochureUrl', 1000)
+        && isValidOptionalString(data, 'thumbnail', 400000)
+        && isValidOptionalString(data, 'banner', 400000)
+        && isValidOptionalString(data, 'promoVideoUrl', 400000)
+        && isValidOptionalString(data, 'brochureUrl', 400000)
         && isValidOptionalString(data, 'agreementTitle', 180)
-        && isValidOptionalString(data, 'agreementUrl', 1000)
+        && isValidOptionalString(data, 'agreementUrl', 400000)
         && isValidId(data.categoryId)
         && isValidOptionalString(data, 'categoryName', 100)
         && isValidId(data.instructorId)
@@ -236,7 +236,7 @@ service cloud.firestore {
         && isValidString(data.slug, 3, 200)
         && isValidString(data.shortDescription, 2, 400)
         && isValidString(data.description, 2, 12000)
-        && isValidOptionalString(data, 'thumbnail', 1000)
+        && isValidOptionalString(data, 'thumbnail', 400000)
         && data.courseIds is list && data.courseIds.size() >= 2 && data.courseIds.size() <= 20
         && isValidBoundedList(data, 'courseTitles', 20)
         && data.originalPrice is number && data.originalPrice >= 0
@@ -283,8 +283,8 @@ service cloud.firestore {
         && isValidId(data.courseId)
         && data.isFreePreview is bool
         && isValidString(data.description, 0, 10000)
-        && isValidOptionalString(data, 'videoURL', 1500)
-        && isValidOptionalString(data, 'notesURL', 1500)
+        && isValidOptionalString(data, 'videoURL', 400000)
+        && isValidOptionalString(data, 'notesURL', 400000)
         && data.updatedAt is timestamp;
     }
 
@@ -389,7 +389,7 @@ service cloud.firestore {
         && isValidString(data.categoryId, 1, 128)
         && isValidOptionalString(data, 'courseId', 128)
         && data.materialType in ['Study Notes', 'PDF Document', 'Video Tutorial', 'Practice Material', 'Worksheet', 'Sample Paper']
-        && isValidString(data.fileURL, 1, 1500)
+        && isValidString(data.fileURL, 1, 400000)
         && isValidString(data.fileType, 1, 40)
         && data.accessType in ['free', 'enrolled']
         && data.downloadable is bool
@@ -426,7 +426,7 @@ service cloud.firestore {
         && isValidId(data.courseId)
         && isValidId(data.studentId)
         && isValidString(data.studentName, 2, 120)
-        && isValidOptionalString(data, 'fileURL', 1500)
+        && isValidOptionalString(data, 'fileURL', 400000)
         && isValidOptionalString(data, 'notes', 3000)
         && isValidBoundedList(data, 'answers', 100)
         && (!( 'marks' in data) || data.marks is number)
@@ -552,7 +552,7 @@ service cloud.firestore {
         && (!('numberFormatting' in data) || data.numberFormatting is map)
         && (!('designSettings' in data) || data.designSettings is map)
         && isValidOptionalString(data, 'courseAgreementTitle', 180)
-        && isValidOptionalString(data, 'courseAgreementUrl', 1000)
+        && isValidOptionalString(data, 'courseAgreementUrl', 400000)
         && isValidOptionalString(data, 'courseAgreementBody', 12000)
         && isValidBoundedList(data, 'allCoursesDocuments', 30)
         && isValidOptionalString(data, 'faqHeadline', 200)
@@ -607,11 +607,11 @@ service cloud.firestore {
         && isValidString(data.title, 3, 180)
         && isValidString(data.slug, 3, 200)
         && isValidString(data.description, 2, 6000)
-        && isValidOptionalString(data, 'thumbnailUrl', 1000)
-        && isValidString(data.videoUrl, 4, 1000)
+        && isValidOptionalString(data, 'thumbnailUrl', 400000)
+        && isValidString(data.videoUrl, 4, 400000)
         && data.price is number && data.price >= 0
         && isValidString(data.mentorName, 2, 120)
-        && isValidOptionalString(data, 'mentorAvatarUrl', 1000)
+        && isValidOptionalString(data, 'mentorAvatarUrl', 400000)
         && isValidString(data.mentorRole, 2, 140)
         && isValidString(data.mentorBio, 0, 2000)
         && isValidString(data.duration, 1, 40)
@@ -731,7 +731,7 @@ service cloud.firestore {
       allow get: if isValidId(categoryId) && (existing().status == 'active' || isStaff());
       allow list: if resource.data.status == 'active' || isStaff();
       allow create: if isValidId(categoryId) && isCourseManager() && isValidCategory(incoming()) && incoming().categoryId == categoryId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(categoryId) && isCourseManager() && isValidCategory(incoming()) && incoming().categoryId == existing().categoryId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && isCourseManager() && isValidCategory(incoming()) && incoming().categoryId == categoryId && (!('categoryId' in existing()) || incoming().categoryId == existing().categoryId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isValidId(categoryId) && isAdmin();
     }
 
@@ -739,7 +739,7 @@ service cloud.firestore {
       allow get: if isValidId(instructorId) && (existing().status == 'active' || isStaff());
       allow list: if resource.data.status == 'active' || isStaff();
       allow create: if isValidId(instructorId) && isAdmin() && isValidInstructor(incoming()) && incoming().instructorId == instructorId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(instructorId) && isValidInstructor(incoming()) && incoming().instructorId == existing().instructorId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+      allow update: if isValidId(instructorId) && isValidInstructor(incoming()) && incoming().instructorId == instructorId && (!('instructorId' in existing()) || incoming().instructorId == existing().instructorId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && (
         isAdmin() ||
         (isSignedIn() && existing().uid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['photo', 'qualification', 'specialization', 'biography', 'payoutAccountName', 'payoutUpiId', 'payoutBankDetails', 'updatedAt']))
       );
@@ -750,7 +750,7 @@ service cloud.firestore {
       allow get: if isValidId(courseId) && (existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff() || (isSignedIn() && resource.data.instructorUid == request.auth.uid);
       allow create: if isValidId(courseId) && isCourseManager() && isValidCourse(incoming()) && incoming().courseId == courseId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(courseId) && isValidCourse(incoming()) && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+      allow update: if isValidId(courseId) && isValidCourse(incoming()) && incoming().courseId == courseId && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && (
         isCourseManager() ||
         (isSignedIn() && existing().instructorUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['subtitle', 'shortDescription', 'description', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'updatedAt']))
       );
@@ -761,7 +761,7 @@ service cloud.firestore {
       allow get: if isValidId(bundleId) && (existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff();
       allow create: if isValidId(bundleId) && isCourseManager() && isValidCourseBundle(incoming()) && incoming().bundleId == bundleId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(bundleId) && isCourseManager() && isValidCourseBundle(incoming()) && incoming().bundleId == existing().bundleId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isValidId(bundleId) && isCourseManager() && isValidCourseBundle(incoming()) && incoming().bundleId == bundleId && (!('bundleId' in existing()) || incoming().bundleId == existing().bundleId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isValidId(bundleId) && isAdmin();
     }
 
@@ -769,7 +769,7 @@ service cloud.firestore {
       allow get: if isValidId(chapterId);
       allow list: if resource.data.courseId is string;
       allow create: if isValidId(chapterId) && isStaff() && isValidChapter(incoming()) && incoming().chapterId == chapterId && (exists(/databases/$(database)/documents/courses/$(incoming().courseId)) || existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId))) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(chapterId) && isStaff() && isValidChapter(incoming()) && incoming().chapterId == existing().chapterId && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isValidId(chapterId) && isStaff() && isValidChapter(incoming()) && incoming().chapterId == chapterId && (!('chapterId' in existing()) || incoming().chapterId == existing().chapterId) && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isValidId(chapterId) && isCourseManager();
     }
 
@@ -777,7 +777,7 @@ service cloud.firestore {
       allow get: if isValidId(lessonId) && (existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff();
       allow create: if isValidId(lessonId) && isStaff() && isValidLesson(incoming()) && incoming().lessonId == lessonId && (exists(/databases/$(database)/documents/courses/$(incoming().courseId)) || existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId))) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(lessonId) && isStaff() && isValidLesson(incoming()) && incoming().lessonId == existing().lessonId && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isValidId(lessonId) && isStaff() && isValidLesson(incoming()) && incoming().lessonId == lessonId && (!('lessonId' in existing()) || incoming().lessonId == existing().lessonId) && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isValidId(lessonId) && isCourseManager();
     }
 
@@ -785,7 +785,7 @@ service cloud.firestore {
       allow get: if isValidId(lessonId) && (isStaff() || isEnrolled(existing().courseId));
       allow list: if isStaff();
       allow create: if isValidId(lessonId) && isStaff() && isValidLessonContent(incoming()) && incoming().lessonId == lessonId && incoming().updatedAt == request.time;
-      allow update: if isValidId(lessonId) && isStaff() && isValidLessonContent(incoming()) && incoming().lessonId == existing().lessonId && incoming().courseId == existing().courseId && incoming().updatedAt == request.time;
+      allow update: if isValidId(lessonId) && isStaff() && isValidLessonContent(incoming()) && incoming().lessonId == lessonId && (!('lessonId' in existing()) || incoming().lessonId == existing().lessonId) && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && incoming().updatedAt == request.time;
       allow delete: if isValidId(lessonId) && isCourseManager();
     }
 
@@ -834,7 +834,7 @@ service cloud.firestore {
       allow get: if isValidId(couponId) && (isAdmin() || (isSignedIn() && existing().status == 'active'));
       allow list: if isAdmin() || (isSignedIn() && resource.data.status == 'active');
       allow create: if isValidId(couponId) && isAdmin() && isValidCoupon(incoming()) && incoming().couponId == couponId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(couponId) && isAdmin() && isValidCoupon(incoming()) && incoming().couponId == existing().couponId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isValidId(couponId) && isAdmin() && isValidCoupon(incoming()) && incoming().couponId == couponId && (!('couponId' in existing()) || incoming().couponId == existing().couponId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isValidId(couponId) && isAdmin();
     }
 
@@ -842,7 +842,7 @@ service cloud.firestore {
       allow get: if isValidId(materialId) && (isStaff() || (existing().published == true && (existing().accessType == 'free' || (existing().courseId is string && isEnrolled(existing().courseId)))));
       allow list: if isStaff() || (resource.data.published == true && (resource.data.accessType == 'free' || (isSignedIn() && resource.data.courseId is string && isEnrolled(resource.data.courseId))));
       allow create: if isValidId(materialId) && isStaff() && isValidStudyMaterial(incoming()) && incoming().materialId == materialId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(materialId) && isStaff() && isValidStudyMaterial(incoming()) && incoming().materialId == existing().materialId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isValidId(materialId) && isStaff() && isValidStudyMaterial(incoming()) && incoming().materialId == materialId && (!('materialId' in existing()) || incoming().materialId == existing().materialId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isValidId(materialId) && isCourseManager();
     }
 
@@ -850,7 +850,7 @@ service cloud.firestore {
       allow get: if isValidId(assignmentId) && (isStaff() || (existing().published == true && isEnrolled(existing().courseId)));
       allow list: if isStaff() || (isSignedIn() && resource.data.published == true && isEnrolled(resource.data.courseId));
       allow create: if isValidId(assignmentId) && isStaff() && isValidAssignment(incoming()) && incoming().assignmentId == assignmentId && (exists(/databases/$(database)/documents/courses/$(incoming().courseId)) || existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId))) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(assignmentId) && isStaff() && isValidAssignment(incoming()) && incoming().assignmentId == existing().assignmentId && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isValidId(assignmentId) && isStaff() && isValidAssignment(incoming()) && incoming().assignmentId == assignmentId && (!('assignmentId' in existing()) || incoming().assignmentId == existing().assignmentId) && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isValidId(assignmentId) && isCourseManager();
     }
 
@@ -931,7 +931,7 @@ service cloud.firestore {
       allow get: if isValidId(settingsId);
       allow list: if false;
       allow create: if isValidId(settingsId) && isAdmin() && isValidWebsiteSettings(incoming()) && incoming().settingsId == settingsId && incoming().updatedAt == request.time;
-      allow update: if isValidId(settingsId) && isAdmin() && isValidWebsiteSettings(incoming()) && incoming().settingsId == existing().settingsId && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingsId) && isAdmin() && isValidWebsiteSettings(incoming()) && incoming().settingsId == settingsId && (!('settingsId' in existing()) || incoming().settingsId == existing().settingsId) && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
@@ -939,7 +939,7 @@ service cloud.firestore {
       allow get: if isValidId(statsId);
       allow list: if false;
       allow create: if isValidId(statsId) && isAdmin() && isValidPublicStats(incoming()) && incoming().statsId == statsId && incoming().updatedAt == request.time;
-      allow update: if isValidId(statsId) && isAdmin() && isValidPublicStats(incoming()) && incoming().statsId == existing().statsId && incoming().updatedAt == request.time;
+      allow update: if isValidId(statsId) && isAdmin() && isValidPublicStats(incoming()) && incoming().statsId == statsId && (!('statsId' in existing()) || incoming().statsId == existing().statsId) && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
@@ -947,7 +947,7 @@ service cloud.firestore {
       allow get: if isValidId(tutorialId) && (resource == null || existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff();
       allow create: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == tutorialId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == existing().tutorialId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == tutorialId && (!('tutorialId' in existing()) || incoming().tutorialId == existing().tutorialId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isValidId(tutorialId) && isAdmin();
     }
 

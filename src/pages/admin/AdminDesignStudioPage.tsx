@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlignCenter,
@@ -40,12 +40,17 @@ const SEGMENT_META: Array<{
   { key: 'global', label: 'Global Website', description: 'Base typography, root font size, background & text across all pages.' },
   { key: 'header', label: 'Header & Navigation', description: 'Top navigation bar font, colors & alignment.' },
   { key: 'hero', label: 'Homepage Hero', description: 'Main hero banner, headline & CTA surface.' },
-  { key: 'stats', label: 'Statistics Strip', description: 'Impact counter strip below the hero.' },
+  { key: 'heroEyebrow', label: 'Hero Brand Tagline', description: 'Top brand line ("PROFESSIONAL\'S ACADEMY · A UNIT OF M.A.P. ENTERPRISES") on the Hero banner.' },
+  { key: 'stats', label: 'Statistics Strip', description: 'Impact counter numbers & labels strip below the hero.' },
   { key: 'courses', label: 'Courses Showcase', description: 'Featured programs & marketplace course section.' },
+  { key: 'bundles', label: 'Course Bundles', description: 'Multi-course bundle cards & pricing showcase section.' },
+  { key: 'categories', label: 'Academic Categories', description: 'Academic Architecture & discipline directory section.' },
   { key: 'tutorials', label: 'Video Tutorials', description: 'Focused video tutorials showcase & catalog.' },
   { key: 'whyChoose', label: 'Why Choose Us', description: 'Feature pillars section on the homepage.' },
   { key: 'learningJourney', label: 'Learning Journey', description: 'Step-by-step learner roadmap section.' },
+  { key: 'partners', label: 'Our Partners', description: 'Institutional & academic partner collaborations section.' },
   { key: 'testimonials', label: 'Testimonials', description: 'Learner outcomes and alumni reviews.' },
+  { key: 'cta', label: 'Bottom CTA Banner', description: 'Ready to Start Learning banner above the footer.' },
   { key: 'about', label: 'About Us Page', description: 'Institutional overview, vision & leadership.' },
   { key: 'footer', label: 'Footer', description: 'Bottom institutional footer & contact links.' },
 ];
@@ -57,6 +62,23 @@ const WEIGHT_OPTIONS: Array<{ value: SectionDesignStyle['fontWeight']; label: st
   { value: '600', label: 'SemiBold (600)' },
   { value: '700', label: 'Bold (700)' },
   { value: '800', label: 'ExtraBold (800)' },
+];
+
+const FONT_STYLE_OPTIONS: Array<{ value: NonNullable<SectionDesignStyle['fontStyle']>; label: string }> = [
+  { value: '', label: 'Theme Default' },
+  { value: 'normal', label: 'Normal (Upright)' },
+  { value: 'italic', label: 'Italic' },
+];
+
+const TEXT_TRANSFORM_OPTIONS: Array<{
+  value: NonNullable<SectionDesignStyle['textTransform']>;
+  label: string;
+}> = [
+  { value: '', label: 'Theme Default' },
+  { value: 'uppercase', label: 'UPPERCASE' },
+  { value: 'capitalize', label: 'Title Case' },
+  { value: 'lowercase', label: 'lowercase' },
+  { value: 'none', label: 'Normal Case' },
 ];
 
 const SAMPLE_NUMBERS = [1000, 10000, 100000, 1000000, 24999];
@@ -95,50 +117,55 @@ export function AdminDesignStudioPage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const draftDesignRef = useRef<WebsiteDesignSettings>(draftDesign);
+  draftDesignRef.current = draftDesign;
+  const draftNumberFormatRef = useRef<NumberFormattingConfig>(draftNumberFormat);
+  draftNumberFormatRef.current = draftNumberFormat;
+
   const activeSegmentStyle: SectionDesignStyle =
     draftDesign.segments[selectedSegment] || {};
 
   const updateSegmentStyle = (patch: Partial<SectionDesignStyle>) => {
-    setDraftDesign((prev) => {
-      const next: WebsiteDesignSettings = {
-        ...prev,
-        segments: {
-          ...prev.segments,
-          [selectedSegment]: {
-            ...(prev.segments[selectedSegment] || {}),
-            ...patch,
-          },
+    const prev = draftDesignRef.current;
+    const next: WebsiteDesignSettings = {
+      ...prev,
+      segments: {
+        ...prev.segments,
+        [selectedSegment]: {
+          ...(prev.segments[selectedSegment] || {}),
+          ...patch,
         },
-      };
-      setPreviewDesign(next);
-      return next;
-    });
+      },
+    };
+    draftDesignRef.current = next;
+    setDraftDesign(next);
+    setPreviewDesign(next);
   };
 
   const updateGlobalDesign = (patch: Partial<WebsiteDesignSettings>) => {
-    setDraftDesign((prev) => {
-      const next = { ...prev, ...patch };
-      setPreviewDesign(next);
-      return next;
-    });
+    const prev = draftDesignRef.current;
+    const next: WebsiteDesignSettings = { ...prev, ...patch };
+    draftDesignRef.current = next;
+    setDraftDesign(next);
+    setPreviewDesign(next);
   };
 
   const updateNumberFormat = (patch: Partial<NumberFormattingConfig>) => {
-    setDraftNumberFormat((prev) => {
-      const next = { ...prev, ...patch };
-      setPreviewNumberFormatting(next);
-      return next;
-    });
+    const prev = draftNumberFormatRef.current;
+    const next: NumberFormattingConfig = { ...prev, ...patch };
+    draftNumberFormatRef.current = next;
+    setDraftNumberFormat(next);
+    setPreviewNumberFormatting(next);
   };
 
   const handleResetSegment = () => {
-    setDraftDesign((prev) => {
-      const nextSegments = { ...prev.segments };
-      delete nextSegments[selectedSegment];
-      const next = { ...prev, segments: nextSegments };
-      setPreviewDesign(next);
-      return next;
-    });
+    const prev = draftDesignRef.current;
+    const nextSegments = { ...prev.segments };
+    delete nextSegments[selectedSegment];
+    const next: WebsiteDesignSettings = { ...prev, segments: nextSegments };
+    draftDesignRef.current = next;
+    setDraftDesign(next);
+    setPreviewDesign(next);
     setNotice(`Reset ${SEGMENT_META.find((s) => s.key === selectedSegment)?.label || selectedSegment} to theme defaults (preview active).`);
   };
 
@@ -148,10 +175,13 @@ export function AdminDesignStudioPage() {
       borderRadiusPx: 12,
       segments: {},
     };
+    const cleanNum = { ...DEFAULT_NUMBER_FORMATTING };
+    draftDesignRef.current = cleanDesign;
+    draftNumberFormatRef.current = cleanNum;
     setDraftDesign(cleanDesign);
-    setDraftNumberFormat({ ...DEFAULT_NUMBER_FORMATTING });
+    setDraftNumberFormat(cleanNum);
     setPreviewDesign(cleanDesign);
-    setPreviewNumberFormatting({ ...DEFAULT_NUMBER_FORMATTING });
+    setPreviewNumberFormatting(cleanNum);
     setNotice('Loaded factory design & formatting defaults into preview. Click Publish Changes to apply permanently.');
   };
 
@@ -191,31 +221,61 @@ export function AdminDesignStudioPage() {
   const previewCss = useMemo(() => {
     const seg = draftDesign.segments[selectedSegment] || {};
     const globalSeg = draftDesign.segments.global || {};
+    const isEyebrow = selectedSegment === 'heroEyebrow';
     const ff = seg.fontFamily || globalSeg.fontFamily || 'Plus Jakarta Sans';
-    const fs = seg.fontSizePx || globalSeg.fontSizePx || 15;
-    const fw = seg.fontWeight || globalSeg.fontWeight || '500';
+    const hfs = seg.headingFontSizePx || globalSeg.headingFontSizePx;
+    const fs = isEyebrow
+      ? seg.fontSizePx || seg.headingFontSizePx || 20
+      : seg.fontSizePx || globalSeg.fontSizePx || 15;
+    const fw = seg.fontWeight || (isEyebrow ? '800' : globalSeg.fontWeight || '500');
+    const fst = seg.fontStyle || globalSeg.fontStyle || 'normal';
+    const tt = seg.textTransform || (isEyebrow ? 'uppercase' : globalSeg.textTransform || 'none');
     const ta = seg.textAlign || globalSeg.textAlign || 'left';
-    const tc = sanitizeHexColor(seg.textColor) || sanitizeHexColor(globalSeg.textColor) || '';
+    const tc =
+      sanitizeHexColor(seg.textColor) ||
+      (isEyebrow ? '#FBBF24' : sanitizeHexColor(globalSeg.textColor) || '');
+    const hc =
+      sanitizeHexColor(seg.headingColor) || sanitizeHexColor(globalSeg.headingColor) || tc;
     const bg =
-      sanitizeHexColor(seg.backgroundColor) || sanitizeHexColor(globalSeg.backgroundColor) || '';
+      sanitizeHexColor(seg.backgroundColor) ||
+      (isEyebrow ? '#0B1120' : sanitizeHexColor(globalSeg.backgroundColor) || '');
     const accent = sanitizeHexColor(draftDesign.accentColor) || '#1D4ED8';
     const rad = draftDesign.borderRadiusPx ?? 12;
 
     return `
       #design-studio-preview-box {
         font-family: "${ff}", system-ui, sans-serif;
-        font-size: ${fs}px;
+        font-size: ${isEyebrow ? 15 : fs}px;
         font-weight: ${fw};
         text-align: ${ta};
-        ${tc ? `color: ${tc};` : ''}
-        ${bg ? `background-color: ${bg};` : ''}
+        ${!isEyebrow && tc ? `color: ${tc};` : ''}
+        ${isEyebrow ? 'background-color: #0B1120; color: #FFFFFF;' : bg ? `background-color: ${bg};` : ''}
         border-radius: ${rad}px;
+      }
+      #design-studio-preview-box .preview-eyebrow {
+        font-family: "${ff}", system-ui, sans-serif;
+        font-size: ${isEyebrow ? fs : 16}px;
+        font-weight: ${isEyebrow ? fw : '800'};
+        font-style: ${fst};
+        text-transform: ${tt};
+        text-align: ${ta};
+        line-height: 1.25;
+        color: ${isEyebrow ? tc : '#FBBF24'};
+        ${isEyebrow && sanitizeHexColor(seg.backgroundColor) ? `background-color: ${sanitizeHexColor(seg.backgroundColor)}; padding: 0.35rem 0.75rem; border-radius: 0.5rem; display: inline-block;` : ''}
       }
       #design-studio-preview-box .preview-heading {
         font-family: "${ff}", system-ui, sans-serif;
+        ${!isEyebrow && hfs ? `font-size: ${hfs}px; line-height: 1.15;` : ''}
         font-weight: ${seg.fontWeight || '700'};
+        font-style: ${fst};
+        text-transform: ${isEyebrow ? 'none' : tt};
         text-align: ${ta};
-        ${tc ? `color: ${tc};` : ''}
+        ${!isEyebrow && hc ? `color: ${hc};` : ''}
+      }
+      #design-studio-preview-box .preview-body {
+        font-size: ${isEyebrow ? 14 : fs}px;
+        font-style: ${isEyebrow ? 'normal' : fst};
+        ${!isEyebrow && tc ? `color: ${tc};` : ''}
       }
       #design-studio-preview-box .preview-btn {
         background-color: ${accent};
@@ -456,30 +516,229 @@ export function AdminDesignStudioPage() {
 
                     <label className="space-y-1.5">
                       <span className="font-semibold text-slate-700 dark:text-slate-300 block">
-                        Font Size ({activeSegmentStyle.fontSizePx ? `${activeSegmentStyle.fontSizePx}px` : 'Default'})
+                        Font Style
                       </span>
-                      <div className="flex items-center gap-2">
+                      <select
+                        value={activeSegmentStyle.fontStyle || ''}
+                        onChange={(e) =>
+                          updateSegmentStyle({
+                            fontStyle: e.target.value as SectionDesignStyle['fontStyle'],
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        {FONT_STYLE_OPTIONS.map((opt) => (
+                          <option key={opt.value || 'def-style'} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="space-y-1.5">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300 block">
+                        Text Case / Transform
+                      </span>
+                      <select
+                        value={activeSegmentStyle.textTransform || ''}
+                        onChange={(e) =>
+                          updateSegmentStyle({
+                            textTransform: e.target.value as SectionDesignStyle['textTransform'],
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        {TEXT_TRANSFORM_OPTIONS.map((opt) => (
+                          <option key={opt.value || 'def-case'} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {selectedSegment !== 'heroEyebrow' && (
+                      <div className="space-y-2 sm:col-span-2 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">
+                            Heading / Title Font Size ({activeSegmentStyle.headingFontSizePx ? `${activeSegmentStyle.headingFontSizePx}px` : 'Default'})
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {[
+                              { label: 'XS', val: 18 },
+                              { label: 'Small', val: 24 },
+                              { label: 'Medium', val: 34 },
+                              { label: 'Large', val: 48 },
+                              { label: 'XL', val: 60 },
+                            ].map((preset) => (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => updateSegmentStyle({ headingFontSizePx: preset.val })}
+                                className={`px-2 py-0.5 rounded border text-[11px] font-semibold transition-colors ${
+                                  activeSegmentStyle.headingFontSizePx === preset.val
+                                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#1D4ED8]'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => updateSegmentStyle({ headingFontSizePx: undefined })}
+                              className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${
+                                !activeSegmentStyle.headingFontSizePx
+                                  ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
+                                  : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                              }`}
+                            >
+                              Auto
+                            </button>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="range"
+                            aria-label="Heading font size slider"
+                            min={selectedSegment === 'global' ? 16 : 12}
+                            max={selectedSegment === 'global' ? 64 : 76}
+                            value={activeSegmentStyle.headingFontSizePx || 32}
+                            onChange={(e) =>
+                              updateSegmentStyle({ headingFontSizePx: Number(e.target.value) })
+                            }
+                            className="flex-1 accent-[#1D4ED8]"
+                          />
+                          <div className="flex items-center gap-1 shrink-0">
+                            <input
+                              type="number"
+                              aria-label="Heading font size in pixels"
+                              min={selectedSegment === 'global' ? 16 : 12}
+                              max={selectedSegment === 'global' ? 64 : 76}
+                              value={activeSegmentStyle.headingFontSizePx ?? ''}
+                              placeholder="Auto"
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (!raw) {
+                                  updateSegmentStyle({ headingFontSizePx: undefined });
+                                  return;
+                                }
+                                const num = Number(raw);
+                                if (Number.isFinite(num)) {
+                                  updateSegmentStyle({ headingFontSizePx: num });
+                                }
+                              }}
+                              className="w-16 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-center"
+                            />
+                            <span className="text-[11px] text-slate-500">px</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-2 sm:col-span-2 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                          {selectedSegment === 'heroEyebrow'
+                            ? `Brand Tagline Font Size (${activeSegmentStyle.fontSizePx ? `${activeSegmentStyle.fontSizePx}px` : 'Default (20px desktop)'})`
+                            : `Body / Text Font Size (${activeSegmentStyle.fontSizePx ? `${activeSegmentStyle.fontSizePx}px` : 'Default'})`}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {(selectedSegment === 'heroEyebrow'
+                            ? [
+                                { label: 'SM', val: 14 },
+                                { label: 'MD', val: 18 },
+                                { label: 'LG', val: 22 },
+                                { label: 'XL', val: 28 },
+                                { label: '2XL', val: 36 },
+                              ]
+                            : [
+                                { label: 'XS', val: 11 },
+                                { label: 'Small', val: 13 },
+                                { label: 'Normal', val: 16 },
+                                { label: 'Large', val: 20 },
+                                { label: 'XL', val: 26 },
+                              ]
+                          ).map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => updateSegmentStyle({ fontSizePx: preset.val })}
+                              className={`px-2 py-0.5 rounded border text-[11px] font-semibold transition-colors ${
+                                activeSegmentStyle.fontSizePx === preset.val
+                                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#1D4ED8]'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => updateSegmentStyle({ fontSizePx: undefined })}
+                            className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${
+                              !activeSegmentStyle.fontSizePx
+                                ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
+                                : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                            }`}
+                          >
+                            Auto
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5">
                         <input
                           type="range"
-                          min={12}
-                          max={selectedSegment === 'global' ? 22 : 32}
-                          value={activeSegmentStyle.fontSizePx || 16}
+                          aria-label="Font size slider"
+                          min={selectedSegment === 'global' ? 11 : 10}
+                          max={
+                            selectedSegment === 'global'
+                              ? 28
+                              : selectedSegment === 'heroEyebrow'
+                              ? 64
+                              : 48
+                          }
+                          value={
+                            activeSegmentStyle.fontSizePx ||
+                            (selectedSegment === 'heroEyebrow' ? 20 : 16)
+                          }
                           onChange={(e) =>
                             updateSegmentStyle({ fontSizePx: Number(e.target.value) })
                           }
                           className="flex-1 accent-[#1D4ED8]"
                         />
-                        <button
-                          type="button"
-                          onClick={() => updateSegmentStyle({ fontSizePx: undefined })}
-                          className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-[11px] text-slate-500"
-                        >
-                          Auto
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <input
+                            type="number"
+                            aria-label="Font size in pixels"
+                            min={selectedSegment === 'global' ? 11 : 10}
+                            max={
+                              selectedSegment === 'global'
+                                ? 28
+                                : selectedSegment === 'heroEyebrow'
+                                ? 64
+                                : 48
+                            }
+                            value={activeSegmentStyle.fontSizePx ?? ''}
+                            placeholder="Auto"
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (!raw) {
+                                updateSegmentStyle({ fontSizePx: undefined });
+                                return;
+                              }
+                              const num = Number(raw);
+                              if (Number.isFinite(num)) {
+                                updateSegmentStyle({ fontSizePx: num });
+                              }
+                            }}
+                            className="w-16 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-center"
+                          />
+                          <span className="text-[11px] text-slate-500">px</span>
+                        </div>
                       </div>
-                    </label>
+                    </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 sm:col-span-2">
                       <span className="font-semibold text-slate-700 dark:text-slate-300 block">
                         Text Alignment
                       </span>
@@ -525,22 +784,65 @@ export function AdminDesignStudioPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    {selectedSegment !== 'heroEyebrow' && (
+                      <div className="space-y-1.5">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 block">
+                          Heading / Title Color
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            aria-label="Heading color picker"
+                            value={sanitizeHexColor(activeSegmentStyle.headingColor) || '#0B1F3A'}
+                            onChange={(e) => updateSegmentStyle({ headingColor: e.target.value })}
+                            className="h-9 w-12 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer bg-transparent"
+                          />
+                          <input
+                            type="text"
+                            aria-label="Heading color hex"
+                            value={activeSegmentStyle.headingColor || ''}
+                            onChange={(e) => updateSegmentStyle({ headingColor: e.target.value })}
+                            placeholder="Same as font color"
+                            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                          />
+                          {activeSegmentStyle.headingColor && (
+                            <button
+                              type="button"
+                              onClick={() => updateSegmentStyle({ headingColor: '' })}
+                              className="px-2 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px]"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className={`space-y-1.5 ${selectedSegment === 'heroEyebrow' ? 'sm:col-span-2' : ''}`}>
                       <span className="font-semibold text-slate-700 dark:text-slate-300 block">
-                        Font Color
+                        {selectedSegment === 'heroEyebrow' ? 'Brand Tagline Text Color' : 'Body / Font Color'}
                       </span>
                       <div className="flex items-center gap-2">
                         <input
                           type="color"
-                          value={sanitizeHexColor(activeSegmentStyle.textColor) || '#0B1F3A'}
+                          aria-label="Body font color picker"
+                          value={
+                            sanitizeHexColor(activeSegmentStyle.textColor) ||
+                            (selectedSegment === 'heroEyebrow' ? '#FBBF24' : '#0B1F3A')
+                          }
                           onChange={(e) => updateSegmentStyle({ textColor: e.target.value })}
                           className="h-9 w-12 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer bg-transparent"
                         />
                         <input
                           type="text"
+                          aria-label="Body font color hex"
                           value={activeSegmentStyle.textColor || ''}
                           onChange={(e) => updateSegmentStyle({ textColor: e.target.value })}
-                          placeholder="Theme default (#0B1F3A)"
+                          placeholder={
+                            selectedSegment === 'heroEyebrow'
+                              ? 'Theme default (#FBBF24 Amber)'
+                              : 'Theme default (#0B1F3A)'
+                          }
                           className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
                         />
                         {activeSegmentStyle.textColor && (
@@ -555,13 +857,14 @@ export function AdminDesignStudioPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 sm:col-span-2">
                       <span className="font-semibold text-slate-700 dark:text-slate-300 block">
-                        Background Color
+                        Section Background Color
                       </span>
                       <div className="flex items-center gap-2">
                         <input
                           type="color"
+                          aria-label="Section background color picker"
                           value={
                             sanitizeHexColor(activeSegmentStyle.backgroundColor) || '#FFFFFF'
                           }
@@ -572,6 +875,7 @@ export function AdminDesignStudioPage() {
                         />
                         <input
                           type="text"
+                          aria-label="Section background color hex"
                           value={activeSegmentStyle.backgroundColor || ''}
                           onChange={(e) =>
                             updateSegmentStyle({ backgroundColor: e.target.value })
@@ -780,14 +1084,14 @@ export function AdminDesignStudioPage() {
                 id="design-studio-preview-box"
                 className="p-5 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 space-y-4 transition-all"
               >
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider opacity-75">
-                    {settings.siteName}
+                <div className="space-y-2">
+                  <p className="preview-eyebrow tracking-wider">
+                    {settings.siteName} · A UNIT OF M.A.P. ENTERPRISES
                   </p>
                   <h4 className="preview-heading text-xl leading-snug">
                     Structured Learning &amp; Exam Preparation
                   </h4>
-                  <p className="opacity-85 leading-relaxed">
+                  <p className="preview-body opacity-85 leading-relaxed">
                     Experience mentor-led courses, focused video tutorials, and verified credentials tailored for career readiness.
                   </p>
                 </div>

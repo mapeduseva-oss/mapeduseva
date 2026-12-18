@@ -27,7 +27,7 @@ import {
   updateSupportTicket,
 } from '../../services/firestoreService';
 import { updateOwnProfile } from '../../services/firebaseAuth';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadCmsImageWithFallback } from '../../services/storageService';
 import { generateCertificatePdf, generateInvoicePdf } from '../../services/pdfService';
 import { formatINR } from '../../services/paymentService';
 import type {
@@ -335,11 +335,20 @@ export function StudentProfilePage() {
     const file = e.target.files?.[0];
     if (!file || !firebaseUser) return;
     setUploading(true);
+    setMessage(null);
     try {
-      const url = await uploadFileToStorage(`users/${firebaseUser.uid}/avatar`, file);
+      const { url } = await uploadCmsImageWithFallback(
+        `users/${firebaseUser.uid}/avatar`,
+        file,
+        undefined,
+        { maxWidth: 512, maxHeight: 512, maxChars: 120_000 }
+      );
       setPhotoURL(url);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Unable to upload profile photo.');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 

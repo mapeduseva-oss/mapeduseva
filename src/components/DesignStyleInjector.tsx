@@ -20,18 +20,25 @@ export const ALLOWED_DESIGN_FONTS = [
 
 const ALLOWED_FONT_SET = new Set<string>(ALLOWED_DESIGN_FONTS);
 const ALLOWED_WEIGHTS = new Set(['400', '500', '600', '700', '800']);
+const ALLOWED_FONT_STYLES = new Set(['normal', 'italic']);
+const ALLOWED_TEXT_TRANSFORMS = new Set(['none', 'uppercase', 'capitalize', 'lowercase']);
 const ALLOWED_ALIGNS = new Set(['left', 'center', 'right', 'justify']);
 
 const SEGMENT_KEYS: WebsiteSegmentKey[] = [
   'global',
   'header',
   'hero',
+  'heroEyebrow',
   'stats',
   'courses',
+  'bundles',
+  'categories',
   'tutorials',
   'whyChoose',
   'learningJourney',
+  'partners',
   'testimonials',
+  'cta',
   'about',
   'footer',
 ];
@@ -51,7 +58,7 @@ export function sanitizeFontFamily(input?: string): string | null {
   return ALLOWED_FONT_SET.has(trimmed) ? trimmed : null;
 }
 
-export function sanitizeFontSize(input?: number, min = 11, max = 40): number | null {
+export function sanitizeFontSize(input?: number, min = 10, max = 76): number | null {
   if (typeof input !== 'number' || !Number.isFinite(input) || input <= 0) return null;
   return Math.min(max, Math.max(min, Math.round(input)));
 }
@@ -59,6 +66,16 @@ export function sanitizeFontSize(input?: number, min = 11, max = 40): number | n
 export function sanitizeWeight(input?: string): string | null {
   if (typeof input !== 'string') return null;
   return ALLOWED_WEIGHTS.has(input) ? input : null;
+}
+
+export function sanitizeFontStyle(input?: string): string | null {
+  if (typeof input !== 'string') return null;
+  return ALLOWED_FONT_STYLES.has(input) ? input : null;
+}
+
+export function sanitizeTextTransform(input?: string): string | null {
+  if (typeof input !== 'string') return null;
+  return ALLOWED_TEXT_TRANSFORMS.has(input) ? input : null;
 }
 
 export function sanitizeAlign(input?: string): string | null {
@@ -71,14 +88,55 @@ export function sanitizeRadius(input?: number): number | null {
   return Math.min(32, Math.max(0, Math.round(input)));
 }
 
-function buildSectionCss(selector: string, style: SectionDesignStyle, isGlobal: boolean): string {
+function buildSectionCss(
+  selector: string,
+  style: SectionDesignStyle,
+  isGlobal: boolean,
+  segmentKey?: WebsiteSegmentKey
+): string {
   const rules: string[] = [];
   const ff = sanitizeFontFamily(style.fontFamily);
-  const fs = sanitizeFontSize(style.fontSizePx, isGlobal ? 12 : 11, isGlobal ? 24 : 36);
+  const hfs = sanitizeFontSize(style.headingFontSizePx, isGlobal ? 16 : 12, isGlobal ? 64 : 76);
+  const fs = sanitizeFontSize(style.fontSizePx, isGlobal ? 11 : 10, isGlobal ? 28 : 48);
   const fw = sanitizeWeight(style.fontWeight);
+  const fst = sanitizeFontStyle(style.fontStyle);
+  const tt = sanitizeTextTransform(style.textTransform);
   const ta = sanitizeAlign(style.textAlign);
+  const hc = sanitizeHexColor(style.headingColor);
   const tc = sanitizeHexColor(style.textColor);
   const bg = sanitizeHexColor(style.backgroundColor);
+
+  if (segmentKey === 'heroEyebrow') {
+    const eyebrowSize = sanitizeFontSize(style.fontSizePx || style.headingFontSizePx, 10, 64);
+    const eyebrowColor = tc || hc;
+    if (ff) {
+      rules.push(`${selector} { font-family: "${ff}", system-ui, sans-serif !important; }`);
+    }
+    if (eyebrowSize) {
+      rules.push(`${selector} { font-size: ${eyebrowSize}px !important; line-height: 1.25 !important; }`);
+    }
+    if (fw) {
+      rules.push(`${selector} { font-weight: ${fw} !important; }`);
+    }
+    if (fst) {
+      rules.push(`${selector} { font-style: ${fst} !important; }`);
+    }
+    if (tt) {
+      rules.push(`${selector} { text-transform: ${tt} !important; }`);
+    }
+    if (ta) {
+      rules.push(`${selector} { text-align: ${ta} !important; }`);
+    }
+    if (eyebrowColor) {
+      rules.push(`${selector} { color: ${eyebrowColor} !important; }`);
+    }
+    if (bg) {
+      rules.push(
+        `${selector} { background-color: ${bg} !important; padding: 0.35rem 0.75rem; border-radius: 0.5rem; display: inline-block; width: fit-content; }`
+      );
+    }
+    return rules.join('\n');
+  }
 
   if (isGlobal) {
     if (ff) {
@@ -86,17 +144,34 @@ function buildSectionCss(selector: string, style: SectionDesignStyle, isGlobal: 
         `body, h1, h2, h3, h4, .font-display { font-family: "${ff}", system-ui, sans-serif; }`
       );
     }
+    if (hfs) {
+      rules.push(
+        `h1 { font-size: ${hfs}px !important; line-height: 1.15 !important; }`,
+        `h2 { font-size: ${Math.max(14, Math.round(hfs * 0.78))}px !important; line-height: 1.2 !important; }`,
+        `h3 { font-size: ${Math.max(12, Math.round(hfs * 0.56))}px !important; line-height: 1.3 !important; }`
+      );
+    }
     if (fs) {
       rules.push(`html { font-size: ${fs}px; }`);
+      rules.push(`body { font-size: ${fs}px; }`);
     }
     if (fw) {
       rules.push(`body { font-weight: ${fw}; }`);
+    }
+    if (fst) {
+      rules.push(`body, h1, h2, h3, h4 { font-style: ${fst}; }`);
+    }
+    if (tt) {
+      rules.push(`h1, h2, h3, h4 { text-transform: ${tt}; }`);
     }
     if (ta) {
       rules.push(`main { text-align: ${ta}; }`);
     }
     if (tc) {
       rules.push(`body, main { color: ${tc}; }`);
+    }
+    if (hc) {
+      rules.push(`h1, h2, h3, h4 { color: ${hc}; }`);
     }
     if (bg) {
       rules.push(`body, main { background-color: ${bg}; }`);
@@ -106,26 +181,62 @@ function buildSectionCss(selector: string, style: SectionDesignStyle, isGlobal: 
 
   if (ff) {
     rules.push(
-      `${selector}, ${selector} :not(.font-mono) { font-family: "${ff}", system-ui, sans-serif; }`
+      `${selector}, ${selector} :not(.font-mono):not([data-design-eyebrow="true"]) { font-family: "${ff}", system-ui, sans-serif; }`
+    );
+  }
+  if (hfs) {
+    rules.push(
+      `${selector} :is(h1, h2, [data-design-heading="true"]) { font-size: ${hfs}px !important; line-height: 1.15 !important; }`,
+      `${selector} :is(h3, h4) { font-size: ${Math.max(12, Math.round(hfs * 0.58))}px !important; line-height: 1.3 !important; }`
     );
   }
   if (fs) {
     rules.push(`${selector} { font-size: ${fs}px; }`);
-    rules.push(`${selector} p { font-size: ${fs}px; }`);
+    if (segmentKey === 'header' || segmentKey === 'footer') {
+      rules.push(
+        `${selector} :is(p:not([data-design-heading="true"]):not([data-design-eyebrow="true"]), li, a:not([class*="bg-"]), button:not([class*="bg-"]), span:not([aria-hidden="true"])) { font-size: ${fs}px !important; line-height: 1.45; }`
+      );
+    } else {
+      rules.push(
+        `${selector} :is(p:not([data-design-heading="true"]):not([data-design-eyebrow="true"]), li, blockquote, dd, dt) { font-size: ${fs}px !important; line-height: 1.55; }`
+      );
+    }
   }
   if (fw) {
-    rules.push(`${selector} :is(h1, h2, h3, h4, p, span, a) { font-weight: ${fw}; }`);
+    rules.push(
+      `${selector} :is(h1, h2, h3, h4, [data-design-heading="true"], p:not([data-design-eyebrow="true"]), span, a) { font-weight: ${fw}; }`
+    );
+  }
+  if (fst) {
+    rules.push(
+      `${selector} :is(h1, h2, h3, h4, [data-design-heading="true"], p:not([data-design-eyebrow="true"]), li, blockquote) { font-style: ${fst} !important; }`
+    );
+  }
+  if (tt) {
+    rules.push(
+      `${selector} :is(h1, h2, h3, h4, [data-design-heading="true"]) { text-transform: ${tt} !important; }`
+    );
   }
   if (ta) {
-    rules.push(`${selector}, ${selector} :is(h1, h2, h3, p) { text-align: ${ta}; }`);
+    rules.push(
+      `${selector}, ${selector} :is(h1, h2, h3, p:not([data-design-eyebrow="true"])) { text-align: ${ta}; }`
+    );
   }
   if (tc) {
     rules.push(
-      `${selector}, ${selector} :is(h1, h2, h3, h4, p, span, a, li, blockquote) { color: ${tc} !important; }`
+      `${selector}, ${selector} :is(h1, h2, h3, h4, [data-design-heading="true"], p:not([data-design-eyebrow="true"]), span, a:not([class*="bg-"]), li, blockquote) { color: ${tc} !important; }`
+    );
+  }
+  if (hc) {
+    rules.push(
+      `${selector} :is(h1, h2, h3, h4, [data-design-heading="true"]) { color: ${hc} !important; }`
     );
   }
   if (bg) {
-    rules.push(`${selector} { background: ${bg} !important; background-color: ${bg} !important; }`);
+    rules.push(
+      `${selector} { background: ${bg} !important; background-color: ${bg} !important; }`,
+      `${selector} > [data-design-backdrop="true"] { display: none !important; }`
+    );
   }
   return rules.join('\n');
 }
@@ -174,7 +285,8 @@ export function DesignStyleInjector() {
       const css = buildSectionCss(
         `[data-design-section="${key}"]`,
         segStyle,
-        key === 'global'
+        key === 'global',
+        key
       );
       if (css) chunks.push(css);
     }

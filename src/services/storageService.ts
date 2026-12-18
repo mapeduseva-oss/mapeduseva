@@ -3,7 +3,8 @@ import { storage } from './firebase';
 
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
 const MAX_CMS_IMAGE_RAW_BYTES = 20 * 1024 * 1024; // 20 MB before client optimization
-const STORAGE_UPLOAD_TIMEOUT_MS = 12000;
+const MAX_INLINE_DOC_RAW_BYTES = 280 * 1024; // ~375 KB base64 data URL (safe for Firestore)
+const STORAGE_UPLOAD_TIMEOUT_MS = 8000;
 
 export function normalizeStorageFolder(folderPath: string): string {
   const clean = (folderPath || '').replace(/^\/+|\/+$/g, '');
@@ -33,6 +34,11 @@ function formatStorageError(error: unknown): Error {
   }
   if (code === 'storage/bucket-not-found' || code === 'storage/project-not-found') {
     return new Error('Firebase Storage bucket is not configured for this project.');
+  }
+  if (code === 'storage/unknown') {
+    return new Error(
+      'Firebase Storage bucket returned an unexpected error (storage/unknown). Please use a smaller file for automatic inline fallback or paste a direct HTTPS URL.'
+    );
   }
   if (code === 'storage/retry-limit-exceeded' || message.includes('timed out')) {
     return new Error(
@@ -121,10 +127,10 @@ function readFileAsDataUrl(file: File): Promise<string> {
       if (typeof reader.result === 'string') {
         resolve(reader.result);
       } else {
-        reject(new Error('Unable to read image file.'));
+        reject(new Error('Unable to read file.'));
       }
     };
-    reader.onerror = () => reject(new Error('Unable to read image file.'));
+    reader.onerror = () => reject(new Error('Unable to read file.'));
     reader.readAsDataURL(file);
   });
 }
@@ -209,7 +215,12 @@ export async function compressImageToDataUrl(
 export async function uploadCmsImageWithFallback(
   folderPath: string,
   file: File,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  compressOptions: { maxWidth?: number; maxHeight?: number; maxChars?: number } = {
+    maxWidth: 1080,
+    maxHeight: 1080,
+    maxChars: 180_000,
+  }
 ): Promise<{ url: string; storageMode: 'storage' | 'inline' }> {
   if (!isImageFile(file)) {
     throw new Error('Please select an image file (PNG, JPG, WEBP, GIF, or SVG).');
@@ -219,11 +230,46 @@ export async function uploadCmsImageWithFallback(
   }
 
   try {
-    const url = await uploadFileToStorage(folderPath, file, onProgress, 10000);
+    const url = await uploadFileToStorage(folderPath, file, onProgress, 6000);
     return { url, storageMode: 'storage' };
   } catch (storageErr) {
-    console.warn('Firebase Storage upload unavailable; optimizing image inline for CMS:', storageErr);
-    const dataUrl = await compressImageToDataUrl(file);
+    console.warn('Firebase Storage upload unavailable; optimizing image inline:', storageErr);
+    const dataUrl = await compressImageToDataUrl(file, compressOptions);
     return { url: dataUrl, storageMode: 'inline' };
+  }
+}
+
+export async function uploadDocumentOrMediaWithFallback(
+  folderPath: string,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<{ url: string; storageMode: 'storage' | 'inline' }> {
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    throw new Error('File exceeds the 50 MB upload limit.');
+  }
+
+  try {
+    const url = await uploadFileToStorage(folderPath, file, onProgress, 6000);
+    return { url, storageMode: 'storage' };
+  } catch (storageErr) {
+    if (isImageFile(file)) {
+      console.warn('Firebase Storage unavailable; optimizing image inline:', storageErr);
+      const dataUrl = await compressImageToDataUrl(file, {
+        maxWidth: 1080,
+        maxHeight: 1080,
+        maxChars: 180_000,
+      });
+      return { url: dataUrl, storageMode: 'inline' };
+    }
+
+    if (file.size <= MAX_INLINE_DOC_RAW_BYTES) {
+      console.warn('Firebase Storage unavailable; storing small document inline:', storageErr);
+      const dataUrl = await readFileAsDataUrl(file);
+      return { url: dataUrl, storageMode: 'inline' };
+    }
+
+    throw new Error(
+      'Firebase Storage bucket is unavailable for large files over 280 KB. Please host this file externally (Google Drive / cloud storage) and paste its direct HTTPS URL.'
+    );
   }
 }

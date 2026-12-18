@@ -691,19 +691,28 @@ export type WebsiteSegmentKey =
   | 'global'
   | 'header'
   | 'hero'
+  | 'heroEyebrow'
   | 'stats'
   | 'courses'
+  | 'bundles'
+  | 'categories'
   | 'tutorials'
   | 'whyChoose'
   | 'learningJourney'
+  | 'partners'
   | 'testimonials'
+  | 'cta'
   | 'about'
   | 'footer';
 
 export interface SectionDesignStyle {
   fontFamily?: string;
+  headingFontSizePx?: number;
   fontSizePx?: number;
   fontWeight?: '400' | '500' | '600' | '700' | '800' | '';
+  fontStyle?: 'normal' | 'italic' | '';
+  textTransform?: 'none' | 'uppercase' | 'capitalize' | 'lowercase' | '';
+  headingColor?: string;
   textColor?: string;
   backgroundColor?: string;
   textAlign?: 'left' | 'center' | 'right' | 'justify' | '';

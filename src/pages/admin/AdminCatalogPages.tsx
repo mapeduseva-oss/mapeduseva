@@ -23,7 +23,7 @@ import {
   upsertLessonWithContent,
   writeAuditLog,
 } from '../../services/firestoreService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
 import { formatINR } from '../../services/paymentService';
 import { formatCompactNumber } from '../../utils/numberFormat';
 import { formatCourseDate, getEffectiveEnrollmentCloseDate } from '../../utils/courseDates';
@@ -622,6 +622,8 @@ export function AdminCurriculumPage({ mode }: { mode: 'chapters' | 'lessons' }) 
     setNotesURL(content?.notesURL || '');
   };
 
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   const handleUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     folder: string,
@@ -630,17 +632,26 @@ export function AdminCurriculumPage({ mode }: { mode: 'chapters' | 'lessons' }) 
     const f = e.target.files?.[0];
     if (!f) return;
     setUploading(true);
+    setUploadError(null);
     try {
-      const url = await uploadFileToStorage(folder, f);
+      const { url } = await uploadDocumentOrMediaWithFallback(folder, f);
       setter(url);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Unable to upload file.');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
   return (
     <AdminShell title={mode === 'chapters' ? 'Course Chapters' : 'Course Lessons & Media'}>
       <div className="space-y-6">
+        {uploadError && (
+          <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-semibold">
+            {uploadError}
+          </div>
+        )}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
             Select Course Curriculum:

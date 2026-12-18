@@ -488,9 +488,15 @@ export async function updateOwnProfile(
       updatedAt: serverTimestamp(),
     });
     if (auth.currentUser) {
+      const authPhoto =
+        updates.photoURL && !updates.photoURL.startsWith('data:') && updates.photoURL.length <= 1500
+          ? updates.photoURL
+          : auth.currentUser.photoURL && auth.currentUser.photoURL.length <= 1500
+          ? auth.currentUser.photoURL
+          : undefined;
       await updateProfile(auth.currentUser, {
         displayName: updates.fullName.trim(),
-        photoURL: updates.photoURL || auth.currentUser.photoURL || undefined,
+        ...(authPhoto ? { photoURL: authPhoto } : {}),
       });
     }
     void logUserActivity({

@@ -21,7 +21,7 @@ import {
   upsertAssignment,
   upsertStudyMaterial,
 } from '../../services/firestoreService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
 import { generateCertificatePdf } from '../../services/pdfService';
 import type {
   Assignment,
@@ -50,6 +50,7 @@ export function AdminStudyMaterialsPage() {
   const [accessType, setAccessType] = useState<'free' | 'enrolled'>('free');
   const [downloadable, setDownloadable] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const load = async () => {
     const [m, cat, crs] = await Promise.all([
@@ -198,10 +199,18 @@ export function AdminStudyMaterialsPage() {
                     const f = e.target.files?.[0];
                     if (!f) return;
                     setUploading(true);
+                    setUploadError(null);
                     try {
-                      const url = await uploadFileToStorage('public/study-materials', f);
+                      const { url } = await uploadDocumentOrMediaWithFallback(
+                        'public/study-materials',
+                        f
+                      );
                       setFileURL(url);
                       setFileType(f.name.split('.').pop()?.toUpperCase() || 'FILE');
+                    } catch (err) {
+                      setUploadError(
+                        err instanceof Error ? err.message : 'Unable to upload material file.'
+                      );
                     } finally {
                       setUploading(false);
                       e.target.value = '';
@@ -210,6 +219,11 @@ export function AdminStudyMaterialsPage() {
                 />
               </label>
             </div>
+            {uploadError && (
+              <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 mt-1">
+                {uploadError}
+              </p>
+            )}
           </div>
           <label className="flex items-center gap-2 font-semibold">
             <input

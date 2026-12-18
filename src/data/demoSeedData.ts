@@ -1,5 +1,5 @@
-import { serverTimestamp, writeBatch, doc, getDocs, collection, query, where } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../services/firebase';
+import { serverTimestamp, writeBatch, doc, getDoc, getDocs, collection, query, where } from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../services/firebase';
 import type {
   BlogPostItem,
   CareerOpening,
@@ -1756,7 +1756,33 @@ async function loadExistingCreatedAtMap(collectionName: string): Promise<Map<str
   return map;
 }
 
+async function commitCollectionSeed(
+  collectionName: string,
+  entries: Array<{ id: string; data: Record<string, any> }>
+): Promise<void> {
+  if (entries.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    for (const entry of entries) {
+      batch.set(doc(db, collectionName, entry.id), entry.data);
+    }
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, collectionName);
+  }
+}
+
 export async function seedDemoDataToFirestore(): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error('Please sign in as an authorized administrator before initializing Firestore data.');
+  }
+  try {
+    await currentUser.getIdToken(true);
+  } catch {
+    // Proceed cleanly even if offline token cache is already valid
+  }
+
   const now = serverTimestamp();
 
   const [
@@ -1770,6 +1796,8 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     existingLessons,
     existingAssignments,
     existingCoupons,
+    settingsSnap,
+    statsSnap,
   ] = await Promise.all([
     loadExistingCreatedAtMap('categories'),
     loadExistingCreatedAtMap('instructors'),
@@ -1781,127 +1809,164 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     loadExistingCreatedAtMap('lessons'),
     loadExistingCreatedAtMap('assignments'),
     loadExistingCreatedAtMap('coupons'),
+    getDoc(doc(db, 'websiteSettings', 'main')).catch(() => null),
+    getDoc(doc(db, 'publicStats', 'main')).catch(() => null),
   ]);
 
-  // Batch 1: Parent catalog entities, bundles, coupon, websiteSettings, and publicStats
-  const catalogBatch = writeBatch(db);
-
-  for (const cat of DEMO_CATEGORIES) {
-    catalogBatch.set(doc(db, 'categories', cat.categoryId), {
-      ...cat,
-      createdAt: existingCats.get(cat.categoryId) || now,
-      updatedAt: now,
-    });
-  }
-  for (const inst of DEMO_INSTRUCTORS) {
-    catalogBatch.set(doc(db, 'instructors', inst.instructorId), {
-      ...inst,
-      createdAt: existingInsts.get(inst.instructorId) || now,
-      updatedAt: now,
-    });
-  }
-  for (const course of DEMO_COURSES) {
-    catalogBatch.set(doc(db, 'courses', course.courseId), {
-      ...course,
-      createdAt: existingCourses.get(course.courseId) || now,
-      updatedAt: now,
-    });
-  }
-  for (const bundle of DEMO_BUNDLES) {
-    catalogBatch.set(doc(db, 'courseBundles', bundle.bundleId), {
-      ...bundle,
-      createdAt: existingBundles.get(bundle.bundleId) || now,
-      updatedAt: now,
-    });
-  }
-  for (const mat of DEMO_STUDY_MATERIALS) {
-    catalogBatch.set(doc(db, 'studyMaterials', mat.materialId), {
-      ...mat,
-      createdAt: existingMats.get(mat.materialId) || now,
-      updatedAt: now,
-    });
-  }
-  for (const tut of DEMO_TUTORIALS) {
-    catalogBatch.set(doc(db, 'tutorials', tut.tutorialId), {
-      ...tut,
-      createdAt: existingTuts.get(tut.tutorialId) || now,
-      updatedAt: now,
-    });
-  }
-
-  // Seed default coupon
-  catalogBatch.set(doc(db, 'coupons', 'coupon_welcome10'), {
-    couponId: 'coupon_welcome10',
-    code: 'WELCOME10',
-    discountType: 'percentage',
-    discountValue: 10,
-    minPurchaseAmount: 500,
-    usageLimit: 500,
-    usedCount: 0,
-    expiryDate: '2027-12-31',
-    status: 'active',
-    createdAt: existingCoupons.get('coupon_welcome10') || now,
-    updatedAt: now,
-  });
-
-  // Seed default website settings (preserving existing admin customizations when present)
-  catalogBatch.set(
-    doc(db, 'websiteSettings', 'main'),
-    {
-      ...DEFAULT_WEBSITE_SETTINGS,
-      updatedAt: now,
-    },
-    { merge: true }
+  // 1. Seed core catalog & reference collections per collection for exact error boundaries
+  await commitCollectionSeed(
+    'categories',
+    DEMO_CATEGORIES.map((cat) => ({
+      id: cat.categoryId,
+      data: {
+        ...cat,
+        createdAt: existingCats.get(cat.categoryId) || now,
+        updatedAt: now,
+      },
+    }))
   );
 
-  // Seed initial publicStats matching the showcase counters
-  catalogBatch.set(doc(db, 'publicStats', 'main'), {
-    statsId: 'main',
-    items: [
-      {
-        id: 'stat_total_courses',
-        label: 'Professional Courses',
-        value: '15+',
-        order: 0,
-        sourceKey: 'totalCourses',
+  await commitCollectionSeed(
+    'instructors',
+    DEMO_INSTRUCTORS.map((inst) => ({
+      id: inst.instructorId,
+      data: {
+        ...inst,
+        createdAt: existingInsts.get(inst.instructorId) || now,
+        updatedAt: now,
       },
-      {
-        id: 'stat_expert_instructors',
-        label: 'Expert Instructors',
-        value: '50+',
-        order: 1,
-        sourceKey: 'expertInstructors',
-      },
-      {
-        id: 'stat_registered_students',
-        label: 'Happy Students',
-        value: '10000+',
-        order: 2,
-        sourceKey: 'registeredStudents',
-      },
-      {
-        id: 'stat_successful_enrollments',
-        label: 'Success Rate',
-        value: '95%',
-        order: 3,
-        sourceKey: 'successfulEnrollments',
-      },
-    ],
-    totalCourses: 15,
-    registeredStudents: 10000,
-    expertInstructors: 50,
-    successfulEnrollments: 95,
-    updatedAt: now,
-  });
+    }))
+  );
 
-  try {
-    await catalogBatch.commit();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'demo-seed-batch');
+  await commitCollectionSeed(
+    'courses',
+    DEMO_COURSES.map((course) => ({
+      id: course.courseId,
+      data: {
+        ...course,
+        createdAt: existingCourses.get(course.courseId) || now,
+        updatedAt: now,
+      },
+    }))
+  );
+
+  await commitCollectionSeed(
+    'courseBundles',
+    DEMO_BUNDLES.map((bundle) => ({
+      id: bundle.bundleId,
+      data: {
+        ...bundle,
+        createdAt: existingBundles.get(bundle.bundleId) || now,
+        updatedAt: now,
+      },
+    }))
+  );
+
+  await commitCollectionSeed(
+    'studyMaterials',
+    DEMO_STUDY_MATERIALS.map((mat) => ({
+      id: mat.materialId,
+      data: {
+        ...mat,
+        createdAt: existingMats.get(mat.materialId) || now,
+        updatedAt: now,
+      },
+    }))
+  );
+
+  await commitCollectionSeed(
+    'tutorials',
+    DEMO_TUTORIALS.map((tut) => ({
+      id: tut.tutorialId,
+      data: {
+        ...tut,
+        createdAt: existingTuts.get(tut.tutorialId) || now,
+        updatedAt: now,
+      },
+    }))
+  );
+
+  await commitCollectionSeed('coupons', [
+    {
+      id: 'coupon_welcome10',
+      data: {
+        couponId: 'coupon_welcome10',
+        code: 'WELCOME10',
+        discountType: 'percentage',
+        discountValue: 10,
+        minPurchaseAmount: 500,
+        usageLimit: 500,
+        usedCount: 0,
+        expiryDate: '2027-12-31',
+        status: 'active',
+        createdAt: existingCoupons.get('coupon_welcome10') || now,
+        updatedAt: now,
+      },
+    },
+  ]);
+
+  // Only initialize websiteSettings/main if it does not already exist so Admin customizations stay intact
+  if (!settingsSnap || !settingsSnap.exists()) {
+    await commitCollectionSeed('websiteSettings', [
+      {
+        id: 'main',
+        data: {
+          ...DEFAULT_WEBSITE_SETTINGS,
+          settingsId: 'main',
+          updatedAt: now,
+        },
+      },
+    ]);
   }
 
-  // Batch 2: Child curriculum docs (chapters, lessons, lessonContent, assignments)
-  const curriculumBatch = writeBatch(db);
+  // Only initialize publicStats/main if missing so Admin dashboard counter edits stay intact
+  if (!statsSnap || !statsSnap.exists()) {
+    await commitCollectionSeed('publicStats', [
+      {
+        id: 'main',
+        data: {
+          statsId: 'main',
+          items: [
+            {
+              id: 'stat_total_courses',
+              label: 'Professional Courses',
+              value: '15+',
+              order: 0,
+              sourceKey: 'totalCourses',
+            },
+            {
+              id: 'stat_expert_instructors',
+              label: 'Expert Instructors',
+              value: '50+',
+              order: 1,
+              sourceKey: 'expertInstructors',
+            },
+            {
+              id: 'stat_registered_students',
+              label: 'Happy Students',
+              value: '10000+',
+              order: 2,
+              sourceKey: 'registeredStudents',
+            },
+            {
+              id: 'stat_successful_enrollments',
+              label: 'Success Rate',
+              value: '95%',
+              order: 3,
+              sourceKey: 'successfulEnrollments',
+            },
+          ],
+          totalCourses: 15,
+          registeredStudents: 10000,
+          expertInstructors: 50,
+          successfulEnrollments: 95,
+          updatedAt: now,
+        },
+      },
+    ]);
+  }
+
+  // 2. Child curriculum docs (chapters, lessons, lessonContent, assignments)
   const sampleCourseIds = [
     'course_fullstack_ts',
     'course_banking_quant',
@@ -1909,27 +1974,40 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     'course_career_free',
   ];
 
+  const chapterEntries: Array<{ id: string; data: Record<string, any> }> = [];
+  const lessonEntries: Array<{ id: string; data: Record<string, any> }> = [];
+  const lessonContentEntries: Array<{ id: string; data: Record<string, any> }> = [];
+  const assignmentEntries: Array<{ id: string; data: Record<string, any> }> = [];
+
   for (const cId of sampleCourseIds) {
     const ch1 = `${cId}_ch1`;
     const ch2 = `${cId}_ch2`;
-    curriculumBatch.set(doc(db, 'chapters', ch1), {
-      chapterId: ch1,
-      courseId: cId,
-      title: 'Module 01: Core Foundations & Mental Models',
-      description: 'Establish the foundational principles, terminology, and study roadmap.',
-      sortOrder: 1,
-      createdAt: existingChapters.get(ch1) || now,
-      updatedAt: now,
-    });
-    curriculumBatch.set(doc(db, 'chapters', ch2), {
-      chapterId: ch2,
-      courseId: cId,
-      title: 'Module 02: Applied Workflows & Exam Mastery',
-      description: 'Apply concepts to real-world case problems and timed assessments.',
-      sortOrder: 2,
-      createdAt: existingChapters.get(ch2) || now,
-      updatedAt: now,
-    });
+    chapterEntries.push(
+      {
+        id: ch1,
+        data: {
+          chapterId: ch1,
+          courseId: cId,
+          title: 'Module 01: Core Foundations & Mental Models',
+          description: 'Establish the foundational principles, terminology, and study roadmap.',
+          sortOrder: 1,
+          createdAt: existingChapters.get(ch1) || now,
+          updatedAt: now,
+        },
+      },
+      {
+        id: ch2,
+        data: {
+          chapterId: ch2,
+          courseId: cId,
+          title: 'Module 02: Applied Workflows & Exam Mastery',
+          description: 'Apply concepts to real-world case problems and timed assessments.',
+          sortOrder: 2,
+          createdAt: existingChapters.get(ch2) || now,
+          updatedAt: now,
+        },
+      }
+    );
 
     const lessons = [
       { id: `${cId}_l1`, ch: ch1, title: '1.1 Program Orientation & Study Architecture', dur: '14:20', order: 1 },
@@ -1939,77 +2017,84 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     ];
 
     for (const l of lessons) {
-      curriculumBatch.set(doc(db, 'lessons', l.id), {
-        lessonId: l.id,
-        courseId: cId,
-        chapterId: l.ch,
-        title: l.title,
-        duration: l.dur,
-        isFreePreview: false,
-        published: true,
-        sortOrder: l.order,
-        createdAt: existingLessons.get(l.id) || now,
-        updatedAt: now,
+      lessonEntries.push({
+        id: l.id,
+        data: {
+          lessonId: l.id,
+          courseId: cId,
+          chapterId: l.ch,
+          title: l.title,
+          duration: l.dur,
+          isFreePreview: false,
+          published: true,
+          sortOrder: l.order,
+          createdAt: existingLessons.get(l.id) || now,
+          updatedAt: now,
+        },
       });
-      curriculumBatch.set(doc(db, 'lessonContent', l.id), {
-        lessonId: l.id,
-        courseId: cId,
-        isFreePreview: false,
-        description: `Structured lesson notes for "${l.title}". Review key takeaways, work through the companion examples, and mark this lesson complete to advance your progress.`,
-        videoURL: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-        notesURL: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-        updatedAt: now,
+      lessonContentEntries.push({
+        id: l.id,
+        data: {
+          lessonId: l.id,
+          courseId: cId,
+          isFreePreview: false,
+          description: `Structured lesson notes for "${l.title}". Review key takeaways, work through the companion examples, and mark this lesson complete to advance your progress.`,
+          videoURL: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+          notesURL: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+          updatedAt: now,
+        },
       });
     }
 
-    // Add a sample MCQ mock test per top course
     const assignId = `mock_${cId}`;
-    curriculumBatch.set(doc(db, 'assignments', assignId), {
-      assignmentId: assignId,
-      courseId: cId,
-      title: 'Module Diagnostic Mock Test (Demo)',
-      description: 'Timed 10-minute checkpoint assessment covering foundational concepts.',
-      type: 'mock_test',
-      durationMinutes: 10,
-      totalMarks: 20,
-      passingMarks: 12,
-      questions: [
-        {
-          id: 'q1',
-          question: 'Which habit most reliably improves long-term concept retention?',
-          options: [
-            'Passive re-reading without practice',
-            'Active recall paired with timed problem sets',
-            'Skipping foundational modules',
-            'Memorizing answers without derivations',
-          ],
-          correctIndex: 1,
-          marks: 10,
-        },
-        {
-          id: 'q2',
-          question: 'When verifying accuracy under time constraints, what is the recommended first step?',
-          options: [
-            'Guess immediately on hard items',
-            'Identify known constraints and eliminate impossible choices',
-            'Spend half the test on question 1',
-            'Ignore unit conversions',
-          ],
-          correctIndex: 1,
-          marks: 10,
-        },
-      ],
-      published: true,
-      createdAt: existingAssignments.get(assignId) || now,
-      updatedAt: now,
+    assignmentEntries.push({
+      id: assignId,
+      data: {
+        assignmentId: assignId,
+        courseId: cId,
+        title: 'Module Diagnostic Mock Test (Demo)',
+        description: 'Timed 10-minute checkpoint assessment covering foundational concepts.',
+        type: 'mock_test',
+        durationMinutes: 10,
+        totalMarks: 20,
+        passingMarks: 12,
+        questions: [
+          {
+            id: 'q1',
+            question: 'Which habit most reliably improves long-term concept retention?',
+            options: [
+              'Passive re-reading without practice',
+              'Active recall paired with timed problem sets',
+              'Skipping foundational modules',
+              'Memorizing answers without derivations',
+            ],
+            correctIndex: 1,
+            marks: 10,
+          },
+          {
+            id: 'q2',
+            question: 'When verifying accuracy under time constraints, what is the recommended first step?',
+            options: [
+              'Guess immediately on hard items',
+              'Identify known constraints and eliminate impossible choices',
+              'Spend half the test on question 1',
+              'Ignore unit conversions',
+            ],
+            correctIndex: 1,
+            marks: 10,
+          },
+        ],
+        published: true,
+        createdAt: existingAssignments.get(assignId) || now,
+        updatedAt: now,
+      },
     });
   }
 
-  try {
-    await curriculumBatch.commit();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'demo-seed-batch');
-  }
+  await commitCollectionSeed('chapters', chapterEntries);
+  await commitCollectionSeed('lessons', lessonEntries);
+  await commitCollectionSeed('lessonContent', lessonContentEntries);
+  await commitCollectionSeed('assignments', assignmentEntries);
 }
 
 export async function removeDemoDataFromFirestore(): Promise<number> {

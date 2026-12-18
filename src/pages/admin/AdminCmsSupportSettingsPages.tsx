@@ -39,6 +39,7 @@ import {
   buildPublicStatsPayload,
   resolvePublicStatItems,
 } from '../../utils/publicStats';
+import { ALLOWED_DESIGN_FONTS, sanitizeHexColor } from '../../components/DesignStyleInjector';
 import { SocialPlatformIcon, sanitizeSocialUrl } from '../../components/SocialLinksRow';
 import { parsePolicySections } from '../public/InfoPages';
 import { useAuth } from '../../contexts/AuthContext';
@@ -68,7 +69,7 @@ import {
 import { calculateOrderGst, formatINR } from '../../services/paymentService';
 import {
   uploadCmsImageWithFallback,
-  uploadFileToStorage,
+  uploadDocumentOrMediaWithFallback,
 } from '../../services/storageService';
 import {
   DEFAULT_WEBSITE_SETTINGS,
@@ -88,6 +89,7 @@ import type {
   PartnerItem,
   PaymentGatewayConfig,
   PublicStatItem,
+  SectionDesignStyle,
   SocialPlatformItem,
   SocialPlatformType,
   SupportTicket,
@@ -462,6 +464,9 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [heroTitle, setHeroTitle] = useState(settings.heroTitle);
   const [heroSubtitle, setHeroSubtitle] = useState(settings.heroSubtitle);
   const [heroBadge, setHeroBadge] = useState(settings.heroBadge || '');
+  const [heroEyebrowStyle, setHeroEyebrowStyle] = useState<SectionDesignStyle>(
+    settings.designSettings?.segments?.heroEyebrow || {}
+  );
   const [promoBanner, setPromoBanner] = useState(settings.promoBanner || '');
   const [popupBannerEnabled, setPopupBannerEnabled] = useState(
     settings.popupBannerEnabled !== false
@@ -605,6 +610,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setHeroTitle(settings.heroTitle);
     setHeroSubtitle(settings.heroSubtitle);
     setHeroBadge(settings.heroBadge || '');
+    setHeroEyebrowStyle(settings.designSettings?.segments?.heroEyebrow || {});
     setPromoBanner(settings.promoBanner || '');
     setPopupBannerEnabled(settings.popupBannerEnabled !== false);
     setPopupBannerBadge(settings.popupBannerBadge || '');
@@ -806,7 +812,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
           website: (p.website || '').trim()
             ? sanitizeSocialUrl((p.website || '').trim()) || ''
             : '',
-          logoUrl: (p.logoUrl || '').trim().slice(0, 1000),
+          logoUrl: (p.logoUrl || '').trim().slice(0, 400000),
         }));
 
       const cleanedTestimonials: TestimonialItem[] = testimonials
@@ -818,7 +824,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
           organization: (t.organization || '').trim().slice(0, 160),
           courseTitle: (t.courseTitle || '').trim().slice(0, 180),
           quote: t.quote.trim().slice(0, 1000),
-          photoUrl: (t.photoUrl || '').trim().slice(0, 1000),
+          photoUrl: (t.photoUrl || '').trim().slice(0, 400000),
           isDemo: Boolean(t.isDemo),
         }));
 
@@ -898,7 +904,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         refundPolicy: refundPolicy.trim(),
         cancellationPolicy: cancellationPolicy.trim(),
         courseAgreementTitle: courseAgreementTitle.trim().slice(0, 180),
-        courseAgreementUrl: courseAgreementUrl.trim().slice(0, 1000),
+        courseAgreementUrl: courseAgreementUrl.trim().slice(0, 400000),
         courseAgreementBody: courseAgreementBody.trim().slice(0, 12000),
         careersHeadline: careersHeadline.trim(),
         careersSubtitle: careersSubtitle.trim(),
@@ -948,6 +954,17 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
           ctaLabel: (needAssistanceCard.ctaLabel || '').trim().slice(0, 60),
           ctaUrl: (needAssistanceCard.ctaUrl || '').trim().slice(0, 300),
         },
+        ...(section === 'homepage'
+          ? {
+              designSettings: {
+                ...(settings.designSettings || { segments: {} }),
+                segments: {
+                  ...(settings.designSettings?.segments || {}),
+                  heroEyebrow: heroEyebrowStyle,
+                },
+              },
+            }
+          : {}),
       });
 
       if (section === 'homepage') {
@@ -1148,7 +1165,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   Use numbered headings (<code className="font-mono">1. Section Title</code>) or{' '}
-                  <code className="font-mono">## Heading</code> for the automatic Table of Contents, and{' '}
+                  <code className="font-mono">## Heading</code> to organize policy sections, and{' '}
                   <code className="font-mono">- </code> for bullet points.
                 </p>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1245,7 +1262,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   Use numbered headings (<code className="font-mono">1. Section Title</code>) or{' '}
-                  <code className="font-mono">## Heading</code> for the automatic Table of Contents, and{' '}
+                  <code className="font-mono">## Heading</code> to organize policy sections, and{' '}
                   <code className="font-mono">- </code> for bullet points.
                 </p>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1323,7 +1340,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   Use numbered headings (<code className="font-mono">1. Section Title</code>) or{' '}
-                  <code className="font-mono">## Heading</code> for the automatic Table of Contents, and{' '}
+                  <code className="font-mono">## Heading</code> to organize policy sections, and{' '}
                   <code className="font-mono">- </code> for bullet points.
                 </p>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1400,7 +1417,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                  Appears across all course pages &amp; at <code className="font-mono">/agreements</code>. Use numbered headings (<code className="font-mono">1. Section Title</code>) for Table of Contents.
+                  Appears across all course pages &amp; at <code className="font-mono">/agreements</code>. Use numbered headings (<code className="font-mono">1. Section Title</code>) or <code className="font-mono">## Heading</code> to organize sections.
                 </p>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -1447,7 +1464,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                     <input
                       value={courseAgreementUrl}
                       onChange={(e) => setCourseAgreementUrl(e.target.value)}
-                      maxLength={1000}
+                      maxLength={400000}
                       placeholder="https://.../agreement.pdf or upload"
                       className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
@@ -1460,10 +1477,22 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                         className="hidden"
                         onChange={async (e) => {
                           const f = e.target.files?.[0];
-                          if (f) {
-                            setCourseAgreementUrl(
-                              await uploadFileToStorage('courses/agreements', f)
+                          if (!f) return;
+                          setSaveErrorMsg(null);
+                          try {
+                            const { url } = await uploadDocumentOrMediaWithFallback(
+                              'courses/agreements',
+                              f
                             );
+                            setCourseAgreementUrl(url);
+                          } catch (err) {
+                            setSaveErrorMsg(
+                              err instanceof Error
+                                ? err.message
+                                : 'Unable to upload Agreement PDF.'
+                            );
+                          } finally {
+                            e.target.value = '';
                           }
                         }}
                       />
@@ -2431,6 +2460,177 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 />
               </div>
 
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Hero Brand Tagline Styling (&ldquo;{settings.siteName} · A Unit of M.A.P. Enterprises&rdquo;)
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Customize font size, font family/style/weight, text case, and color directly for the Hero brand line.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to="/admin/design"
+                      className="text-[11px] font-semibold text-[#1D4ED8] hover:underline"
+                    >
+                      Open Design Studio →
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setHeroEyebrowStyle({})}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900"
+                    >
+                      Reset Default
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <label className="block font-semibold mb-1">
+                      Font Size ({heroEyebrowStyle.fontSizePx ? `${heroEyebrowStyle.fontSizePx}px` : 'Default 20px'})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        aria-label="Hero brand tagline font size slider"
+                        min={10}
+                        max={64}
+                        value={heroEyebrowStyle.fontSizePx || 20}
+                        onChange={(e) =>
+                          setHeroEyebrowStyle((prev) => ({
+                            ...prev,
+                            fontSizePx: Number(e.target.value),
+                          }))
+                        }
+                        className="flex-1 accent-[#1D4ED8]"
+                      />
+                      <input
+                        type="number"
+                        aria-label="Hero brand tagline font size in pixels"
+                        min={10}
+                        max={64}
+                        value={heroEyebrowStyle.fontSizePx ?? ''}
+                        placeholder="Auto"
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setHeroEyebrowStyle((prev) => ({
+                            ...prev,
+                            fontSizePx: raw && Number.isFinite(Number(raw)) ? Number(raw) : undefined,
+                          }));
+                        }}
+                        className="w-16 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-center"
+                      />
+                      <span className="text-[11px] text-slate-500">px</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1">Font Family</label>
+                    <select
+                      value={heroEyebrowStyle.fontFamily || ''}
+                      onChange={(e) =>
+                        setHeroEyebrowStyle((prev) => ({ ...prev, fontFamily: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">Theme Default</option>
+                      {ALLOWED_DESIGN_FONTS.map((f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1">Text Color</label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Hero brand tagline text color picker"
+                        value={sanitizeHexColor(heroEyebrowStyle.textColor) || '#FBBF24'}
+                        onChange={(e) =>
+                          setHeroEyebrowStyle((prev) => ({ ...prev, textColor: e.target.value }))
+                        }
+                        className="h-9 w-11 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Hero brand tagline text color hex"
+                        value={heroEyebrowStyle.textColor || ''}
+                        onChange={(e) =>
+                          setHeroEyebrowStyle((prev) => ({ ...prev, textColor: e.target.value }))
+                        }
+                        placeholder="#FBBF24"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1">Font Weight</label>
+                    <select
+                      value={heroEyebrowStyle.fontWeight || ''}
+                      onChange={(e) =>
+                        setHeroEyebrowStyle((prev) => ({
+                          ...prev,
+                          fontWeight: e.target.value as SectionDesignStyle['fontWeight'],
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">Default (ExtraBold)</option>
+                      <option value="400">Regular (400)</option>
+                      <option value="500">Medium (500)</option>
+                      <option value="600">SemiBold (600)</option>
+                      <option value="700">Bold (700)</option>
+                      <option value="800">ExtraBold (800)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1">Font Style</label>
+                    <select
+                      value={heroEyebrowStyle.fontStyle || ''}
+                      onChange={(e) =>
+                        setHeroEyebrowStyle((prev) => ({
+                          ...prev,
+                          fontStyle: e.target.value as SectionDesignStyle['fontStyle'],
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">Default (Normal)</option>
+                      <option value="normal">Normal (Upright)</option>
+                      <option value="italic">Italic</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1">Text Case</label>
+                    <select
+                      value={heroEyebrowStyle.textTransform || ''}
+                      onChange={(e) =>
+                        setHeroEyebrowStyle((prev) => ({
+                          ...prev,
+                          textTransform: e.target.value as SectionDesignStyle['textTransform'],
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">Default (UPPERCASE)</option>
+                      <option value="uppercase">UPPERCASE</option>
+                      <option value="capitalize">Title Case</option>
+                      <option value="lowercase">lowercase</option>
+                      <option value="none">Normal Case</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block font-semibold mb-1">Top Promo Announcement Bar (leave empty to hide)</label>
                 <input
@@ -2879,7 +3079,7 @@ export function AdminSettingsPage() {
         website: (p.website || '').trim()
           ? sanitizeSocialUrl((p.website || '').trim()) || ''
           : '',
-        logoUrl: (p.logoUrl || '').trim().slice(0, 1000),
+        logoUrl: (p.logoUrl || '').trim().slice(0, 400000),
       }));
 
     const cleanedGateways: PaymentGatewayConfig[] = paymentGateways
@@ -2899,7 +3099,7 @@ export function AdminSettingsPage() {
           ? sanitizeSocialUrl((g.paymentLinkUrl || '').trim()) || ''
           : '',
         instructions: (g.instructions || '').trim().slice(0, 600),
-        logoUrl: (g.logoUrl || '').trim().slice(0, 1000),
+        logoUrl: (g.logoUrl || '').trim().slice(0, 400000),
       }));
 
     const cleanedTestimonials: TestimonialItem[] = testimonials
@@ -2911,7 +3111,7 @@ export function AdminSettingsPage() {
         organization: (t.organization || '').trim().slice(0, 160),
         courseTitle: (t.courseTitle || '').trim().slice(0, 180),
         quote: t.quote.trim().slice(0, 1000),
-        photoUrl: (t.photoUrl || '').trim().slice(0, 1000),
+        photoUrl: (t.photoUrl || '').trim().slice(0, 400000),
         isDemo: Boolean(t.isDemo),
       }));
 
@@ -3637,7 +3837,7 @@ export function AdminPaymentGatewaysPage() {
             ? sanitizeSocialUrl((g.paymentLinkUrl || '').trim()) || ''
             : '',
           instructions: (g.instructions || '').trim().slice(0, 600),
-          logoUrl: (g.logoUrl || '').trim().slice(0, 1000),
+          logoUrl: (g.logoUrl || '').trim().slice(0, 400000),
         }));
 
       await saveWebsiteSettings({ paymentGateways: cleanedGateways });

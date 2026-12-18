@@ -20,7 +20,7 @@ import {
   saveWebsiteSettings,
   writeAuditLog,
 } from '../../services/firestoreService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
 import type { CourseDocumentItem } from '../../types/academy';
 
 export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: boolean }) {
@@ -80,12 +80,13 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
     setUploadingKey('agreement');
     setErrorMsg(null);
     try {
-      const url = await uploadFileToStorage('courses/agreements', file);
+      const { url } = await uploadDocumentOrMediaWithFallback('courses/agreements', file);
       setAgreementUrl(url);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to upload Agreement PDF.');
     } finally {
       setUploadingKey(null);
+      e.target.value = '';
     }
   };
 
@@ -98,7 +99,7 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
     setUploadingKey(id);
     setErrorMsg(null);
     try {
-      const url = await uploadFileToStorage('courses/shared-materials', file);
+      const { url } = await uploadDocumentOrMediaWithFallback('courses/shared-materials', file);
       const ext = file.name.split('.').pop()?.toUpperCase() || 'PDF';
       setDocs((prev) =>
         prev.map((d) =>
@@ -132,7 +133,7 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
           title: d.title.trim().slice(0, 180),
           description: (d.description || '').trim().slice(0, 600),
           docType: d.docType || 'pdf',
-          fileUrl: d.fileUrl.trim().slice(0, 1000),
+          fileUrl: d.fileUrl.trim().slice(0, 400000),
           fileType: (d.fileType || 'PDF').trim().slice(0, 40),
           accessType: d.accessType === 'enrolled' ? 'enrolled' : 'public',
           enabled: d.enabled !== false,
@@ -142,7 +143,7 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
         siteName: settings.siteName || DEFAULT_WEBSITE_SETTINGS.siteName,
         tagline: settings.tagline || DEFAULT_WEBSITE_SETTINGS.tagline,
         courseAgreementTitle: agreementTitle.trim().slice(0, 180),
-        courseAgreementUrl: agreementUrl.trim().slice(0, 1000),
+        courseAgreementUrl: agreementUrl.trim().slice(0, 400000),
         courseAgreementBody: agreementBody.trim().slice(0, 12000),
         allCoursesDocuments: cleanedDocs,
       });
@@ -264,7 +265,7 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
                   <input
                     value={agreementUrl}
                     onChange={(e) => setAgreementUrl(e.target.value)}
-                    maxLength={1000}
+                    maxLength={400000}
                     placeholder="https://.../agreement.pdf or upload"
                     className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
@@ -437,7 +438,7 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
                                 )
                               )
                             }
-                            maxLength={1000}
+                            maxLength={400000}
                             placeholder="https://... or upload PDF / DOC"
                             className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                           />

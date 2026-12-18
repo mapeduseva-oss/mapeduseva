@@ -4,7 +4,7 @@ import { Camera, ExternalLink, LogOut, Menu, Moon, Sun, Upload, X } from 'lucide
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { logoutUser, updateOwnProfile } from '../services/firebaseAuth';
-import { uploadFileToStorage } from '../services/storageService';
+import { uploadCmsImageWithFallback } from '../services/storageService';
 import { BrandLockup } from './BrandLockup';
 
 export interface SidebarLink {
@@ -58,7 +58,12 @@ export function DashboardLayout({
     setUploadingPhoto(true);
     setPhotoMsg(null);
     try {
-      const url = await uploadFileToStorage(`users/${firebaseUser.uid}/avatar`, file);
+      const { url } = await uploadCmsImageWithFallback(
+        `users/${firebaseUser.uid}/avatar`,
+        file,
+        undefined,
+        { maxWidth: 512, maxHeight: 512, maxChars: 120_000 }
+      );
       setDraftPhotoUrl(url);
       setPhotoMsg('Photo uploaded. Click Save Photo to apply it to your dashboard.');
     } catch (err) {

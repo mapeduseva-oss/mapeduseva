@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, Image as ImageIcon, Plus, Trash2, Upload, X } from 'lucide-react';
 import { makeId } from '../../services/firestoreService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadCmsImageWithFallback } from '../../services/storageService';
 import type { PartnerItem } from '../../types/academy';
 
 export function PartnersEditor({
@@ -20,7 +20,11 @@ export function PartnersEditor({
     setUploadError(null);
     setUploadingId(partnerId);
     try {
-      const url = await uploadFileToStorage('public/partners', file);
+      const { url } = await uploadCmsImageWithFallback('public/partners', file, undefined, {
+        maxWidth: 640,
+        maxHeight: 640,
+        maxChars: 120_000,
+      });
       onChange(partners.map((p) => (p.id === partnerId ? { ...p, logoUrl: url } : p)));
     } catch (err) {
       setUploadError(

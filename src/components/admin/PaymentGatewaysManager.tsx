@@ -16,7 +16,7 @@ import {
   getPaymentGatewayConfig,
   type ServerGatewayReadiness,
 } from '../../services/paymentService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadCmsImageWithFallback } from '../../services/storageService';
 import type { PaymentGatewayConfig, PaymentGatewayProvider } from '../../types/academy';
 
 const ALL_METHOD_OPTIONS = [
@@ -349,7 +349,12 @@ export function PaymentGatewaysManager({
                             setUploadErr(null);
                             setUploadingId(gw.id);
                             try {
-                              const url = await uploadFileToStorage('public/gateways', f);
+                              const { url } = await uploadCmsImageWithFallback(
+                                'public/gateways',
+                                f,
+                                undefined,
+                                { maxWidth: 640, maxHeight: 640, maxChars: 120_000 }
+                              );
                               updateGateway(gw.id, { logoUrl: url });
                             } catch (err) {
                               setUploadErr(

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Award, Plus, Trash2, Upload, User, X } from 'lucide-react';
 import { makeId } from '../../services/firestoreService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadCmsImageWithFallback } from '../../services/storageService';
 import type { TestimonialItem } from '../../types/academy';
 
 export function LearnerOutcomesEditor({
@@ -20,7 +20,12 @@ export function LearnerOutcomesEditor({
     setUploadError(null);
     setUploadingId(outcomeId);
     try {
-      const url = await uploadFileToStorage('public/learner-outcomes', file);
+      const { url } = await uploadCmsImageWithFallback(
+        'public/learner-outcomes',
+        file,
+        undefined,
+        { maxWidth: 640, maxHeight: 640, maxChars: 120_000 }
+      );
       onChange(
         outcomes.map((item) => (item.id === outcomeId ? { ...item, photoUrl: url } : item))
       );
@@ -197,7 +202,7 @@ export function LearnerOutcomesEditor({
                   <label className="block font-semibold mb-1">Photo URL (optional direct URL)</label>
                   <input
                     value={item.photoUrl || ''}
-                    maxLength={1000}
+                    maxLength={400000}
                     onChange={(e) => updateItem(item.id, { photoUrl: e.target.value })}
                     placeholder="Uploaded automatically above, or paste https://... image URL"
                     className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-[11px] text-slate-600 dark:text-slate-300"

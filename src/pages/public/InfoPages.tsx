@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Award, Building2, CheckCircle2, ChevronDown, Clock, Download, FileText, Mail, MapPin, Phone, ShieldCheck, XCircle } from 'lucide-react';
+import { Award, Building2, CheckCircle2, ChevronDown, Clock, Download, Mail, MapPin, Phone, ShieldCheck, XCircle } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { BrandLockup } from '../../components/BrandLockup';
 import { SeoHead } from '../../components/SeoHead';
@@ -354,32 +354,11 @@ export function LegalPolicyPage({
         </div>
       </section>
 
-      {/* Main Content with Sticky Table of Contents */}
+      {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Table of Contents Sidebar */}
-          {(sections.length > 1 || showAssistCard) && (
+          {showAssistCard && (
             <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-24 space-y-4">
-              {sections.length > 1 && (
-                <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] dark:text-amber-300 flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5" />
-                    Table of Contents
-                  </p>
-                  <ul className="space-y-1.5 text-xs">
-                    {sections.map((sec) => (
-                      <li key={sec.id}>
-                        <a
-                          href={`#${sec.id}`}
-                          className="block py-1 px-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 hover:text-[#1D4ED8] dark:hover:text-blue-400 transition-colors leading-snug"
-                        >
-                          {sec.heading}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
 
               {showAssistCard && (
                 <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 text-xs">
@@ -435,7 +414,7 @@ export function LegalPolicyPage({
           {/* Structured Policy Document Body */}
           <article
             className={`${
-              sections.length > 1 || showAssistCard
+              showAssistCard
                 ? 'lg:col-span-8 xl:col-span-9'
                 : 'lg:col-span-12 max-w-4xl mx-auto'
             } space-y-6`}

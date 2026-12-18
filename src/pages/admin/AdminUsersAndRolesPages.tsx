@@ -19,7 +19,7 @@ import {
   upsertInstructor,
   writeAuditLog,
 } from '../../services/firestoreService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadCmsImageWithFallback } from '../../services/storageService';
 import { formatINR } from '../../services/paymentService';
 import type {
   ActivityLogItem,
@@ -260,6 +260,7 @@ export function AdminInstructorsPage() {
   const [payoutUpiId, setPayoutUpiId] = useState('');
   const [payoutBankDetails, setPayoutBankDetails] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const load = async () => setInstructors(await getAllInstructors());
   useEffect(() => {
@@ -365,8 +366,19 @@ export function AdminInstructorsPage() {
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (f) {
+                      setUploadError(null);
                       try {
-                        setPhoto(await uploadFileToStorage('public/instructors', f));
+                        const { url } = await uploadCmsImageWithFallback(
+                          'public/instructors',
+                          f,
+                          undefined,
+                          { maxWidth: 640, maxHeight: 640, maxChars: 120_000 }
+                        );
+                        setPhoto(url);
+                      } catch (err) {
+                        setUploadError(
+                          err instanceof Error ? err.message : 'Unable to upload instructor photo.'
+                        );
                       } finally {
                         e.target.value = '';
                       }
@@ -375,6 +387,11 @@ export function AdminInstructorsPage() {
                 />
               </label>
             </div>
+            {uploadError && (
+              <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 mt-1">
+                {uploadError}
+              </p>
+            )}
           </div>
           <div>
             <label className="block font-semibold mb-1">Biography</label>

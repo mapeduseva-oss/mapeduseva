@@ -196,11 +196,20 @@ export function HomePage() {
     navigate(`/courses?q=${encodeURIComponent(searchTerm.trim())}`);
   };
 
+  const [seedError, setSeedError] = useState<string | null>(null);
+
   const handleSeedDemo = async () => {
     setSeeding(true);
+    setSeedError(null);
     try {
       await seedDemoDataToFirestore();
       await loadData();
+    } catch (err) {
+      setSeedError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to initialize demonstration catalog in Firestore.'
+      );
     } finally {
       setSeeding(false);
     }
@@ -276,15 +285,23 @@ export function HomePage() {
           src={GENERATED_ASSETS.hero}
           alt=""
           aria-hidden="true"
+          data-design-backdrop="true"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0B1120]/95 via-[#0B1120]/85 to-[#0B1120]/65 pointer-events-none" />
+        <div
+          data-design-backdrop="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#0B1120]/95 via-[#0B1120]/85 to-[#0B1120]/65 pointer-events-none"
+        />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-14 lg:pt-16 lg:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
-              <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
+              <p
+                data-design-section="heroEyebrow"
+                data-design-eyebrow="true"
+                className="text-base sm:text-lg lg:text-xl font-extrabold uppercase tracking-wider text-amber-400 leading-snug"
+              >
                 {settings.siteName} · {BRAND_PARENT_UNIT}
               </p>
 
@@ -344,7 +361,7 @@ export function HomePage() {
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B1120]/95 via-[#0B1120]/50 to-transparent p-6 text-white">
-                  <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
+                  <p className="text-sm font-bold text-amber-300">{BRAND_PARENT_UNIT}</p>
                   <p className="text-sm font-semibold text-white mt-0.5">
                     Mentor-led cohorts, timed mock exams &amp; QR-verified credentials.
                   </p>
@@ -366,7 +383,10 @@ export function HomePage() {
               const display = loading ? '—' : formatStatDisplayValue(m.value);
               return (
                 <div key={m.id} className="space-y-2 px-2">
-                  <p className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#CFA229] dark:text-amber-400 leading-tight tracking-tight break-words">
+                  <p
+                    data-design-heading="true"
+                    className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#CFA229] dark:text-amber-400 leading-tight tracking-tight break-words"
+                  >
                     {display.split(/(\+)/g).map((part, pIdx) =>
                       part === '+' ? (
                         <span
@@ -394,9 +414,14 @@ export function HomePage() {
       {usingDemoPreview && (
         <section className="bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900/60">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-950 dark:text-amber-200">
-            <p>
-              <strong>Demonstration Catalog Preview:</strong> Live Firestore course collection is currently empty. Courses shown below are sample demonstration items.
-            </p>
+            <div className="space-y-1">
+              <p>
+                <strong>Demonstration Catalog Preview:</strong> Live Firestore course collection is currently empty. Courses shown below are sample demonstration items.
+              </p>
+              {seedError && (
+                <p className="text-red-700 dark:text-red-300 font-semibold">{seedError}</p>
+              )}
+            </div>
             {isAdmin && (
               <button
                 type="button"
@@ -456,7 +481,7 @@ export function HomePage() {
 
       {/* Course Bundles Section */}
       {bundles.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-8">
+        <section data-design-section="bundles" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800/80 pb-5">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
@@ -491,7 +516,7 @@ export function HomePage() {
       )}
 
       {/* Categories & Methodology */}
-      <section className="border-y border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/35">
+      <section data-design-section="categories" className="border-y border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/35">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-1 lg:grid-cols-12 gap-12">
           <div className="lg:col-span-5 space-y-5">
             <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
@@ -680,7 +705,7 @@ export function HomePage() {
 
       {/* Institutional & Academic Partners */}
       {(settings.partners || []).length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6">
+        <section data-design-section="partners" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
@@ -801,15 +826,22 @@ export function HomePage() {
       )}
 
       {/* Ready to Start Learning CTA Banner — Reference-matched */}
-      <section className="relative bg-[#0B1120] text-white py-16 lg:py-20 overflow-hidden border-t border-slate-800">
+      <section
+        data-design-section="cta"
+        className="relative bg-[#0B1120] text-white py-16 lg:py-20 overflow-hidden border-t border-slate-800"
+      >
         <img
           src={GENERATED_ASSETS.hero}
           alt=""
           aria-hidden="true"
+          data-design-backdrop="true"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
         />
-        <div className="absolute inset-0 bg-[#0B1120]/75 pointer-events-none" />
+        <div
+          data-design-backdrop="true"
+          className="absolute inset-0 bg-[#0B1120]/75 pointer-events-none"
+        />
         <div className="relative max-w-3xl mx-auto px-4 text-center space-y-5">
           <h2 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight">
             Ready to Start Learning?

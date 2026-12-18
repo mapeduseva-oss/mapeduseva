@@ -23,7 +23,7 @@ import {
   writeAuditLog,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadCmsImageWithFallback } from '../../services/storageService';
 import type { Course, CourseBundle } from '../../types/academy';
 
 export function AdminBundlesPage() {
@@ -134,7 +134,7 @@ export function AdminBundlesPage() {
     if (!file) return;
     setError(null);
     try {
-      const url = await uploadFileToStorage('public/bundles/media', file);
+      const { url } = await uploadCmsImageWithFallback('public/bundles/media', file);
       setThumbnail(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to upload bundle image.');

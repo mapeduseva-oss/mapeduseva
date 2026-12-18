@@ -20,7 +20,7 @@ import {
   getStudentSubmissions,
   makeId,
 } from '../../services/firestoreService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
 import type { Assignment, StudyMaterial, Submission } from '../../types/academy';
 
 export function StudentStudyMaterialsPage() {
@@ -166,13 +166,21 @@ export function StudentAssignmentsPage() {
     loadData();
   }, [firebaseUser]);
 
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !firebaseUser) return;
     setUploading(true);
+    setUploadError(null);
     try {
-      const url = await uploadFileToStorage(`users/${firebaseUser.uid}/submissions`, file);
+      const { url } = await uploadDocumentOrMediaWithFallback(
+        `users/${firebaseUser.uid}/submissions`,
+        file
+      );
       setFileUrl(url);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Unable to upload submission file.');
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -267,7 +275,7 @@ export function StudentAssignmentsPage() {
                       </label>
                       <div className="flex flex-col sm:flex-row gap-2">
                         <input
-                          type="url"
+                          type="text"
                           placeholder="https://... or upload file"
                           value={fileUrl}
                           onChange={(e) => setFileUrl(e.target.value)}
@@ -278,6 +286,11 @@ export function StudentAssignmentsPage() {
                           <input type="file" className="hidden" onChange={handleFileUpload} />
                         </label>
                       </div>
+                      {uploadError && (
+                        <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 mt-1">
+                          {uploadError}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

@@ -13,7 +13,10 @@ import {
   upsertTutorial,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
-import { uploadFileToStorage } from '../../services/storageService';
+import {
+  uploadCmsImageWithFallback,
+  uploadDocumentOrMediaWithFallback,
+} from '../../services/storageService';
 import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
 import { formatCompactNumber } from '../../utils/numberFormat';
 import type { PartnerSchoolItem, SchoolFeePayment, TutorialItem } from '../../types/academy';
@@ -342,8 +345,17 @@ export function AdminTutorialsPage() {
                         const f = e.target.files?.[0];
                         if (f) {
                           setUploadingVideo(true);
+                          setSaveError(null);
                           try {
-                            setVideoUrl(await uploadFileToStorage('public/tutorials/videos', f));
+                            const { url } = await uploadDocumentOrMediaWithFallback(
+                              'public/tutorials/videos',
+                              f
+                            );
+                            setVideoUrl(url);
+                          } catch (err) {
+                            setSaveError(
+                              err instanceof Error ? err.message : 'Unable to upload video file.'
+                            );
                           } finally {
                             setUploadingVideo(false);
                             e.target.value = '';
@@ -414,8 +426,14 @@ export function AdminTutorialsPage() {
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
                         if (f) {
+                          setSaveError(null);
                           try {
-                            setThumbnailUrl(await uploadFileToStorage('public/tutorials', f));
+                            const { url } = await uploadCmsImageWithFallback('public/tutorials', f);
+                            setThumbnailUrl(url);
+                          } catch (err) {
+                            setSaveError(
+                              err instanceof Error ? err.message : 'Unable to upload thumbnail.'
+                            );
                           } finally {
                             e.target.value = '';
                           }
@@ -443,8 +461,19 @@ export function AdminTutorialsPage() {
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
                         if (f) {
+                          setSaveError(null);
                           try {
-                            setMentorAvatarUrl(await uploadFileToStorage('public/instructors', f));
+                            const { url } = await uploadCmsImageWithFallback(
+                              'public/instructors',
+                              f,
+                              undefined,
+                              { maxWidth: 640, maxHeight: 640, maxChars: 120_000 }
+                            );
+                            setMentorAvatarUrl(url);
+                          } catch (err) {
+                            setSaveError(
+                              err instanceof Error ? err.message : 'Unable to upload mentor avatar.'
+                            );
                           } finally {
                             e.target.value = '';
                           }

@@ -24,7 +24,7 @@
         "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "email": { "type": "string", "format": "email", "maxLength": 254 },
         "mobile": { "type": "string", "maxLength": 24 },
-        "photoURL": { "type": "string", "maxLength": 1000 },
+        "photoURL": { "type": "string", "maxLength": 400000 },
         "role": { "type": "string", "enum": ["student", "instructor", "course_manager", "support_staff", "admin", "super_admin"] },
         "status": { "type": "string", "enum": ["active", "inactive"] },
         "emailVerified": { "type": "boolean" },
@@ -43,7 +43,7 @@
         "name": { "type": "string", "minLength": 2, "maxLength": 100 },
         "slug": { "type": "string", "minLength": 2, "maxLength": 120 },
         "description": { "type": "string", "maxLength": 500 },
-        "image": { "type": "string", "maxLength": 1000 },
+        "image": { "type": "string", "maxLength": 400000 },
         "status": { "type": "string", "enum": ["active", "inactive"] },
         "sortOrder": { "type": "number" },
         "isDemo": { "type": "boolean" },
@@ -60,7 +60,7 @@
         "instructorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "uid": { "type": "string", "maxLength": 128 },
         "name": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "photo": { "type": "string", "maxLength": 1000 },
+        "photo": { "type": "string", "maxLength": 400000 },
         "qualification": { "type": "string", "maxLength": 200 },
         "specialization": { "type": "string", "maxLength": 150 },
         "biography": { "type": "string", "maxLength": 2000 },
@@ -112,12 +112,12 @@
         "slug": { "type": "string", "minLength": 3, "maxLength": 200 },
         "shortDescription": { "type": "string", "maxLength": 400 },
         "description": { "type": "string", "maxLength": 12000 },
-        "thumbnail": { "type": "string", "maxLength": 1000 },
-        "banner": { "type": "string", "maxLength": 1000 },
-        "promoVideoUrl": { "type": "string", "maxLength": 1000 },
-        "brochureUrl": { "type": "string", "maxLength": 1000 },
+        "thumbnail": { "type": "string", "maxLength": 400000 },
+        "banner": { "type": "string", "maxLength": 400000 },
+        "promoVideoUrl": { "type": "string", "maxLength": 400000 },
+        "brochureUrl": { "type": "string", "maxLength": 400000 },
         "agreementTitle": { "type": "string", "maxLength": 180 },
-        "agreementUrl": { "type": "string", "maxLength": 1000 },
+        "agreementUrl": { "type": "string", "maxLength": 400000 },
         "categoryId": { "type": "string", "maxLength": 128 },
         "categoryName": { "type": "string", "maxLength": 100 },
         "instructorId": { "type": "string", "maxLength": 128 },
@@ -169,7 +169,7 @@
         "slug": { "type": "string", "minLength": 3, "maxLength": 200 },
         "shortDescription": { "type": "string", "maxLength": 400 },
         "description": { "type": "string", "maxLength": 12000 },
-        "thumbnail": { "type": "string", "maxLength": 1000 },
+        "thumbnail": { "type": "string", "maxLength": 400000 },
         "courseIds": { "type": "array" },
         "courseTitles": { "type": "array" },
         "originalPrice": { "type": "number" },
@@ -225,8 +225,8 @@
         "courseId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "isFreePreview": { "type": "boolean" },
         "description": { "type": "string", "maxLength": 10000 },
-        "videoURL": { "type": "string", "maxLength": 1500 },
-        "notesURL": { "type": "string", "maxLength": 1500 },
+        "videoURL": { "type": "string", "maxLength": 400000 },
+        "notesURL": { "type": "string", "maxLength": 400000 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["lessonId", "courseId", "isFreePreview", "description", "updatedAt"]
@@ -349,7 +349,7 @@
         "categoryId": { "type": "string", "maxLength": 128 },
         "courseId": { "type": "string", "maxLength": 128 },
         "materialType": { "type": "string", "enum": ["Study Notes", "PDF Document", "Video Tutorial", "Practice Material", "Worksheet", "Sample Paper"] },
-        "fileURL": { "type": "string", "maxLength": 1500 },
+        "fileURL": { "type": "string", "maxLength": 400000 },
         "fileType": { "type": "string", "maxLength": 40 },
         "accessType": { "type": "string", "enum": ["free", "enrolled"] },
         "downloadable": { "type": "boolean" },
@@ -392,7 +392,7 @@
         "courseId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "studentName": { "type": "string", "maxLength": 120 },
-        "fileURL": { "type": "string", "maxLength": 1500 },
+        "fileURL": { "type": "string", "maxLength": 400000 },
         "notes": { "type": "string", "maxLength": 3000 },
         "answers": { "type": "array" },
         "marks": { "type": "number" },
@@ -519,8 +519,8 @@
         "settingsId": { "type": "string", "maxLength": 64 },
         "siteName": { "type": "string", "maxLength": 120 },
         "tagline": { "type": "string", "maxLength": 200 },
-        "logo": { "type": "string", "maxLength": 1000 },
-        "favicon": { "type": "string", "maxLength": 1000 },
+        "logo": { "type": "string", "maxLength": 400000 },
+        "favicon": { "type": "string", "maxLength": 400000 },
         "heroTitle": { "type": "string", "maxLength": 240 },
         "heroSubtitle": { "type": "string", "maxLength": 600 },
         "contactHeadline": { "type": "string", "maxLength": 200 },
@@ -551,7 +551,7 @@
               "organization": { "type": "string", "maxLength": 160 },
               "courseTitle": { "type": "string", "maxLength": 180 },
               "quote": { "type": "string", "maxLength": 1000 },
-              "photoUrl": { "type": "string", "maxLength": 1000 },
+              "photoUrl": { "type": "string", "maxLength": 400000 },
               "isDemo": { "type": "boolean" }
             }
           }
@@ -565,7 +565,7 @@
               "name": { "type": "string", "maxLength": 160 },
               "role": { "type": "string", "maxLength": 160 },
               "website": { "type": "string", "maxLength": 500 },
-              "logoUrl": { "type": "string", "maxLength": 1000 }
+              "logoUrl": { "type": "string", "maxLength": 400000 }
             }
           }
         },
@@ -586,7 +586,7 @@
               "bankDetails": { "type": "string", "maxLength": 500 },
               "paymentLinkUrl": { "type": "string", "maxLength": 500 },
               "instructions": { "type": "string", "maxLength": 600 },
-              "logoUrl": { "type": "string", "maxLength": 1000 }
+              "logoUrl": { "type": "string", "maxLength": 400000 }
             }
           }
         },
@@ -603,7 +603,7 @@
         "popupBannerBadge": { "type": "string", "maxLength": 120 },
         "popupBannerTitle": { "type": "string", "maxLength": 240 },
         "popupBannerMessage": { "type": "string", "maxLength": 1000 },
-        "popupBannerImage": { "type": "string", "maxLength": 1000 },
+        "popupBannerImage": { "type": "string", "maxLength": 400000 },
         "popupBannerCtaText": { "type": "string", "maxLength": 80 },
         "popupBannerCtaLink": { "type": "string", "maxLength": 300 },
         "socialLinks": { "type": "object" },
@@ -653,7 +653,7 @@
           }
         },
         "courseAgreementTitle": { "type": "string", "maxLength": 180 },
-        "courseAgreementUrl": { "type": "string", "maxLength": 1000 },
+        "courseAgreementUrl": { "type": "string", "maxLength": 400000 },
         "courseAgreementBody": { "type": "string", "maxLength": 12000 },
         "allCoursesDocuments": {
           "type": "array",
@@ -664,7 +664,7 @@
               "title": { "type": "string", "maxLength": 180 },
               "description": { "type": "string", "maxLength": 600 },
               "docType": { "type": "string", "enum": ["agreement", "pdf", "study_material"] },
-              "fileUrl": { "type": "string", "maxLength": 1000 },
+              "fileUrl": { "type": "string", "maxLength": 400000 },
               "fileType": { "type": "string", "maxLength": 40 },
               "accessType": { "type": "string", "enum": ["public", "enrolled"] },
               "enabled": { "type": "boolean" }
@@ -692,7 +692,7 @@
               "name": { "type": "string", "maxLength": 120 },
               "role": { "type": "string", "maxLength": 160 },
               "bio": { "type": "string", "maxLength": 1500 },
-              "photo": { "type": "string", "maxLength": 1000 }
+              "photo": { "type": "string", "maxLength": 400000 }
             }
           }
         },
@@ -758,11 +758,11 @@
         "title": { "type": "string", "minLength": 3, "maxLength": 180 },
         "slug": { "type": "string", "minLength": 3, "maxLength": 200 },
         "description": { "type": "string", "maxLength": 6000 },
-        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
-        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 400000 },
+        "videoUrl": { "type": "string", "maxLength": 400000 },
         "price": { "type": "number" },
         "mentorName": { "type": "string", "maxLength": 120 },
-        "mentorAvatarUrl": { "type": "string", "maxLength": 1000 },
+        "mentorAvatarUrl": { "type": "string", "maxLength": 400000 },
         "mentorRole": { "type": "string", "maxLength": 140 },
         "mentorBio": { "type": "string", "maxLength": 2000 },
         "duration": { "type": "string", "maxLength": 40 },

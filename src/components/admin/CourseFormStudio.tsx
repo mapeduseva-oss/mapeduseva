@@ -27,7 +27,7 @@ import { GENERATED_ASSETS } from '../../data/demoSeedData';
 import { useSettings } from '../../contexts/SettingsContext';
 import { makeId, normalizeCustomSlug, slugify, upsertChapter, upsertCourse, writeAuditLog } from '../../services/firestoreService';
 import { calculateOrderGst, formatINR } from '../../services/paymentService';
-import { uploadFileToStorage } from '../../services/storageService';
+import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
 import type { Category, Course, CourseFaq, Instructor } from '../../types/academy';
 
 export interface CourseFormStudioProps {
@@ -218,7 +218,7 @@ export function CourseFormStudio({
     setUploadingField(fieldKey);
     setError(null);
     try {
-      const url = await uploadFileToStorage(folder, file);
+      const { url } = await uploadDocumentOrMediaWithFallback(folder, file);
       setter(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'File upload failed.');
@@ -350,12 +350,12 @@ export function CourseFormStudio({
         slug: finalSlug.slice(0, 200),
         shortDescription: cleanShort,
         description: cleanDesc,
-        thumbnail: thumbnail.trim().slice(0, 1000),
-        banner: banner.trim().slice(0, 1000),
-        promoVideoUrl: promoVideoUrl.trim().slice(0, 1000),
-        brochureUrl: brochureUrl.trim().slice(0, 1000),
+        thumbnail: thumbnail.trim().slice(0, 400000),
+        banner: banner.trim().slice(0, 400000),
+        promoVideoUrl: promoVideoUrl.trim().slice(0, 400000),
+        brochureUrl: brochureUrl.trim().slice(0, 400000),
         agreementTitle: agreementTitle.trim().slice(0, 180),
-        agreementUrl: agreementUrl.trim().slice(0, 1000),
+        agreementUrl: agreementUrl.trim().slice(0, 400000),
         categoryId,
         categoryName: activeCategory?.name || '',
         instructorId,
@@ -774,7 +774,7 @@ export function CourseFormStudio({
                     <label className="block font-semibold mb-1">Thumbnail Image URL</label>
                     <div className="flex gap-2">
                       <input
-                        maxLength={1000}
+                        maxLength={400000}
                         value={thumbnail}
                         onChange={(e) => setThumbnail(e.target.value)}
                         placeholder="https://... or upload"
@@ -799,7 +799,7 @@ export function CourseFormStudio({
                     <label className="block font-semibold mb-1">Hero Banner Image URL</label>
                     <div className="flex gap-2">
                       <input
-                        maxLength={1000}
+                        maxLength={400000}
                         value={banner}
                         onChange={(e) => setBanner(e.target.value)}
                         placeholder="Optional wide banner image"
@@ -826,7 +826,7 @@ export function CourseFormStudio({
                       Promo / Orientation Video URL (YouTube / MP4)
                     </label>
                     <input
-                      maxLength={1000}
+                      maxLength={400000}
                       value={promoVideoUrl}
                       onChange={(e) => setPromoVideoUrl(e.target.value)}
                       placeholder="https://www.youtube.com/watch?v=... or MP4 URL"
@@ -841,7 +841,7 @@ export function CourseFormStudio({
                     </label>
                     <div className="flex gap-2">
                       <input
-                        maxLength={1000}
+                        maxLength={400000}
                         value={brochureUrl}
                         onChange={(e) => setBrochureUrl(e.target.value)}
                         placeholder="https://.../syllabus.pdf or upload PDF"
@@ -883,7 +883,7 @@ export function CourseFormStudio({
                     </label>
                     <div className="flex gap-2">
                       <input
-                        maxLength={1000}
+                        maxLength={400000}
                         value={agreementUrl}
                         onChange={(e) => setAgreementUrl(e.target.value)}
                         placeholder="https://.../course-agreement.pdf or upload"
