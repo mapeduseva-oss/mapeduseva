@@ -23,6 +23,7 @@ import {
 import { AdminShell } from '../../components/AdminShell';
 import { LearnerOutcomesEditor } from '../../components/admin/LearnerOutcomesEditor';
 import { PartnersEditor } from '../../components/admin/PartnersEditor';
+import { resolvePartnersSectionConfig } from '../../components/PartnersMarquee';
 import { PaymentGatewaysManager } from '../../components/admin/PaymentGatewaysManager';
 import { PublicStatsManager } from '../../components/admin/PublicStatsManager';
 import {
@@ -77,6 +78,7 @@ import {
   SOCIAL_PLATFORM_OPTIONS,
   removeDemoDataFromFirestore,
   seedDemoDataToFirestore,
+  verifyDatabaseCollections,
 } from '../../data/demoSeedData';
 import type {
   BlogPostItem,
@@ -90,6 +92,7 @@ import type {
   NeedAssistanceCardConfig,
   NotificationItem,
   PartnerItem,
+  PartnersSectionConfig,
   PaymentGatewayConfig,
   PublicStatItem,
   SectionDesignStyle,
@@ -543,6 +546,12 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [statsCardMsg, setStatsCardMsg] = useState<string | null>(null);
   const [statsCardError, setStatsCardError] = useState<string | null>(null);
   const [partners, setPartners] = useState<PartnerItem[]>(settings.partners || []);
+  const [partnersSection, setPartnersSection] = useState<PartnersSectionConfig>(
+    resolvePartnersSectionConfig(settings.partnersSection)
+  );
+  const [partnersSaving, setPartnersSaving] = useState(false);
+  const [partnersSaveStatus, setPartnersSaveStatus] = useState<string | null>(null);
+  const [partnersSaveError, setPartnersSaveError] = useState<string | null>(null);
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>(settings.testimonials || []);
 
   // Contact Page
@@ -675,6 +684,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setEnquiryEmail(settings.enquiryEmail || 'enquiry@mapeduseva.co.in');
     setInquiryEmail(settings.inquiryEmail || 'info@mapeduseva.co.in');
     setPartners(settings.partners || []);
+    setPartnersSection(resolvePartnersSectionConfig(settings.partnersSection));
     setTestimonials(settings.testimonials || []);
     setContactPhone(settings.contactPhone);
     setWhatsappNumber(settings.whatsappNumber);
@@ -821,7 +831,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         }));
 
       const cleanedPartners: PartnerItem[] = partners
-        .filter((p) => p.name.trim())
+        .filter((p) => p.name.trim() || (p.logoUrl || '').trim())
         .map((p) => ({
           id: p.id || makeId('prt'),
           name: p.name.trim().slice(0, 160),
@@ -830,7 +840,15 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
             ? sanitizeSocialUrl((p.website || '').trim()) || ''
             : '',
           logoUrl: (p.logoUrl || '').trim().slice(0, 400000),
+          visible: p.visible !== false,
         }));
+      const resolvedPartnersCfg = resolvePartnersSectionConfig(partnersSection);
+      const cleanedPartnersSection: PartnersSectionConfig = {
+        ...resolvedPartnersCfg,
+        eyebrow: resolvedPartnersCfg.eyebrow.trim().slice(0, 120),
+        title: (resolvedPartnersCfg.title.trim() || 'Our Partners').slice(0, 120),
+        subtitle: resolvedPartnersCfg.subtitle.trim().slice(0, 300),
+      };
 
       const cleanedTestimonials: TestimonialItem[] = testimonials
         .filter((t) => t.name.trim() && t.quote.trim())
@@ -905,6 +923,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
           .filter((m) => m.name),
         subscriptionPlans: [],
         partners: cleanedPartners,
+        partnersSection: cleanedPartnersSection,
         testimonials: cleanedTestimonials,
         contactHeadline: contactHeadline.trim(),
         contactSubtitle: contactSubtitle.trim(),
@@ -1105,9 +1124,14 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const handleSeedDemo = async () => {
     setSeedBusy(true);
     setStatusMsg(null);
+    setSaveErrorMsg(null);
     try {
-      await seedDemoDataToFirestore();
+      const report = await seedDemoDataToFirestore();
       await refreshSettings();
+      const preservedNote =
+        report.collectionsPreserved.length > 0
+          ? ` Preserved existing: ${report.collectionsPreserved.join(', ')}.`
+          : '';
       if (firebaseUser) {
         void writeAuditLog({
           adminId: firebaseUser.uid,
@@ -1115,7 +1139,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
           action: 'Initialized Complete Firebase Database',
           resourceType: 'database',
           resourceId: 'full-catalog',
-          details: 'Seeded categories, instructors, courses, bundles, tutorials, study materials, chapters, lessons, mock tests, and settings.',
+          details: `Wrote ${report.totalDocsWritten} docs across ${report.collectionsSeeded.length} collections.${preservedNote}`,
         });
         void logUserActivity({
           action: 'Initialized Complete Firebase Database',
@@ -1127,10 +1151,27 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         });
       }
       setStatusMsg(
-        'Complete Firebase database initialized: categories, instructors, courses, course bundles, focused video tutorials, chapters, lessons, mock tests, study materials, WELCOME10 coupon, and homepage sections.'
+        `Complete Firebase database ready: synced ${report.totalDocsWritten} documents across ${report.collectionsSeeded.length} collections (${report.collectionsSeeded.join(', ')}).${preservedNote}`
       );
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Unable to initialize database.');
+      setSaveErrorMsg(err instanceof Error ? err.message : 'Unable to initialize database.');
+    } finally {
+      setSeedBusy(false);
+    }
+  };
+
+  const handleVerifyDb = async () => {
+    setSeedBusy(true);
+    setStatusMsg(null);
+    setSaveErrorMsg(null);
+    try {
+      const counts = await verifyDatabaseCollections();
+      const summary = Object.entries(counts)
+        .map(([k, v]) => `${k}: ${v < 0 ? 'restricted' : v}`)
+        .join(' · ');
+      setStatusMsg(`Database snapshot — ${summary}`);
+    } catch (err) {
+      setSaveErrorMsg(err instanceof Error ? err.message : 'Unable to verify database collections.');
     } finally {
       setSeedBusy(false);
     }
@@ -1160,18 +1201,26 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                     Firebase Database Initialization &amp; Demo Catalog
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Initialize all Firestore collections (categories, instructors, courses, bundles, tutorials, curriculum, mock tests, settings, stats), or clear flagged demo records.
+                    Initialize all Firestore collections (admins, users, categories, instructors, courses, bundles, tutorials, curriculum, mock tests, coupon, settings, stats), or clear flagged demo records.
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={seedBusy}
                   onClick={handleSeedDemo}
                   className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] disabled:opacity-50"
                 >
-                  {seedBusy ? 'Initializing...' : 'Initialize Complete Firebase DB'}
+                  {seedBusy ? 'Working...' : 'Initialize Complete Firebase DB'}
+                </button>
+                <button
+                  type="button"
+                  disabled={seedBusy}
+                  onClick={handleVerifyDb}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] disabled:opacity-50"
+                >
+                  Verify DB
                 </button>
                 <button
                   type="button"
@@ -2956,8 +3005,68 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 onChangeJourneySteps={setLearningPathSteps}
               />
 
-              {/* Partners Management (with logo image upload) */}
-              <PartnersEditor partners={partners} onChange={setPartners} />
+              {/* Partners Management (with logo image upload & dynamic segment controls) */}
+              <PartnersEditor
+                partners={partners}
+                onChange={setPartners}
+                sectionConfig={partnersSection}
+                onChangeSectionConfig={setPartnersSection}
+                saving={partnersSaving}
+                saveStatus={partnersSaveStatus}
+                saveError={partnersSaveError}
+                onSaveNow={async () => {
+                  setPartnersSaving(true);
+                  setPartnersSaveStatus(null);
+                  setPartnersSaveError(null);
+                  try {
+                    const cleaned: PartnerItem[] = partners
+                      .filter((p) => p.name.trim() || (p.logoUrl || '').trim())
+                      .map((p) => ({
+                        id: p.id || makeId('prt'),
+                        name: p.name.trim().slice(0, 160),
+                        role: (p.role || '').trim().slice(0, 160),
+                        website: (p.website || '').trim()
+                          ? sanitizeSocialUrl((p.website || '').trim()) || ''
+                          : '',
+                        logoUrl: (p.logoUrl || '').trim().slice(0, 400000),
+                        visible: p.visible !== false,
+                      }));
+                    const resolvedCfg = resolvePartnersSectionConfig(partnersSection);
+                    const cleanedCfg: PartnersSectionConfig = {
+                      ...resolvedCfg,
+                      eyebrow: resolvedCfg.eyebrow.trim().slice(0, 120),
+                      title: (resolvedCfg.title.trim() || 'Our Partners').slice(0, 120),
+                      subtitle: resolvedCfg.subtitle.trim().slice(0, 300),
+                    };
+                    await saveWebsiteSettings({
+                      siteName: settings.siteName?.trim() || DEFAULT_WEBSITE_SETTINGS.siteName,
+                      tagline: settings.tagline?.trim() || DEFAULT_WEBSITE_SETTINGS.tagline,
+                      partners: cleaned,
+                      partnersSection: cleanedCfg,
+                    });
+                    if (firebaseUser) {
+                      void writeAuditLog({
+                        adminId: firebaseUser.uid,
+                        adminEmail: firebaseUser.email || '',
+                        action: 'Updated Partners Segment',
+                        resourceType: 'websiteSettings',
+                        resourceId: 'main',
+                        details: `Saved "${cleanedCfg.title}" with ${cleaned.length} partner(s).`,
+                      });
+                    }
+                    await refreshSettings();
+                    setPartnersSaveStatus(
+                      `Saved "${cleanedCfg.title}" with ${cleaned.length} partner${cleaned.length === 1 ? '' : 's'} live to Firebase.`
+                    );
+                  } catch (err) {
+                    setPartnersSaveError(
+                      err instanceof Error ? err.message : 'Unable to save partners segment.'
+                    );
+                  } finally {
+                    setPartnersSaving(false);
+                  }
+                }}
+              />
 
               {/* Learner Outcomes Management (with student photo upload) */}
               <LearnerOutcomesEditor outcomes={testimonials} onChange={setTestimonials} />
@@ -3021,6 +3130,12 @@ export function AdminSettingsPage() {
     settings.socialPlatforms || []
   );
   const [partners, setPartners] = useState<PartnerItem[]>(settings.partners || []);
+  const [partnersSection, setPartnersSection] = useState<PartnersSectionConfig>(
+    resolvePartnersSectionConfig(settings.partnersSection)
+  );
+  const [partnersSaving, setPartnersSaving] = useState(false);
+  const [partnersSaveStatus, setPartnersSaveStatus] = useState<string | null>(null);
+  const [partnersSaveError, setPartnersSaveError] = useState<string | null>(null);
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>(settings.testimonials || []);
   const [paymentGateways, setPaymentGateways] = useState<PaymentGatewayConfig[]>(
     settings.paymentGateways || []
@@ -3100,6 +3215,7 @@ export function AdminSettingsPage() {
     setMaintenanceMode(settings.maintenanceMode);
     setSocialPlatforms(settings.socialPlatforms || []);
     setPartners(settings.partners || []);
+    setPartnersSection(resolvePartnersSectionConfig(settings.partnersSection));
     setTestimonials(settings.testimonials || []);
     setPaymentGateways(settings.paymentGateways || []);
     setWelcomeEmailEnabled(settings.welcomeEmailEnabled !== false);
@@ -3203,7 +3319,7 @@ export function AdminSettingsPage() {
     }
 
     const cleanedPartners: PartnerItem[] = partners
-      .filter((p) => p.name.trim())
+      .filter((p) => p.name.trim() || (p.logoUrl || '').trim())
       .map((p) => ({
         id: p.id || makeId('prt'),
         name: p.name.trim().slice(0, 160),
@@ -3212,7 +3328,15 @@ export function AdminSettingsPage() {
           ? sanitizeSocialUrl((p.website || '').trim()) || ''
           : '',
         logoUrl: (p.logoUrl || '').trim().slice(0, 400000),
+        visible: p.visible !== false,
       }));
+    const resolvedPartnersCfg = resolvePartnersSectionConfig(partnersSection);
+    const cleanedPartnersSection: PartnersSectionConfig = {
+      ...resolvedPartnersCfg,
+      eyebrow: resolvedPartnersCfg.eyebrow.trim().slice(0, 120),
+      title: (resolvedPartnersCfg.title.trim() || 'Our Partners').slice(0, 120),
+      subtitle: resolvedPartnersCfg.subtitle.trim().slice(0, 300),
+    };
 
     const cleanedGateways: PaymentGatewayConfig[] = paymentGateways
       .filter((g) => g.displayName.trim() || g.provider)
@@ -3274,6 +3398,7 @@ export function AdminSettingsPage() {
       socialLinks: syncedSocialLinks,
       socialPlatforms: cleanedPlatforms,
       partners: cleanedPartners,
+      partnersSection: cleanedPartnersSection,
       testimonials: cleanedTestimonials,
       paymentGateways: cleanedGateways,
       welcomeEmailEnabled,
@@ -3819,7 +3944,54 @@ export function AdminSettingsPage() {
           <PartnersEditor
             partners={partners}
             onChange={setPartners}
-            subtitle="Upload partner logos, manage partner names, categories, and website links displayed publicly."
+            sectionConfig={partnersSection}
+            onChangeSectionConfig={setPartnersSection}
+            saving={partnersSaving}
+            saveStatus={partnersSaveStatus}
+            saveError={partnersSaveError}
+            onSaveNow={async () => {
+              setPartnersSaving(true);
+              setPartnersSaveStatus(null);
+              setPartnersSaveError(null);
+              try {
+                const cleaned: PartnerItem[] = partners
+                  .filter((p) => p.name.trim() || (p.logoUrl || '').trim())
+                  .map((p) => ({
+                    id: p.id || makeId('prt'),
+                    name: p.name.trim().slice(0, 160),
+                    role: (p.role || '').trim().slice(0, 160),
+                    website: (p.website || '').trim()
+                      ? sanitizeSocialUrl((p.website || '').trim()) || ''
+                      : '',
+                    logoUrl: (p.logoUrl || '').trim().slice(0, 400000),
+                    visible: p.visible !== false,
+                  }));
+                const resolvedCfg = resolvePartnersSectionConfig(partnersSection);
+                const cleanedCfg: PartnersSectionConfig = {
+                  ...resolvedCfg,
+                  eyebrow: resolvedCfg.eyebrow.trim().slice(0, 120),
+                  title: (resolvedCfg.title.trim() || 'Our Partners').slice(0, 120),
+                  subtitle: resolvedCfg.subtitle.trim().slice(0, 300),
+                };
+                await saveWebsiteSettings({
+                  siteName: siteName.trim() || DEFAULT_WEBSITE_SETTINGS.siteName,
+                  tagline: tagline.trim() || DEFAULT_WEBSITE_SETTINGS.tagline,
+                  partners: cleaned,
+                  partnersSection: cleanedCfg,
+                });
+                await refreshSettings();
+                setPartnersSaveStatus(
+                  `Saved "${cleanedCfg.title}" with ${cleaned.length} partner${cleaned.length === 1 ? '' : 's'} live to Firebase.`
+                );
+              } catch (err) {
+                setPartnersSaveError(
+                  err instanceof Error ? err.message : 'Unable to save partners segment.'
+                );
+              } finally {
+                setPartnersSaving(false);
+              }
+            }}
+            subtitle="Edit the segment name, control moving marquee behavior, upload partner logos, and manage partner cards displayed publicly."
           />
         </div>
 

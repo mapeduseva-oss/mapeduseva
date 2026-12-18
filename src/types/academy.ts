@@ -631,6 +631,24 @@ export interface PartnerItem {
   role?: string;
   website?: string;
   logoUrl?: string;
+  visible?: boolean;
+}
+
+export interface PartnersSectionConfig {
+  enabled?: boolean;
+  eyebrow?: string;
+  title?: string;
+  subtitle?: string;
+  autoScroll?: boolean;
+  direction?: 'left' | 'right';
+  speedSec?: number;
+  pauseOnHover?: boolean;
+  repeatToFill?: boolean;
+  showLogo?: boolean;
+  showRole?: boolean;
+  showWebsiteLink?: boolean;
+  showOnAboutPage?: boolean;
+  cardStyle?: 'card' | 'minimal' | 'compact';
 }
 
 export type WhyChooseIconType =
@@ -890,6 +908,7 @@ export interface WebsiteSettings {
   subscriptionPlans?: SubscriptionPlanItem[];
   partnerSchools?: PartnerSchoolItem[];
   partners?: PartnerItem[];
+  partnersSection?: PartnersSectionConfig;
   paymentGateways?: PaymentGatewayConfig[];
   learningPathSteps?: { step: string; title: string; description: string }[];
   socialLinks: {

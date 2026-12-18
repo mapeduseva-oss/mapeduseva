@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { BrandLockup } from '../../components/BrandLockup';
-import { PartnersMarquee } from '../../components/PartnersMarquee';
+import { PartnersMarquee, resolvePartnersSectionConfig } from '../../components/PartnersMarquee';
 import { SeoHead } from '../../components/SeoHead';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
@@ -274,19 +274,37 @@ export function AboutPage() {
         )}
 
         {/* Partners */}
-        {(settings.partners || []).length > 0 && (
-          <section className="space-y-6">
-            <div>
-              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                Trusted Collaborations
-              </p>
-              <h2 className="text-2xl font-bold text-[#0B1F3A] dark:text-white font-display">
-                Our Partners
-              </h2>
-            </div>
-            <PartnersMarquee partners={settings.partners || []} />
-          </section>
-        )}
+        {(() => {
+          const partnersConfig = resolvePartnersSectionConfig(settings.partnersSection);
+          const activePartners = (settings.partners || []).filter(
+            (p) => p.visible !== false && ((p.name || '').trim() || (p.logoUrl || '').trim())
+          );
+          if (!partnersConfig.enabled || !partnersConfig.showOnAboutPage || activePartners.length === 0) {
+            return null;
+          }
+          return (
+            <section className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/80 pb-3">
+                <div>
+                  {partnersConfig.eyebrow && (
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      {partnersConfig.eyebrow}
+                    </p>
+                  )}
+                  <h2 className="text-2xl font-bold text-[#0B1F3A] dark:text-white font-display">
+                    {partnersConfig.title}
+                  </h2>
+                </div>
+                {partnersConfig.subtitle && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {partnersConfig.subtitle}
+                  </p>
+                )}
+              </div>
+              <PartnersMarquee partners={activePartners} config={partnersConfig} />
+            </section>
+          );
+        })()}
 
         {/* Corporate Entity & Registered Office Card (Reference Format) */}
         <section className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 space-y-6">

@@ -84,14 +84,151 @@ export async function getWebsiteSettings(): Promise<WebsiteSettings | null> {
   }
 }
 
+function clampOptionalString(
+  obj: Record<string, any>,
+  key: string,
+  maxLen: number
+): void {
+  if (typeof obj[key] === 'string' && obj[key].length > maxLen) {
+    obj[key] = obj[key].slice(0, maxLen);
+  }
+}
+
 export async function saveWebsiteSettings(settings: Partial<WebsiteSettings>): Promise<void> {
+  const ref = doc(db, 'websiteSettings', 'main');
+  const buildPayload = async (): Promise<Record<string, any>> => {
+    const payload: Record<string, any> = {
+      ...settings,
+      settingsId: 'main',
+      updatedAt: serverTimestamp(),
+    };
+
+    for (const key of Object.keys(payload)) {
+      if (payload[key] === undefined) {
+        delete payload[key];
+      }
+    }
+
+    if (typeof payload.siteName === 'string') {
+      const t = payload.siteName.trim().slice(0, 120);
+      payload.siteName = t.length >= 2 ? t : "Professional's Academy";
+    }
+    if (typeof payload.tagline === 'string') {
+      const t = payload.tagline.trim().slice(0, 200);
+      payload.tagline = t.length >= 2 ? t : 'Learn Today, Lead Tomorrow.';
+    }
+
+    clampOptionalString(payload, 'footerCopyright', 300);
+    clampOptionalString(payload, 'gstin', 20);
+    clampOptionalString(payload, 'gstLegalName', 160);
+    clampOptionalString(payload, 'gstSacCode', 20);
+    clampOptionalString(payload, 'gstState', 80);
+    clampOptionalString(payload, 'welcomeEmailFrom', 254);
+    clampOptionalString(payload, 'welcomeEmailSubject', 200);
+    clampOptionalString(payload, 'welcomeEmailBody', 3000);
+    clampOptionalString(payload, 'tutorialsSectionTitle', 200);
+    clampOptionalString(payload, 'tutorialsSectionSubtitle', 500);
+    clampOptionalString(payload, 'whyChooseSectionTitle', 200);
+    clampOptionalString(payload, 'whyChooseSectionSubtitle', 500);
+    clampOptionalString(payload, 'learningJourneyTitle', 200);
+    clampOptionalString(payload, 'learningJourneySubtitle', 500);
+    clampOptionalString(payload, 'courseAgreementTitle', 180);
+    clampOptionalString(payload, 'courseAgreementBody', 12000);
+    clampOptionalString(payload, 'faqHeadline', 200);
+    clampOptionalString(payload, 'faqSubtitle', 500);
+
+    if (typeof payload.currency === 'string') {
+      const c = payload.currency.trim().slice(0, 10);
+      payload.currency = c.length >= 3 ? c : 'INR';
+    }
+    if (payload.gstMode !== undefined && payload.gstMode !== 'inclusive' && payload.gstMode !== 'exclusive') {
+      payload.gstMode = 'inclusive';
+    }
+    if (typeof payload.gstRate === 'number' && Number.isFinite(payload.gstRate)) {
+      payload.gstRate = Math.min(28, Math.max(0, payload.gstRate));
+    } else if (payload.gstRate !== undefined) {
+      delete payload.gstRate;
+    }
+    if (typeof payload.mapLat === 'number' && !Number.isFinite(payload.mapLat)) {
+      payload.mapLat = 0;
+    }
+    if (typeof payload.mapLng === 'number' && !Number.isFinite(payload.mapLng)) {
+      payload.mapLng = 0;
+    }
+
+    const listCaps: Record<string, number> = {
+      whyChooseCards: 20,
+      learningPathSteps: 20,
+      allCoursesDocuments: 30,
+      faqs: 100,
+      teamMembers: 100,
+      partners: 100,
+      testimonials: 100,
+      whyChooseUs: 30,
+      achievements: 30,
+      careersOpenings: 50,
+      blogPosts: 100,
+      socialPlatforms: 30,
+      paymentGateways: 20,
+      subscriptionPlans: 20,
+      partnerSchools: 100,
+    };
+    for (const [k, maxLen] of Object.entries(listCaps)) {
+      if (Array.isArray(payload[k]) && payload[k].length > maxLen) {
+        payload[k] = payload[k].slice(0, maxLen);
+      }
+    }
+
+    // Ensure required fields exist if creating websiteSettings/main or repairing a partial doc
+    if (!payload.siteName || !payload.tagline) {
+      try {
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          payload.siteName = payload.siteName || "Professional's Academy";
+          payload.tagline = payload.tagline || 'Learn Today, Lead Tomorrow.';
+        } else {
+          const data = snap.data() || {};
+          if (typeof data.siteName !== 'string' || data.siteName.trim().length < 2) {
+            payload.siteName = payload.siteName || "Professional's Academy";
+          }
+          if (typeof data.tagline !== 'string' || data.tagline.trim().length < 2) {
+            payload.tagline = payload.tagline || 'Learn Today, Lead Tomorrow.';
+          }
+        }
+      } catch {
+        payload.siteName = payload.siteName || "Professional's Academy";
+        payload.tagline = payload.tagline || 'Learn Today, Lead Tomorrow.';
+      }
+    }
+
+    return payload;
+  };
+
+  let lastKeys: string[] = [];
   try {
-    await setDoc(
-      doc(db, 'websiteSettings', 'main'),
-      { ...settings, settingsId: 'main', updatedAt: serverTimestamp() },
-      { merge: true }
-    );
+    const payload = await buildPayload();
+    lastKeys = Object.keys(payload);
+    await setDoc(ref, payload, { merge: true });
   } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    const msg = err instanceof Error ? err.message : String(err);
+    const isPermDenied =
+      code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+
+    // Retry once after forcing an ID token refresh (handles linked Google/Password email_verified claims)
+    if (isPermDenied && auth.currentUser) {
+      try {
+        await auth.currentUser.getIdToken(true);
+        const retryPayload = await buildPayload();
+        lastKeys = Object.keys(retryPayload);
+        await setDoc(ref, retryPayload, { merge: true });
+        return;
+      } catch (retryErr) {
+        console.error('websiteSettings/main write failed after token refresh. Keys:', lastKeys, retryErr);
+        handleFirestoreError(retryErr, OperationType.WRITE, 'websiteSettings/main');
+      }
+    }
+    console.error('websiteSettings/main write failed. Keys:', lastKeys, err);
     handleFirestoreError(err, OperationType.WRITE, 'websiteSettings/main');
   }
 }

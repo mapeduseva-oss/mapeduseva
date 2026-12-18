@@ -1,4 +1,4 @@
-import { serverTimestamp, writeBatch, doc, getDoc, getDocs, collection, query, where } from 'firebase/firestore';
+import { serverTimestamp, writeBatch, doc, getDoc, getDocs, getCountFromServer, collection, query, where } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../services/firebase';
 import type {
   BlogPostItem,
@@ -146,7 +146,10 @@ export const SOCIAL_PLATFORM_OPTIONS: Array<{
 export function resolveAssetPath(assetPath: string): string {
   if (!assetPath) return assetPath;
   if (/^(https?:|data:|blob:)/i.test(assetPath)) return assetPath;
-  const base = import.meta.env.BASE_URL || '/';
+  const base =
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? import.meta.env.BASE_URL || '/'
+      : '/';
   const clean = assetPath.replace(/^\/+/, '');
   if (base === './' || base === '.') return `./${clean}`;
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
@@ -771,6 +774,22 @@ Course completion certificates with QR verification are issued upon completing r
     },
   ] satisfies PartnerSchoolItem[],
   partners: [] satisfies PartnerItem[],
+  partnersSection: {
+    enabled: true,
+    eyebrow: 'Trusted Collaborations',
+    title: 'Our Partners',
+    subtitle: 'Academic institutions, training allies & partner organizations',
+    autoScroll: true,
+    direction: 'left',
+    speedSec: 28,
+    pauseOnHover: true,
+    repeatToFill: false,
+    showLogo: true,
+    showRole: true,
+    showWebsiteLink: true,
+    showOnAboutPage: true,
+    cardStyle: 'card',
+  },
   learningPathSteps: [
     {
       step: '1',
@@ -1809,7 +1828,51 @@ async function commitCollectionSeed(
   }
 }
 
-export async function seedDemoDataToFirestore(): Promise<void> {
+export interface SeedDatabaseReport {
+  collectionsSeeded: string[];
+  collectionsPreserved: string[];
+  totalDocsWritten: number;
+  superAdminInitialized: boolean;
+  userProfileInitialized: boolean;
+}
+
+export async function verifyDatabaseCollections(): Promise<Record<string, number>> {
+  const names = [
+    'categories',
+    'instructors',
+    'courses',
+    'courseBundles',
+    'chapters',
+    'lessons',
+    'lessonContent',
+    'assignments',
+    'studyMaterials',
+    'tutorials',
+    'coupons',
+    'admins',
+    'users',
+  ];
+  const counts: Record<string, number> = {};
+  await Promise.all(
+    names.map(async (name) => {
+      try {
+        const snap = await getCountFromServer(collection(db, name));
+        counts[name] = snap.data().count;
+      } catch {
+        counts[name] = -1;
+      }
+    })
+  );
+  const [settingsSnap, statsSnap] = await Promise.all([
+    getDoc(doc(db, 'websiteSettings', 'main')).catch(() => null),
+    getDoc(doc(db, 'publicStats', 'main')).catch(() => null),
+  ]);
+  counts.websiteSettings = settingsSnap?.exists() ? 1 : 0;
+  counts.publicStats = statsSnap?.exists() ? 1 : 0;
+  return counts;
+}
+
+export async function seedDemoDataToFirestore(): Promise<SeedDatabaseReport> {
   const currentUser = auth.currentUser;
   if (!currentUser) {
     throw new Error('Please sign in as an authorized administrator before initializing Firestore data.');
@@ -1821,6 +1884,20 @@ export async function seedDemoDataToFirestore(): Promise<void> {
   }
 
   const now = serverTimestamp();
+  const report: SeedDatabaseReport = {
+    collectionsSeeded: [],
+    collectionsPreserved: [],
+    totalDocsWritten: 0,
+    superAdminInitialized: false,
+    userProfileInitialized: false,
+  };
+
+  const trackWrite = (collectionName: string, count: number) => {
+    if (count > 0) {
+      report.collectionsSeeded.push(collectionName);
+      report.totalDocsWritten += count;
+    }
+  };
 
   const [
     existingCats,
@@ -1835,6 +1912,8 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     existingCoupons,
     settingsSnap,
     statsSnap,
+    adminSnap,
+    userSnap,
   ] = await Promise.all([
     loadExistingCreatedAtMap('categories'),
     loadExistingCreatedAtMap('instructors'),
@@ -1848,7 +1927,60 @@ export async function seedDemoDataToFirestore(): Promise<void> {
     loadExistingCreatedAtMap('coupons'),
     getDoc(doc(db, 'websiteSettings', 'main')).catch(() => null),
     getDoc(doc(db, 'publicStats', 'main')).catch(() => null),
+    getDoc(doc(db, 'admins', currentUser.uid)).catch(() => null),
+    getDoc(doc(db, 'users', currentUser.uid)).catch(() => null),
   ]);
+
+  // 0. Ensure bootstrapped Super Admin & user profile records exist cleanly
+  const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
+  const isBootstrappedEmail =
+    normalizedEmail === 'mapeduseva@gmail.com' && currentUser.emailVerified === true;
+  const fallbackName = (currentUser.displayName || "Professional's Academy Admin")
+    .trim()
+    .slice(0, 120);
+
+  if (isBootstrappedEmail && (!adminSnap || !adminSnap.exists())) {
+    await commitCollectionSeed('admins', [
+      {
+        id: currentUser.uid,
+        data: {
+          uid: currentUser.uid,
+          email: normalizedEmail,
+          fullName: fallbackName.length >= 2 ? fallbackName : 'Super Admin',
+          role: 'super_admin',
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+    ]);
+    report.superAdminInitialized = true;
+    trackWrite('admins', 1);
+  } else if (adminSnap?.exists()) {
+    report.collectionsPreserved.push('admins');
+  }
+
+  if (normalizedEmail && (!userSnap || !userSnap.exists())) {
+    await commitCollectionSeed('users', [
+      {
+        id: currentUser.uid,
+        data: {
+          uid: currentUser.uid,
+          fullName: fallbackName.length >= 2 ? fallbackName : 'Academy User',
+          email: normalizedEmail,
+          role: isBootstrappedEmail ? 'super_admin' : 'student',
+          status: 'active',
+          emailVerified: Boolean(currentUser.emailVerified),
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+    ]);
+    report.userProfileInitialized = true;
+    trackWrite('users', 1);
+  } else if (userSnap?.exists()) {
+    report.collectionsPreserved.push('users');
+  }
 
   // 1. Seed core catalog & reference collections per collection for exact error boundaries
   await commitCollectionSeed(
@@ -1862,6 +1994,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
       },
     }))
   );
+  trackWrite('categories', DEMO_CATEGORIES.length);
 
   await commitCollectionSeed(
     'instructors',
@@ -1874,6 +2007,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
       },
     }))
   );
+  trackWrite('instructors', DEMO_INSTRUCTORS.length);
 
   await commitCollectionSeed(
     'courses',
@@ -1886,6 +2020,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
       },
     }))
   );
+  trackWrite('courses', DEMO_COURSES.length);
 
   await commitCollectionSeed(
     'courseBundles',
@@ -1898,6 +2033,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
       },
     }))
   );
+  trackWrite('courseBundles', DEMO_BUNDLES.length);
 
   await commitCollectionSeed(
     'studyMaterials',
@@ -1910,6 +2046,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
       },
     }))
   );
+  trackWrite('studyMaterials', DEMO_STUDY_MATERIALS.length);
 
   await commitCollectionSeed(
     'tutorials',
@@ -1922,6 +2059,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
       },
     }))
   );
+  trackWrite('tutorials', DEMO_TUTORIALS.length);
 
   await commitCollectionSeed('coupons', [
     {
@@ -1941,6 +2079,7 @@ export async function seedDemoDataToFirestore(): Promise<void> {
       },
     },
   ]);
+  trackWrite('coupons', 1);
 
   // Only initialize websiteSettings/main if it does not already exist so Admin customizations stay intact
   if (!settingsSnap || !settingsSnap.exists()) {
@@ -1954,6 +2093,9 @@ export async function seedDemoDataToFirestore(): Promise<void> {
         },
       },
     ]);
+    trackWrite('websiteSettings', 1);
+  } else {
+    report.collectionsPreserved.push('websiteSettings');
   }
 
   // Only initialize publicStats/main if missing so Admin dashboard counter edits stay intact
@@ -2001,6 +2143,9 @@ export async function seedDemoDataToFirestore(): Promise<void> {
         },
       },
     ]);
+    trackWrite('publicStats', 1);
+  } else {
+    report.collectionsPreserved.push('publicStats');
   }
 
   // 2. Child curriculum docs (chapters, lessons, lessonContent, assignments)
@@ -2129,9 +2274,15 @@ export async function seedDemoDataToFirestore(): Promise<void> {
   }
 
   await commitCollectionSeed('chapters', chapterEntries);
+  trackWrite('chapters', chapterEntries.length);
   await commitCollectionSeed('lessons', lessonEntries);
+  trackWrite('lessons', lessonEntries.length);
   await commitCollectionSeed('lessonContent', lessonContentEntries);
+  trackWrite('lessonContent', lessonContentEntries.length);
   await commitCollectionSeed('assignments', assignmentEntries);
+  trackWrite('assignments', assignmentEntries.length);
+
+  return report;
 }
 
 export async function removeDemoDataFromFirestore(): Promise<number> {

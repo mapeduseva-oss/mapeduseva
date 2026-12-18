@@ -201,6 +201,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           partners: Array.isArray(remote.partners)
             ? remote.partners
             : DEFAULT_WEBSITE_SETTINGS.partners || [],
+          partnersSection: {
+            ...DEFAULT_WEBSITE_SETTINGS.partnersSection!,
+            ...(remote.partnersSection || {}),
+          },
           paymentGateways:
             Array.isArray(remote.paymentGateways) && remote.paymentGateways.length > 0
               ? remote.paymentGateways

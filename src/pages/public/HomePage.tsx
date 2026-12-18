@@ -17,7 +17,7 @@ import { PublicLayout } from '../../components/PublicLayout';
 import { CourseCard } from '../../components/CourseCard';
 import { BundleCard } from '../../components/BundleCard';
 import { TutorialCard } from '../../components/TutorialCard';
-import { PartnersMarquee } from '../../components/PartnersMarquee';
+import { PartnersMarquee, resolvePartnersSectionConfig } from '../../components/PartnersMarquee';
 import { HeroShowcaseCarousel } from '../../components/HeroShowcaseCarousel';
 import { SeoHead } from '../../components/SeoHead';
 import { sanitizeHexColor } from '../../components/DesignStyleInjector';
@@ -770,24 +770,35 @@ export function HomePage() {
       )}
 
       {/* Institutional & Academic Partners */}
-      {(settings.partners || []).length > 0 && (
-        <section data-design-section="partners" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                Trusted Collaborations
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#0B1F3A] dark:text-white font-display">
-                Our Partners
-              </h2>
+      {(() => {
+        const partnersConfig = resolvePartnersSectionConfig(settings.partnersSection);
+        const activePartners = (settings.partners || []).filter(
+          (p) => p.visible !== false && ((p.name || '').trim() || (p.logoUrl || '').trim())
+        );
+        if (!partnersConfig.enabled || activePartners.length === 0) return null;
+        return (
+          <section data-design-section="partners" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
+              <div className="space-y-1">
+                {partnersConfig.eyebrow && (
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                    {partnersConfig.eyebrow}
+                  </p>
+                )}
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#0B1F3A] dark:text-white font-display">
+                  {partnersConfig.title}
+                </h2>
+              </div>
+              {partnersConfig.subtitle && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {partnersConfig.subtitle}
+                </p>
+              )}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Academic institutions, training allies &amp; partner organizations
-            </p>
-          </div>
-          <PartnersMarquee partners={settings.partners || []} />
-        </section>
-      )}
+            <PartnersMarquee partners={activePartners} config={partnersConfig} />
+          </section>
+        );
+      })()}
 
       {/* Learner Outcomes */}
       {settings.testimonials.length > 0 && (

@@ -38,7 +38,9 @@ export const isFirebaseConfigured = Boolean(
 );
 
 const envAuthDomain = (
-  import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined)
+    : undefined
 )?.trim();
 const resolvedFirebaseConfig = envAuthDomain
   ? { ...firebaseConfig, authDomain: envAuthDomain }

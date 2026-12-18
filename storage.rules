@@ -16,7 +16,7 @@ service firebase.storage {
     // Public course thumbnails, banners, instructor photos, and branding logos
     match /public/{allPaths=**} {
       allow read: if true;
-      allow write: if isSignedIn() && request.resource.size < 10 * 1024 * 1024;
+      allow write: if isSignedIn() && request.resource.size < 20 * 1024 * 1024;
     }
 
     // User profile avatars and assignment submissions

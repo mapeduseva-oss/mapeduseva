@@ -79,11 +79,11 @@ service cloud.firestore {
     }
 
     function isValidOptionalString(data, key, maxLen) {
-      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
     }
 
     function isValidBoundedList(data, key, maxItems) {
-      return !(key in data) || (data[key] is list && data[key].size() <= maxItems);
+      return !(key in data) || data[key] == null || (data[key] is list && data[key].size() <= maxItems);
     }
 
     // 3. Entity Validation Blueprints
@@ -529,16 +529,16 @@ service cloud.firestore {
         && data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120
         && data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200
         && isValidOptionalString(data, 'footerCopyright', 300)
-        && (!('currency' in data) || isValidString(data.currency, 3, 10))
-        && (!('gstEnabled' in data) || data.gstEnabled is bool)
-        && (!('gstRate' in data) || (data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28))
-        && (!('gstMode' in data) || data.gstMode in ['inclusive', 'exclusive'])
+        && (!('currency' in data) || data.currency == null || isValidString(data.currency, 3, 10))
+        && (!('gstEnabled' in data) || data.gstEnabled == null || data.gstEnabled is bool)
+        && (!('gstRate' in data) || data.gstRate == null || (data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28))
+        && (!('gstMode' in data) || data.gstMode == null || data.gstMode in ['inclusive', 'exclusive'])
         && isValidOptionalString(data, 'gstin', 20)
         && isValidOptionalString(data, 'gstLegalName', 160)
         && isValidOptionalString(data, 'gstSacCode', 20)
         && isValidOptionalString(data, 'gstState', 80)
-        && (!('maintenanceMode' in data) || data.maintenanceMode is bool)
-        && (!('welcomeEmailEnabled' in data) || data.welcomeEmailEnabled is bool)
+        && (!('maintenanceMode' in data) || data.maintenanceMode == null || data.maintenanceMode is bool)
+        && (!('welcomeEmailEnabled' in data) || data.welcomeEmailEnabled == null || data.welcomeEmailEnabled is bool)
         && isValidOptionalString(data, 'welcomeEmailFrom', 254)
         && isValidOptionalString(data, 'welcomeEmailSubject', 200)
         && isValidOptionalString(data, 'welcomeEmailBody', 3000)
@@ -550,8 +550,8 @@ service cloud.firestore {
         && isValidOptionalString(data, 'learningJourneyTitle', 200)
         && isValidOptionalString(data, 'learningJourneySubtitle', 500)
         && isValidBoundedList(data, 'learningPathSteps', 20)
-        && (!('numberFormatting' in data) || data.numberFormatting is map)
-        && (!('designSettings' in data) || data.designSettings is map)
+        && (!('numberFormatting' in data) || data.numberFormatting == null || data.numberFormatting is map)
+        && (!('designSettings' in data) || data.designSettings == null || data.designSettings is map)
         && isValidOptionalString(data, 'courseAgreementTitle', 180)
         && isValidOptionalString(data, 'courseAgreementUrl', 400000)
         && isValidOptionalString(data, 'courseAgreementBody', 12000)
@@ -560,11 +560,74 @@ service cloud.firestore {
         && isValidOptionalString(data, 'faqSubtitle', 500)
         && isValidBoundedList(data, 'faqs', 100)
         && isValidBoundedList(data, 'teamMembers', 100)
-        && (!('corporateContactCard' in data) || data.corporateContactCard is map)
-        && (!('needAssistanceCard' in data) || data.needAssistanceCard is map)
-        && (!('heroCard' in data) || data.heroCard is map)
-        && (!('heroBackground' in data) || data.heroBackground is map)
+        && isValidBoundedList(data, 'partners', 100)
+        && (!('partnersSection' in data) || data.partnersSection == null || data.partnersSection is map)
+        && isValidBoundedList(data, 'testimonials', 100)
+        && isValidBoundedList(data, 'whyChooseUs', 30)
+        && isValidBoundedList(data, 'achievements', 30)
+        && isValidBoundedList(data, 'careersOpenings', 50)
+        && isValidBoundedList(data, 'blogPosts', 100)
+        && isValidBoundedList(data, 'socialPlatforms', 30)
+        && isValidBoundedList(data, 'paymentGateways', 20)
+        && isValidBoundedList(data, 'subscriptionPlans', 20)
+        && isValidBoundedList(data, 'partnerSchools', 100)
+        && (!('corporateContactCard' in data) || data.corporateContactCard == null || data.corporateContactCard is map)
+        && (!('needAssistanceCard' in data) || data.needAssistanceCard == null || data.needAssistanceCard is map)
+        && (!('heroCard' in data) || data.heroCard == null || data.heroCard is map)
+        && (!('heroBackground' in data) || data.heroBackground == null || data.heroBackground is map)
         && data.updatedAt is timestamp;
+    }
+
+    function isValidWebsiteSettingsFields(data, keys) {
+      return (!('siteName' in keys) || (data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120))
+        && (!('tagline' in keys) || (data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200))
+        && (!('footerCopyright' in keys) || isValidOptionalString(data, 'footerCopyright', 300))
+        && (!('currency' in keys) || !('currency' in data) || data.currency == null || isValidString(data.currency, 3, 10))
+        && (!('gstEnabled' in keys) || !('gstEnabled' in data) || data.gstEnabled == null || data.gstEnabled is bool)
+        && (!('gstRate' in keys) || !('gstRate' in data) || data.gstRate == null || (data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28))
+        && (!('gstMode' in keys) || !('gstMode' in data) || data.gstMode == null || data.gstMode in ['inclusive', 'exclusive'])
+        && (!('gstin' in keys) || isValidOptionalString(data, 'gstin', 20))
+        && (!('gstLegalName' in keys) || isValidOptionalString(data, 'gstLegalName', 160))
+        && (!('gstSacCode' in keys) || isValidOptionalString(data, 'gstSacCode', 20))
+        && (!('gstState' in keys) || isValidOptionalString(data, 'gstState', 80))
+        && (!('maintenanceMode' in keys) || !('maintenanceMode' in data) || data.maintenanceMode == null || data.maintenanceMode is bool)
+        && (!('welcomeEmailEnabled' in keys) || !('welcomeEmailEnabled' in data) || data.welcomeEmailEnabled == null || data.welcomeEmailEnabled is bool)
+        && (!('welcomeEmailFrom' in keys) || isValidOptionalString(data, 'welcomeEmailFrom', 254))
+        && (!('welcomeEmailSubject' in keys) || isValidOptionalString(data, 'welcomeEmailSubject', 200))
+        && (!('welcomeEmailBody' in keys) || isValidOptionalString(data, 'welcomeEmailBody', 3000))
+        && (!('tutorialsSectionTitle' in keys) || isValidOptionalString(data, 'tutorialsSectionTitle', 200))
+        && (!('tutorialsSectionSubtitle' in keys) || isValidOptionalString(data, 'tutorialsSectionSubtitle', 500))
+        && (!('whyChooseSectionTitle' in keys) || isValidOptionalString(data, 'whyChooseSectionTitle', 200))
+        && (!('whyChooseSectionSubtitle' in keys) || isValidOptionalString(data, 'whyChooseSectionSubtitle', 500))
+        && (!('whyChooseCards' in keys) || isValidBoundedList(data, 'whyChooseCards', 20))
+        && (!('learningJourneyTitle' in keys) || isValidOptionalString(data, 'learningJourneyTitle', 200))
+        && (!('learningJourneySubtitle' in keys) || isValidOptionalString(data, 'learningJourneySubtitle', 500))
+        && (!('learningPathSteps' in keys) || isValidBoundedList(data, 'learningPathSteps', 20))
+        && (!('numberFormatting' in keys) || !('numberFormatting' in data) || data.numberFormatting == null || data.numberFormatting is map)
+        && (!('designSettings' in keys) || !('designSettings' in data) || data.designSettings == null || data.designSettings is map)
+        && (!('courseAgreementTitle' in keys) || isValidOptionalString(data, 'courseAgreementTitle', 180))
+        && (!('courseAgreementUrl' in keys) || isValidOptionalString(data, 'courseAgreementUrl', 400000))
+        && (!('courseAgreementBody' in keys) || isValidOptionalString(data, 'courseAgreementBody', 12000))
+        && (!('allCoursesDocuments' in keys) || isValidBoundedList(data, 'allCoursesDocuments', 30))
+        && (!('faqHeadline' in keys) || isValidOptionalString(data, 'faqHeadline', 200))
+        && (!('faqSubtitle' in keys) || isValidOptionalString(data, 'faqSubtitle', 500))
+        && (!('faqs' in keys) || isValidBoundedList(data, 'faqs', 100))
+        && (!('teamMembers' in keys) || isValidBoundedList(data, 'teamMembers', 100))
+        && (!('partners' in keys) || isValidBoundedList(data, 'partners', 100))
+        && (!('partnersSection' in keys) || !('partnersSection' in data) || data.partnersSection == null || data.partnersSection is map)
+        && (!('testimonials' in keys) || isValidBoundedList(data, 'testimonials', 100))
+        && (!('whyChooseUs' in keys) || isValidBoundedList(data, 'whyChooseUs', 30))
+        && (!('achievements' in keys) || isValidBoundedList(data, 'achievements', 30))
+        && (!('careersOpenings' in keys) || isValidBoundedList(data, 'careersOpenings', 50))
+        && (!('blogPosts' in keys) || isValidBoundedList(data, 'blogPosts', 100))
+        && (!('socialPlatforms' in keys) || isValidBoundedList(data, 'socialPlatforms', 30))
+        && (!('paymentGateways' in keys) || isValidBoundedList(data, 'paymentGateways', 20))
+        && (!('subscriptionPlans' in keys) || isValidBoundedList(data, 'subscriptionPlans', 20))
+        && (!('partnerSchools' in keys) || isValidBoundedList(data, 'partnerSchools', 100))
+        && (!('corporateContactCard' in keys) || !('corporateContactCard' in data) || data.corporateContactCard == null || data.corporateContactCard is map)
+        && (!('needAssistanceCard' in keys) || !('needAssistanceCard' in data) || data.needAssistanceCard == null || data.needAssistanceCard is map)
+        && (!('heroCard' in keys) || !('heroCard' in data) || data.heroCard == null || data.heroCard is map)
+        && (!('heroBackground' in keys) || !('heroBackground' in data) || data.heroBackground == null || data.heroBackground is map);
     }
 
     function isValidPublicStatItem(item) {
@@ -731,7 +794,7 @@ service cloud.firestore {
     }
 
     match /categories/{categoryId} {
-      allow get: if isValidId(categoryId) && (existing().status == 'active' || isStaff());
+      allow get: if isValidId(categoryId) && (resource == null || existing().status == 'active' || isStaff());
       allow list: if resource.data.status == 'active' || isStaff();
       allow create: if isValidId(categoryId) && isCourseManager() && isValidCategory(incoming()) && incoming().categoryId == categoryId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(categoryId) && isCourseManager() && isValidCategory(incoming()) && incoming().categoryId == categoryId && (!('categoryId' in existing()) || incoming().categoryId == existing().categoryId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
@@ -739,7 +802,7 @@ service cloud.firestore {
     }
 
     match /instructors/{instructorId} {
-      allow get: if isValidId(instructorId) && (existing().status == 'active' || isStaff());
+      allow get: if isValidId(instructorId) && (resource == null || existing().status == 'active' || isStaff());
       allow list: if resource.data.status == 'active' || isStaff();
       allow create: if isValidId(instructorId) && isAdmin() && isValidInstructor(incoming()) && incoming().instructorId == instructorId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(instructorId) && isValidInstructor(incoming()) && incoming().instructorId == instructorId && (!('instructorId' in existing()) || incoming().instructorId == existing().instructorId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && (
@@ -750,7 +813,7 @@ service cloud.firestore {
     }
 
     match /courses/{courseId} {
-      allow get: if isValidId(courseId) && (existing().published == true || isStaff());
+      allow get: if isValidId(courseId) && (resource == null || existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff() || (isSignedIn() && resource.data.instructorUid == request.auth.uid);
       allow create: if isValidId(courseId) && isCourseManager() && isValidCourse(incoming()) && incoming().courseId == courseId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(courseId) && isValidCourse(incoming()) && incoming().courseId == courseId && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && (
@@ -761,7 +824,7 @@ service cloud.firestore {
     }
 
     match /courseBundles/{bundleId} {
-      allow get: if isValidId(bundleId) && (existing().published == true || isStaff());
+      allow get: if isValidId(bundleId) && (resource == null || existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff();
       allow create: if isValidId(bundleId) && isCourseManager() && isValidCourseBundle(incoming()) && incoming().bundleId == bundleId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(bundleId) && isCourseManager() && isValidCourseBundle(incoming()) && incoming().bundleId == bundleId && (!('bundleId' in existing()) || incoming().bundleId == existing().bundleId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
@@ -777,7 +840,7 @@ service cloud.firestore {
     }
 
     match /lessons/{lessonId} {
-      allow get: if isValidId(lessonId) && (existing().published == true || isStaff());
+      allow get: if isValidId(lessonId) && (resource == null || existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff();
       allow create: if isValidId(lessonId) && isStaff() && isValidLesson(incoming()) && incoming().lessonId == lessonId && (exists(/databases/$(database)/documents/courses/$(incoming().courseId)) || existsAfter(/databases/$(database)/documents/courses/$(incoming().courseId))) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(lessonId) && isStaff() && isValidLesson(incoming()) && incoming().lessonId == lessonId && (!('lessonId' in existing()) || incoming().lessonId == existing().lessonId) && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
@@ -785,7 +848,7 @@ service cloud.firestore {
     }
 
     match /lessonContent/{lessonId} {
-      allow get: if isValidId(lessonId) && (isStaff() || isEnrolled(existing().courseId));
+      allow get: if isValidId(lessonId) && (isStaff() || (resource != null && isEnrolled(existing().courseId)));
       allow list: if isStaff();
       allow create: if isValidId(lessonId) && isStaff() && isValidLessonContent(incoming()) && incoming().lessonId == lessonId && incoming().updatedAt == request.time;
       allow update: if isValidId(lessonId) && isStaff() && isValidLessonContent(incoming()) && incoming().lessonId == lessonId && (!('lessonId' in existing()) || incoming().lessonId == existing().lessonId) && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && incoming().updatedAt == request.time;
@@ -793,7 +856,7 @@ service cloud.firestore {
     }
 
     match /enrollments/{enrollmentId} {
-      allow get: if isValidCompositeId(enrollmentId) && (isStaff() || (isSignedIn() && existing().studentId == request.auth.uid));
+      allow get: if isValidCompositeId(enrollmentId) && (isStaff() || (isSignedIn() && ((resource == null && enrollmentId.matches('^' + request.auth.uid + '_.*')) || (resource != null && existing().studentId == request.auth.uid))));
       allow list: if isStaff() || (isSignedIn() && resource.data.studentId == request.auth.uid);
       allow create: if isValidCompositeId(enrollmentId) && isAdmin() && isValidEnrollment(incoming()) && incoming().enrollmentId == enrollmentId && incoming().paymentStatus == 'paid' && incoming().enrolledAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidCompositeId(enrollmentId) && isSignedIn() && isValidEnrollment(incoming()) && incoming().enrollmentId == existing().enrollmentId && incoming().studentId == existing().studentId && incoming().courseId == existing().courseId && incoming().enrolledAt == existing().enrolledAt && incoming().updatedAt == request.time && (
@@ -804,7 +867,7 @@ service cloud.firestore {
     }
 
     match /lessonProgress/{progressId} {
-      allow get: if isValidCompositeId(progressId) && (isStaff() || (isSignedIn() && existing().studentId == request.auth.uid));
+      allow get: if isValidCompositeId(progressId) && (isStaff() || (isSignedIn() && ((resource == null && progressId.matches('^' + request.auth.uid + '_.*')) || (resource != null && existing().studentId == request.auth.uid))));
       allow list: if isStaff() || (isSignedIn() && resource.data.studentId == request.auth.uid);
       allow create: if isValidCompositeId(progressId) && isSignedIn() && isValidLessonProgress(incoming()) && incoming().progressId == progressId && incoming().studentId == request.auth.uid && progressId == (request.auth.uid + '_' + incoming().lessonId) && isEnrolled(incoming().courseId) && incoming().completedAt == request.time;
       allow update: if isValidCompositeId(progressId) && isSignedIn() && isValidLessonProgress(incoming()) && existing().studentId == request.auth.uid && incoming().studentId == existing().studentId && incoming().courseId == existing().courseId && incoming().lessonId == existing().lessonId && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedAt']) && incoming().completedAt == request.time;
@@ -880,7 +943,7 @@ service cloud.firestore {
       allow get: if isValidId(reviewId);
       allow list: if resource.data.courseId is string;
       allow create: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming()) && incoming().reviewId == reviewId && incoming().studentId == request.auth.uid && incoming().createdAt == request.time;
-      allow update: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming()) && incoming().reviewId == existing().reviewId && incoming().studentId == existing().studentId && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && (isAdmin() || existing().studentId == request.auth.uid);
+      allow update: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming()) && incoming().reviewId == existing().reviewId && incoming().studentId == existing().studentId && incoming().courseId == existing().courseId && incoming().createdAt == existing().createdAt && (isAdmin() || (existing().studentId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment'])));
       allow delete: if isValidId(reviewId) && (isAdmin() || (isSignedIn() && existing().studentId == request.auth.uid));
     }
 
@@ -893,7 +956,7 @@ service cloud.firestore {
     }
 
     match /wishlist/{wishlistId} {
-      allow get: if isValidCompositeId(wishlistId) && isSignedIn() && existing().studentId == request.auth.uid;
+      allow get: if isValidCompositeId(wishlistId) && isSignedIn() && ((resource == null && wishlistId.matches('^' + request.auth.uid + '_.*')) || (resource != null && existing().studentId == request.auth.uid));
       allow list: if isSignedIn() && resource.data.studentId == request.auth.uid;
       allow create: if isValidCompositeId(wishlistId) && isSignedIn() && isValidWishlist(incoming()) && incoming().wishlistId == wishlistId && incoming().studentId == request.auth.uid && wishlistId == (request.auth.uid + '_' + incoming().courseId) && incoming().createdAt == request.time;
       allow update: if false;
@@ -934,7 +997,7 @@ service cloud.firestore {
       allow get: if isValidId(settingsId);
       allow list: if false;
       allow create: if isValidId(settingsId) && isAdmin() && isValidWebsiteSettings(incoming()) && incoming().settingsId == settingsId && incoming().updatedAt == request.time;
-      allow update: if isValidId(settingsId) && isAdmin() && isValidWebsiteSettings(incoming()) && incoming().settingsId == settingsId && (!('settingsId' in existing()) || incoming().settingsId == existing().settingsId) && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingsId) && isAdmin() && incoming().settingsId == settingsId && incoming().updatedAt == request.time && isValidWebsiteSettingsFields(incoming(), incoming().diff(existing()).affectedKeys());
       allow delete: if false;
     }
 

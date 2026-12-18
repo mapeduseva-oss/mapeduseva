@@ -566,8 +566,28 @@
               "name": { "type": "string", "maxLength": 160 },
               "role": { "type": "string", "maxLength": 160 },
               "website": { "type": "string", "maxLength": 500 },
-              "logoUrl": { "type": "string", "maxLength": 400000 }
+              "logoUrl": { "type": "string", "maxLength": 400000 },
+              "visible": { "type": "boolean" }
             }
+          }
+        },
+        "partnersSection": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "eyebrow": { "type": "string", "maxLength": 120 },
+            "title": { "type": "string", "maxLength": 120 },
+            "subtitle": { "type": "string", "maxLength": 300 },
+            "autoScroll": { "type": "boolean" },
+            "direction": { "type": "string", "enum": ["left", "right"] },
+            "speedSec": { "type": "number" },
+            "pauseOnHover": { "type": "boolean" },
+            "repeatToFill": { "type": "boolean" },
+            "showLogo": { "type": "boolean" },
+            "showRole": { "type": "boolean" },
+            "showWebsiteLink": { "type": "boolean" },
+            "showOnAboutPage": { "type": "boolean" },
+            "cardStyle": { "type": "string", "enum": ["card", "minimal", "compact"] }
           }
         },
         "paymentGateways": {
