@@ -976,6 +976,24 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
           ? {
               heroCard: {
                 enabled: heroCard.enabled !== false,
+                cardSize: (
+                  ['compact', 'standard', 'large', 'xlarge', 'full'].includes(
+                    heroCard.cardSize || ''
+                  )
+                    ? heroCard.cardSize
+                    : 'large'
+                ) as HeroShowcaseCardConfig['cardSize'],
+                aspectRatio: (
+                  ['auto', '4/3', '3/2', '16/10', '16/9', '1/1'].includes(
+                    heroCard.aspectRatio || ''
+                  )
+                    ? heroCard.aspectRatio
+                    : '4/3'
+                ) as HeroShowcaseCardConfig['aspectRatio'],
+                minHeightPx: Math.min(
+                  760,
+                  Math.max(260, Number(heroCard.minHeightPx ?? 440))
+                ),
                 imageUrl: (heroCard.imageUrl ?? '').trim().slice(0, 400000),
                 imageAlt: (heroCard.imageAlt || '').trim().slice(0, 200),
                 imageFit: heroCard.imageFit === 'contain' ? 'contain' : 'cover',

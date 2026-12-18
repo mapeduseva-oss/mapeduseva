@@ -64,6 +64,112 @@ const CARD_BG_PRESETS: Array<{
   },
 ];
 
+const CARD_SIZE_OPTIONS: Array<{
+  value: NonNullable<HeroShowcaseCardConfig['cardSize']>;
+  label: string;
+  hint: string;
+  recWidth: number;
+  minWidth: number;
+}> = [
+  {
+    value: 'compact',
+    label: 'Compact (33% Hero Width)',
+    hint: '8/12 Text · 4/12 Card',
+    recWidth: 1000,
+    minWidth: 720,
+  },
+  {
+    value: 'standard',
+    label: 'Standard (42% Hero Width)',
+    hint: '7/12 Text · 5/12 Card',
+    recWidth: 1200,
+    minWidth: 800,
+  },
+  {
+    value: 'large',
+    label: 'Large (50% Wide Hero — Recommended)',
+    hint: '6/12 Text · 6/12 Card',
+    recWidth: 1600,
+    minWidth: 1000,
+  },
+  {
+    value: 'xlarge',
+    label: 'Extra Large (58% Wide Showcase)',
+    hint: '5/12 Text · 7/12 Card',
+    recWidth: 1800,
+    minWidth: 1200,
+  },
+  {
+    value: 'full',
+    label: 'Full Width Showcase (100% Below Headline)',
+    hint: 'Full Container Width',
+    recWidth: 2000,
+    minWidth: 1280,
+  },
+];
+
+const ASPECT_RATIO_OPTIONS: Array<{
+  value: NonNullable<HeroShowcaseCardConfig['aspectRatio']>;
+  label: string;
+  cssRatio: string | null;
+  heightFactor: number;
+}> = [
+  {
+    value: 'auto',
+    label: 'Auto (Fit Natural Image Ratio — Uncropped)',
+    cssRatio: null,
+    heightFactor: 0.75,
+  },
+  {
+    value: '4/3',
+    label: '4:3 Classic Poster (Balanced)',
+    cssRatio: '4 / 3',
+    heightFactor: 3 / 4,
+  },
+  {
+    value: '3/2',
+    label: '3:2 Editorial Banner',
+    cssRatio: '3 / 2',
+    heightFactor: 2 / 3,
+  },
+  {
+    value: '16/10',
+    label: '16:10 Wide Showcase',
+    cssRatio: '16 / 10',
+    heightFactor: 10 / 16,
+  },
+  {
+    value: '16/9',
+    label: '16:9 Widescreen Banner',
+    cssRatio: '16 / 9',
+    heightFactor: 9 / 16,
+  },
+  {
+    value: '1/1',
+    label: '1:1 Square',
+    cssRatio: '1 / 1',
+    heightFactor: 1,
+  },
+];
+
+function getHeroCardRecommendedSizeInfo(
+  cardSize: NonNullable<HeroShowcaseCardConfig['cardSize']>,
+  aspectRatio: NonNullable<HeroShowcaseCardConfig['aspectRatio']>
+): string {
+  const sizeMeta =
+    CARD_SIZE_OPTIONS.find((opt) => opt.value === cardSize) || CARD_SIZE_OPTIONS[2];
+  const ratioMeta =
+    ASPECT_RATIO_OPTIONS.find((opt) => opt.value === aspectRatio) || ASPECT_RATIO_OPTIONS[1];
+
+  if (aspectRatio === 'auto') {
+    return `Recommended: ${sizeMeta.recWidth} px wide (natural image ratio) · Min ${sizeMeta.minWidth} px wide · Max 20 MB`;
+  }
+
+  const recHeight = Math.round(sizeMeta.recWidth * ratioMeta.heightFactor);
+  const minHeight = Math.round(sizeMeta.minWidth * ratioMeta.heightFactor);
+  return `Recommended: ${sizeMeta.recWidth} × ${recHeight} px (${aspectRatio.replace('/', ':')}) · Min ${sizeMeta.minWidth} × ${minHeight} px · Max 20 MB`;
+}
+
 export function HeroMediaAndBgEditor({
   heroCard,
   setHeroCard,
@@ -82,6 +188,15 @@ export function HeroMediaAndBgEditor({
     ...DEFAULT_WEBSITE_SETTINGS.heroBackground!,
     ...heroBackground,
   };
+
+  const activeCardSize: NonNullable<HeroShowcaseCardConfig['cardSize']> =
+    mergedCard.cardSize || 'large';
+  const activeAspectRatio: NonNullable<HeroShowcaseCardConfig['aspectRatio']> =
+    mergedCard.aspectRatio || '4/3';
+  const activeMinHeightPx = Math.min(760, Math.max(260, Number(mergedCard.minHeightPx ?? 440)));
+
+  const cardImgUrl = typeof mergedCard.imageUrl === 'string' ? mergedCard.imageUrl.trim() : '';
+  const bgImgUrl = typeof mergedBg.imageUrl === 'string' ? mergedBg.imageUrl.trim() : '';
 
   const previewCss = useMemo(() => {
     const heroBgColor = sanitizeHexColor(mergedBg.backgroundColor) || '#0B1120';
@@ -105,6 +220,15 @@ export function HeroMediaAndBgEditor({
     const badgeCol = sanitizeHexColor(mergedCard.captionBadgeColor) || '#FCD34D';
     const titleCol = sanitizeHexColor(mergedCard.captionTextColor) || '#FFFFFF';
 
+    const ratioMeta =
+      ASPECT_RATIO_OPTIONS.find((opt) => opt.value === activeAspectRatio) ||
+      ASPECT_RATIO_OPTIONS[1];
+    const previewAspectRule = ratioMeta.cssRatio
+      ? `aspect-ratio: ${ratioMeta.cssRatio};`
+      : cardImgUrl
+      ? 'min-height: 180px;'
+      : 'aspect-ratio: 4 / 3;';
+
     return `
       #admin-hero-banner-preview {
         background: ${
@@ -127,6 +251,7 @@ export function HeroMediaAndBgEditor({
             : cardBgColor
         };
         ${cardBorder ? `border-color: ${cardBorder}55;` : 'border-color: transparent;'}
+        ${previewAspectRule}
       }
       #admin-hero-card-preview-overlay {
         background: linear-gradient(to top, ${cardOverlay}f2 0%, ${cardOverlay}85 52%, transparent 100%);
@@ -138,10 +263,14 @@ export function HeroMediaAndBgEditor({
         color: ${titleCol};
       }
     `;
-  }, [mergedBg, mergedCard]);
+  }, [activeAspectRatio, cardImgUrl, mergedBg, mergedCard]);
 
-  const cardImgUrl = typeof mergedCard.imageUrl === 'string' ? mergedCard.imageUrl.trim() : '';
-  const bgImgUrl = typeof mergedBg.imageUrl === 'string' ? mergedBg.imageUrl.trim() : '';
+  const activeSizeMeta =
+    CARD_SIZE_OPTIONS.find((opt) => opt.value === activeCardSize) || CARD_SIZE_OPTIONS[2];
+  const recommendedCardSizeLabel = getHeroCardRecommendedSizeInfo(
+    activeCardSize,
+    activeAspectRatio
+  );
 
   const handleUploadImage = async (target: 'card' | 'bg', file?: File | null) => {
     if (!file) return;
@@ -253,15 +382,21 @@ export function HeroMediaAndBgEditor({
               {mergedCard.enabled !== false ? (
                 <div
                   id="admin-hero-card-preview"
-                  className="relative z-10 rounded-xl overflow-hidden border shadow-lg aspect-[4/3] flex flex-col justify-end"
+                  className="relative z-10 rounded-xl overflow-hidden border shadow-lg flex flex-col justify-end"
                 >
                   {cardImgUrl && (
                     <img
                       src={cardImgUrl}
                       alt={mergedCard.imageAlt || 'Hero showcase card'}
-                      className={`absolute inset-0 w-full h-full ${
-                        mergedCard.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
-                      }`}
+                      className={
+                        activeAspectRatio === 'auto'
+                          ? `relative w-full h-auto block ${
+                              mergedCard.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                            }`
+                          : `absolute inset-0 w-full h-full ${
+                              mergedCard.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                            }`
+                      }
                     />
                   )}
                   {mergedCard.overlayEnabled !== false && cardImgUrl && (
@@ -274,7 +409,13 @@ export function HeroMediaAndBgEditor({
                   {mergedCard.showCaption !== false &&
                     ((mergedCard.captionBadge || '').trim() ||
                       (mergedCard.captionTitle || '').trim()) && (
-                      <div className="relative z-10 p-4">
+                      <div
+                        className={`${
+                          activeAspectRatio === 'auto' && cardImgUrl
+                            ? 'absolute inset-x-0 bottom-0'
+                            : 'relative'
+                        } z-10 p-4`}
+                      >
                         {(mergedCard.captionBadge || '').trim() && (
                           <p id="admin-hero-card-preview-badge" className="text-xs font-bold">
                             {mergedCard.captionBadge}
@@ -297,21 +438,119 @@ export function HeroMediaAndBgEditor({
                 </div>
               )}
             </div>
-            <p className="text-[11px] text-slate-500">
-              Preview reflects both your Hero Section Background and Showcase Card settings together.
-            </p>
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300 space-y-0.5">
+              <p className="font-semibold text-slate-800 dark:text-slate-100">
+                Active Box: {activeSizeMeta.label}
+              </p>
+              <p className="text-slate-500 dark:text-slate-400">
+                Ratio: {activeAspectRatio === 'auto' ? 'Auto (Natural)' : activeAspectRatio.replace('/', ':')} ·{' '}
+                {activeAspectRatio === 'auto'
+                  ? 'Height matches uploaded image'
+                  : `Desktop Min Height: ${activeMinHeightPx} px`}
+              </p>
+            </div>
           </div>
 
           {/* Right: Controls */}
           <div className="lg:col-span-7 space-y-4 text-xs">
+            {/* Card Box Size & Dimensions Controls */}
+            <div className="p-3.5 rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-white dark:bg-slate-900 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-900 dark:text-white">
+                  Showcase Box Size &amp; Dimensions
+                </span>
+                <span className="text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                  {activeSizeMeta.hint}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Box Width / Hero Layout</label>
+                  <select
+                    value={activeCardSize}
+                    onChange={(e) =>
+                      setHeroCard((prev) => ({
+                        ...mergedCard,
+                        ...prev,
+                        cardSize: e.target.value as HeroShowcaseCardConfig['cardSize'],
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    {CARD_SIZE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Box Aspect Ratio</label>
+                  <select
+                    value={activeAspectRatio}
+                    onChange={(e) =>
+                      setHeroCard((prev) => ({
+                        ...mergedCard,
+                        ...prev,
+                        aspectRatio: e.target.value as HeroShowcaseCardConfig['aspectRatio'],
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    {ASPECT_RATIO_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="font-semibold">
+                    Desktop Minimum Box Height ({activeMinHeightPx} px)
+                  </label>
+                  {activeAspectRatio === 'auto' && cardImgUrl && (
+                    <span className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
+                      Auto ratio adapts height directly to image
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="range"
+                  min={260}
+                  max={760}
+                  step={20}
+                  value={activeMinHeightPx}
+                  onChange={(e) =>
+                    setHeroCard((prev) => ({
+                      ...mergedCard,
+                      ...prev,
+                      minHeightPx: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-[#1D4ED8]"
+                />
+                <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                  <span>260 px (Compact)</span>
+                  <span>440 px (Large)</span>
+                  <span>600 px (Tall)</span>
+                  <span>760 px (Extra Tall)</span>
+                </div>
+              </div>
+            </div>
+
             {/* Card Image Actions */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <label className="block font-semibold">
                   Card Image URL (Upload, Replace, or Remove)
                 </label>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  Size: 1200 × 900 px (4:3) · Min 800 × 600 px · Max 20 MB
+                <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                  {recommendedCardSizeLabel}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -773,8 +1012,8 @@ export function HeroMediaAndBgEditor({
           <div className="md:col-span-2 space-y-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <label className="block font-semibold">Hero Backdrop Image URL</label>
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Size: 1920 × 900 px (wide landscape) · Min 1280 × 600 px · Max 20 MB
+              <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                Recommended: 1920 × 1080 px (16:9 wide landscape) · Min 1280 × 720 px · Max 20 MB
               </span>
             </div>
             <div className="flex flex-wrap gap-2">

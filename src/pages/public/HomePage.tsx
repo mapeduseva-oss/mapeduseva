@@ -4,10 +4,8 @@ import {
   ArrowRight,
   Award,
   BookOpen,
-  Building2,
   CheckCircle2,
   Clock,
-  ExternalLink,
   GraduationCap,
   Laptop,
   Search,
@@ -19,6 +17,7 @@ import { PublicLayout } from '../../components/PublicLayout';
 import { CourseCard } from '../../components/CourseCard';
 import { BundleCard } from '../../components/BundleCard';
 import { TutorialCard } from '../../components/TutorialCard';
+import { PartnersMarquee } from '../../components/PartnersMarquee';
 import { SeoHead } from '../../components/SeoHead';
 import { sanitizeHexColor } from '../../components/DesignStyleInjector';
 import { getActiveSocialPlatforms } from '../../components/SocialLinksRow';
@@ -267,6 +266,45 @@ export function HomePage() {
     ...(settings.heroBackground || {}),
   };
 
+  const showHeroCard = heroCard.enabled !== false;
+  const heroCardImageUrl = typeof heroCard.imageUrl === 'string' ? heroCard.imageUrl.trim() : '';
+  const heroBgImageUrl = typeof heroBg.imageUrl === 'string' ? heroBg.imageUrl.trim() : '';
+  const heroCaptionVisible =
+    heroCard.showCaption !== false &&
+    Boolean((heroCard.captionBadge || '').trim() || (heroCard.captionTitle || '').trim());
+
+  const cardSize = heroCard.cardSize || 'large';
+  const cardAspectRatio = heroCard.aspectRatio || '4/3';
+  const cardMinHeightPx = Math.min(760, Math.max(260, Number(heroCard.minHeightPx ?? 440)));
+
+  const heroContainerMaxClass =
+    showHeroCard && (cardSize === 'large' || cardSize === 'xlarge' || cardSize === 'full')
+      ? 'max-w-[1440px]'
+      : 'max-w-7xl';
+
+  const heroTextColClass = !showHeroCard
+    ? 'lg:col-span-12 max-w-3xl'
+    : cardSize === 'full'
+    ? 'lg:col-span-12 max-w-4xl'
+    : cardSize === 'xlarge'
+    ? 'lg:col-span-5'
+    : cardSize === 'large'
+    ? 'lg:col-span-6'
+    : cardSize === 'compact'
+    ? 'lg:col-span-8'
+    : 'lg:col-span-7';
+
+  const heroCardColClass =
+    cardSize === 'full'
+      ? 'lg:col-span-12'
+      : cardSize === 'xlarge'
+      ? 'lg:col-span-7'
+      : cardSize === 'large'
+      ? 'lg:col-span-6'
+      : cardSize === 'compact'
+      ? 'lg:col-span-4'
+      : 'lg:col-span-5';
+
   const heroDynamicCss = useMemo(() => {
     const heroBgColor = sanitizeHexColor(heroBg.backgroundColor) || '#0B1120';
     const heroGradFrom = sanitizeHexColor(heroBg.gradientFrom) || '#0B1120';
@@ -288,6 +326,18 @@ export function HomePage() {
     const cardOverlayColor = sanitizeHexColor(heroCard.overlayColor) || '#0B1120';
     const badgeColor = sanitizeHexColor(heroCard.captionBadgeColor) || '#FCD34D';
     const captionColor = sanitizeHexColor(heroCard.captionTextColor) || '#FFFFFF';
+
+    const ratioCssMap: Record<string, string> = {
+      '4/3': '4 / 3',
+      '3/2': '3 / 2',
+      '16/10': '16 / 10',
+      '16/9': '16 / 9',
+      '1/1': '1 / 1',
+    };
+    const fixedRatioCss =
+      cardAspectRatio === 'auto' && heroCardImageUrl
+        ? null
+        : ratioCssMap[cardAspectRatio] || '4 / 3';
 
     return `
       #hero-banner-section {
@@ -311,6 +361,12 @@ export function HomePage() {
             : cardBgColor
         };
         ${cardBorderColor ? `border-color: ${cardBorderColor}40;` : 'border-color: transparent;'}
+        ${fixedRatioCss ? `aspect-ratio: ${fixedRatioCss};` : ''}
+      }
+      ${
+        fixedRatioCss
+          ? `@media (min-width: 1024px) { #hero-showcase-card { min-height: ${cardMinHeightPx}px; } }`
+          : ''
       }
       #hero-showcase-card-overlay {
         background: linear-gradient(to top, ${cardOverlayColor}f2 0%, ${cardOverlayColor}85 52%, transparent 100%);
@@ -322,12 +378,7 @@ export function HomePage() {
         color: ${captionColor};
       }
     `;
-  }, [heroBg, heroCard]);
-
-  const showHeroCard = heroCard.enabled !== false;
-  const heroCardImageUrl = typeof heroCard.imageUrl === 'string' ? heroCard.imageUrl.trim() : '';
-  const heroBgImageUrl = typeof heroBg.imageUrl === 'string' ? heroBg.imageUrl.trim() : '';
-  const heroCaptionVisible = heroCard.showCaption !== false && Boolean((heroCard.captionBadge || '').trim() || (heroCard.captionTitle || '').trim());
+  }, [cardAspectRatio, cardMinHeightPx, heroBg, heroCard, heroCardImageUrl]);
 
   return (
     <PublicLayout>
@@ -375,13 +426,9 @@ export function HomePage() {
           </>
         )}
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-14 lg:pt-16 lg:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div
-              className={`${
-                showHeroCard ? 'lg:col-span-7' : 'lg:col-span-12 max-w-3xl'
-              } flex flex-col justify-center space-y-6`}
-            >
+        <div className={`relative ${heroContainerMaxClass} mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-14 lg:pt-16 lg:pb-20`}>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div className={`${heroTextColClass} flex flex-col justify-center space-y-6`}>
               <p
                 data-design-section="heroEyebrow"
                 data-design-eyebrow="true"
@@ -438,19 +485,25 @@ export function HomePage() {
             </div>
 
             {showHeroCard && (
-              <div className="lg:col-span-5">
+              <div className={heroCardColClass}>
                 <div
                   id="hero-showcase-card"
-                  className="relative rounded-2xl overflow-hidden border shadow-2xl aspect-[4/3] flex flex-col justify-end"
+                  className="relative rounded-2xl overflow-hidden border shadow-2xl flex flex-col justify-end w-full"
                 >
                   {heroCardImageUrl && (
                     <img
                       src={heroCardImageUrl}
                       alt={heroCard.imageAlt || "Learners studying at Professional's Academy"}
                       referrerPolicy="no-referrer"
-                      className={`absolute inset-0 w-full h-full ${
-                        heroCard.imageFit === 'contain' ? 'object-contain p-3' : 'object-cover'
-                      }`}
+                      className={
+                        cardAspectRatio === 'auto'
+                          ? `relative w-full h-auto block ${
+                              heroCard.imageFit === 'contain' ? 'object-contain p-3' : 'object-cover'
+                            }`
+                          : `absolute inset-0 w-full h-full ${
+                              heroCard.imageFit === 'contain' ? 'object-contain p-3' : 'object-cover'
+                            }`
+                      }
                     />
                   )}
                   {heroCard.overlayEnabled !== false && heroCardImageUrl && (
@@ -461,7 +514,13 @@ export function HomePage() {
                     />
                   )}
                   {heroCaptionVisible && (
-                    <div className="relative z-10 p-6">
+                    <div
+                      className={`${
+                        cardAspectRatio === 'auto' && heroCardImageUrl
+                          ? 'absolute inset-x-0 bottom-0'
+                          : 'relative'
+                      } z-10 p-6`}
+                    >
                       {(heroCard.captionBadge || '').trim() && (
                         <p id="hero-showcase-card-badge" className="text-sm font-bold">
                           {heroCard.captionBadge}
@@ -831,55 +890,7 @@ export function HomePage() {
               Academic institutions, training allies &amp; partner organizations
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {(settings.partners || []).map((partner) => {
-              const hasValidWebsite =
-                typeof partner.website === 'string' && /^https?:\/\//i.test(partner.website.trim());
-              return (
-                <div
-                  key={partner.id}
-                  className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-start gap-3.5 hover:border-[#1D4ED8]/50 transition-colors"
-                >
-                  {partner.logoUrl ? (
-                    <img
-                      src={partner.logoUrl}
-                      alt={partner.name}
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                      className="w-12 h-12 rounded-xl object-contain border border-slate-200 dark:border-slate-700 bg-white p-1.5 shrink-0"
-                    />
-                  ) : (
-                    <div className="w-12 h-12 rounded-xl bg-[#0B1F3A]/5 dark:bg-slate-800 text-[#0B1F3A] dark:text-amber-300 flex items-center justify-center shrink-0">
-                      <Building2 className="w-5 h-5" />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-white leading-snug">
-                      {partner.name}
-                    </h3>
-                    {partner.role && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        {partner.role}
-                      </p>
-                    )}
-                    {hasValidWebsite && (
-                      <a
-                        href={partner.website!.trim()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline"
-                      >
-                        Visit Website
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <PartnersMarquee partners={settings.partners || []} />
         </section>
       )}
 

@@ -6,7 +6,6 @@ import {
   Building2,
   CheckCircle2,
   Clock,
-  ExternalLink,
   GraduationCap,
   Laptop,
   Mail,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { BrandLockup } from '../../components/BrandLockup';
+import { PartnersMarquee } from '../../components/PartnersMarquee';
 import { SeoHead } from '../../components/SeoHead';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
@@ -284,56 +284,7 @@ export function AboutPage() {
                 Our Partners
               </h2>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {(settings.partners || []).map((partner) => {
-                const hasValidWebsite =
-                  typeof partner.website === 'string' &&
-                  /^https?:\/\//i.test(partner.website.trim());
-                return (
-                  <div
-                    key={partner.id}
-                    className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-start gap-3.5"
-                  >
-                    {partner.logoUrl ? (
-                      <img
-                        src={partner.logoUrl}
-                        alt={partner.name}
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                        className="w-12 h-12 rounded-xl object-contain border border-slate-200 dark:border-slate-700 bg-white p-1.5 shrink-0"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-xl bg-[#0B1F3A]/5 dark:bg-slate-800 text-[#0B1F3A] dark:text-amber-300 flex items-center justify-center shrink-0">
-                        <Building2 className="w-5 h-5" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <h3 className="text-sm font-bold text-[#0B1F3A] dark:text-white leading-snug">
-                        {partner.name}
-                      </h3>
-                      {partner.role && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {partner.role}
-                        </p>
-                      )}
-                      {hasValidWebsite && (
-                        <a
-                          href={partner.website!.trim()}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline"
-                        >
-                          Visit Website
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <PartnersMarquee partners={settings.partners || []} />
           </section>
         )}
 

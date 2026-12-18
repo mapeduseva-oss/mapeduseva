@@ -179,6 +179,9 @@ export const DEFAULT_WEBSITE_SETTINGS: Omit<WebsiteSettings, 'updatedAt'> = {
   heroBadge: 'Academic & Career Learning Platform',
   heroCard: {
     enabled: true,
+    cardSize: 'large',
+    aspectRatio: '4/3',
+    minHeightPx: 440,
     imageUrl: GENERATED_ASSETS.hero,
     imageAlt: "Learners studying at Professional's Academy",
     imageFit: 'cover',

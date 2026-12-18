@@ -7,7 +7,7 @@ import type { PartnerItem } from '../../types/academy';
 export function PartnersEditor({
   partners,
   onChange,
-  subtitle = 'Add partner names, upload partner logos, categories, and website links displayed on the Homepage and About Us page.',
+  subtitle = 'Add partner names, upload partner logos, categories, and website links displayed in the continuously scrolling Our Partners showcase on the Homepage and About Us page.',
 }: {
   partners: PartnerItem[];
   onChange: (next: PartnerItem[]) => void;

@@ -771,6 +771,9 @@ export interface NeedAssistanceCardConfig {
 
 export interface HeroShowcaseCardConfig {
   enabled?: boolean;
+  cardSize?: 'compact' | 'standard' | 'large' | 'xlarge' | 'full';
+  aspectRatio?: 'auto' | '4/3' | '3/2' | '16/10' | '16/9' | '1/1';
+  minHeightPx?: number;
   imageUrl?: string;
   imageAlt?: string;
   imageFit?: 'cover' | 'contain';
