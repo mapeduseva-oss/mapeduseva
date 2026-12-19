@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlignCenter,
   AlignJustify,
@@ -84,7 +84,7 @@ const TEXT_TRANSFORM_OPTIONS: Array<{
 const SAMPLE_NUMBERS = [1000, 10000, 100000, 1000000, 24999];
 
 export function AdminDesignStudioPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, isSuperAdmin } = useAuth();
   const {
     settings,
     refreshSettings,
@@ -306,6 +306,14 @@ export function AdminDesignStudioPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isSuperAdmin && (
+              <Link
+                to="/admin/design/showcase"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-amber-400/70 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-950/50 transition-colors whitespace-nowrap shrink-0"
+              >
+                Showcase &amp; Image Manager
+              </Link>
+            )}
             <button
               type="button"
               onClick={handlePreviewOnLiveSite}

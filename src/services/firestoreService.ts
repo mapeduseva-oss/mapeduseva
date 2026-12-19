@@ -111,6 +111,25 @@ export async function saveWebsiteSettings(settings: Partial<WebsiteSettings>): P
       }
     }
 
+    if (payload.showcaseConfig && typeof payload.showcaseConfig === 'object') {
+      const stripUndefined = (value: unknown): unknown => {
+        if (Array.isArray(value)) {
+          return value.map((item) => stripUndefined(item)).filter((item) => item !== undefined);
+        }
+        if (value && typeof value === 'object') {
+          const out: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+            if (v !== undefined) {
+              out[k] = stripUndefined(v);
+            }
+          }
+          return out;
+        }
+        return value;
+      };
+      payload.showcaseConfig = stripUndefined(payload.showcaseConfig);
+    }
+
     if (typeof payload.siteName === 'string') {
       const t = payload.siteName.trim().slice(0, 120);
       payload.siteName = t.length >= 2 ? t : "Professional's Academy";

@@ -4,6 +4,7 @@ import { Check, Eye, RotateCcw, Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { saveWebsiteSettings, writeAuditLog } from '../services/firestoreService';
+import { buildShowcaseCss, syncHeroFieldsFromShowcase } from '../utils/showcaseUtils';
 import type { SectionDesignStyle, WebsiteSegmentKey } from '../types/academy';
 
 export const ALLOWED_DESIGN_FONTS = [
@@ -245,13 +246,15 @@ export function DesignStyleInjector() {
   const {
     settings,
     effectiveDesignSettings,
+    effectiveShowcaseConfig,
     previewDesign,
     previewNumberFormatting,
+    previewShowcase,
     isPreviewMode,
     clearPreview,
     refreshSettings,
   } = useSettings();
-  const { firebaseUser, isAdmin } = useAuth();
+  const { firebaseUser, isAdmin, isSuperAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [publishing, setPublishing] = useState(false);
@@ -291,24 +294,43 @@ export function DesignStyleInjector() {
       if (css) chunks.push(css);
     }
 
+    const showcaseCss = buildShowcaseCss(effectiveShowcaseConfig);
+    if (showcaseCss) chunks.push(showcaseCss);
+
     return chunks.join('\n');
-  }, [effectiveDesignSettings]);
+  }, [effectiveDesignSettings, effectiveShowcaseConfig]);
 
   const handlePublishFromBanner = async () => {
     if (!isAdmin || !firebaseUser) return;
     setPublishing(true);
     try {
-      await saveWebsiteSettings({
+      const nowIso = new Date().toISOString();
+      const payload: Record<string, any> = {
         designSettings: previewDesign ?? settings.designSettings,
         numberFormatting: previewNumberFormatting ?? settings.numberFormatting,
-      });
+      };
+      if (previewShowcase && isSuperAdmin) {
+        const heroSection = previewShowcase.sections.hero_showcase;
+        const syncedHero = heroSection
+          ? syncHeroFieldsFromShowcase(heroSection, settings.heroCard, settings.heroBackground)
+          : null;
+        payload.showcaseConfig = {
+          sections: previewShowcase.sections,
+          lastPublishedAt: nowIso,
+        };
+        if (syncedHero) {
+          payload.heroCard = syncedHero.heroCard;
+          payload.heroBackground = syncedHero.heroBackground;
+        }
+      }
+      await saveWebsiteSettings(payload);
       await writeAuditLog({
         adminId: firebaseUser.uid,
         adminEmail: firebaseUser.email || '',
         action: 'PUBLISH_DESIGN_FROM_PREVIEW',
         resourceType: 'websiteSettings',
         resourceId: 'main',
-        details: 'Published live preview design & number formatting settings',
+        details: 'Published live preview design, showcase & number formatting settings',
       });
       clearPreview();
       await refreshSettings();
@@ -342,11 +364,11 @@ export function DesignStyleInjector() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => navigate('/admin/design')}
+              onClick={() => navigate(previewShowcase ? '/admin/design/showcase' : '/admin/design')}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20"
             >
               <Eye className="w-3.5 h-3.5" />
-              Design Studio
+              {previewShowcase ? 'Showcase Manager' : 'Design Studio'}
             </button>
             {isAdmin && (
               <button

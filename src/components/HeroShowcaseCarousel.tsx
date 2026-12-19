@@ -266,6 +266,8 @@ export function HeroShowcaseCarousel({
                               ? compactPreview
                                 ? 'object-contain p-2'
                                 : 'object-contain p-3'
+                              : heroCard.imageFit === 'auto'
+                              ? 'object-scale-down'
                               : 'object-cover'
                           }`
                         : `absolute inset-0 w-full h-full ${
@@ -273,6 +275,8 @@ export function HeroShowcaseCarousel({
                               ? compactPreview
                                 ? 'object-contain p-2'
                                 : 'object-contain p-3'
+                              : heroCard.imageFit === 'auto'
+                              ? 'object-scale-down'
                               : 'object-cover'
                           }`
                     }
@@ -343,6 +347,8 @@ export function HeroShowcaseCarousel({
                               ? compactPreview
                                 ? 'object-contain p-2'
                                 : 'object-contain p-3'
+                              : heroCard.imageFit === 'auto'
+                              ? 'object-scale-down'
                               : 'object-cover'
                           }`
                         : `absolute inset-0 w-full h-full ${
@@ -350,6 +356,8 @@ export function HeroShowcaseCarousel({
                               ? compactPreview
                                 ? 'object-contain p-2'
                                 : 'object-contain p-3'
+                              : heroCard.imageFit === 'auto'
+                              ? 'object-scale-down'
                               : 'object-cover'
                           }`
                     }

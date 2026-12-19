@@ -108,6 +108,7 @@ import {
   AdminTutorialsPage,
 } from './pages/admin/AdminTutorialsAndFeesPages';
 import { AdminDesignStudioPage } from './pages/admin/AdminDesignStudioPage';
+import { AdminShowcaseManagerPage } from './pages/admin/AdminShowcaseManagerPage';
 import { AdminCourseDatesPage } from './pages/admin/AdminCourseDatesPage';
 
 // Instructor Portal Pages
@@ -560,6 +561,14 @@ export default function App() {
                     element={
                       <ProtectedAdminRoute allowedRoles={['super_admin', 'admin']}>
                         <AdminDesignStudioPage />
+                      </ProtectedAdminRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/design/showcase"
+                    element={
+                      <ProtectedAdminRoute allowedRoles={['super_admin']}>
+                        <AdminShowcaseManagerPage />
                       </ProtectedAdminRoute>
                     }
                   />

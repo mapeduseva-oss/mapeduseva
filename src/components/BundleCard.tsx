@@ -47,9 +47,13 @@ export const BundleCard: React.FC<BundleCardProps> = ({
   };
 
   return (
-    <article className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-[#1D4ED8]/50 hover:shadow-lg">
+    <article
+      data-showcase-card="bundles"
+      className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-[#1D4ED8]/50 hover:shadow-lg"
+    >
       <Link
         to={`/bundles/${bundle.slug}`}
+        data-showcase-media="bundles"
         className="block aspect-[4/3] w-full overflow-hidden bg-slate-100 dark:bg-slate-800 relative"
       >
         {bundle.thumbnail && !imgError ? (

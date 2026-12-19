@@ -852,6 +852,7 @@ export type WebsiteSegmentKey =
   | 'partners'
   | 'testimonials'
   | 'cta'
+  | 'promo'
   | 'about'
   | 'footer';
 
@@ -934,7 +935,7 @@ export interface HeroShowcaseCardConfig {
   minHeightPx?: number;
   imageUrl?: string;
   imageAlt?: string;
-  imageFit?: 'cover' | 'contain';
+  imageFit?: ImageFitMode;
   backgroundType?: 'solid' | 'gradient';
   backgroundColor?: string;
   gradientFrom?: string;
@@ -953,6 +954,123 @@ export interface HeroShowcaseCardConfig {
   slideIntervalSec?: number;
   transitionStyle?: 'slide' | 'fade';
   showControls?: boolean;
+}
+
+export type ImageFitMode = 'cover' | 'contain' | 'auto';
+
+export type ShowcaseAspectRatio =
+  | 'auto'
+  | '16/9'
+  | '16/10'
+  | '3/2'
+  | '4/3'
+  | '8/3'
+  | '1/1'
+  | '3/4'
+  | '9/16';
+
+export type ShowcaseImageFormat = 'jpg' | 'jpeg' | 'png' | 'webp';
+
+export interface ShowcaseResponsiveOverrides {
+  widthPx?: number;
+  heightPx?: number;
+  minWidthPx?: number;
+  maxWidthPx?: number;
+  minHeightPx?: number;
+  maxHeightPx?: number;
+  paddingX?: number;
+  paddingY?: number;
+  marginTop?: number;
+  marginBottom?: number;
+  aspectRatio?: ShowcaseAspectRatio;
+  cardsPerRow?: number;
+  gapPx?: number;
+}
+
+export interface ShowcaseCardItem {
+  id: string;
+  sectionId: string;
+  name: string;
+  enabled: boolean;
+  order: number;
+  imageUrl: string;
+  imageAlt?: string;
+  captionBadge?: string;
+  captionTitle?: string;
+  description?: string;
+  linkUrl?: string;
+  objectPosition?: string;
+  imageFit?: ImageFitMode;
+  cropZoom?: number;
+  focalX?: number;
+  focalY?: number;
+  cardWidthPx?: number;
+  cardHeightPx?: number;
+  aspectRatio?: ShowcaseAspectRatio;
+  borderRadiusPx?: number;
+  backgroundColor?: string;
+  detectedWidth?: number;
+  detectedHeight?: number;
+  detectedBytes?: number;
+  detectedFormat?: string;
+}
+
+export interface ShowcaseSectionConfig {
+  id: string;
+  name: string;
+  description?: string;
+  segmentKey: WebsiteSegmentKey;
+  enabled: boolean;
+  responsiveAutoSize: boolean;
+  cardWidthPx: number;
+  cardHeightPx: number;
+  minWidthPx?: number;
+  maxWidthPx?: number;
+  minHeightPx?: number;
+  maxHeightPx?: number;
+  aspectRatio: ShowcaseAspectRatio;
+  paddingX: number;
+  paddingY: number;
+  marginTop: number;
+  marginBottom: number;
+  borderRadiusPx: number;
+  borderWidthPx: number;
+  borderColor: string;
+  borderStyle: 'none' | 'solid' | 'dashed';
+  backgroundType: 'none' | 'solid' | 'gradient' | 'image';
+  backgroundColor: string;
+  gradientFrom: string;
+  gradientTo: string;
+  gradientDirection: 'to-br' | 'to-r' | 'to-b' | 'to-tr';
+  backgroundImageUrl?: string;
+  backgroundOpacity: number;
+  overlayOpacity: number;
+  imagePosition: string;
+  imageFit: ImageFitMode;
+  cardsPerRowDesktop: number;
+  cardsPerRowTablet: number;
+  cardsPerRowMobile: number;
+  gapPx: number;
+  desktop?: ShowcaseResponsiveOverrides;
+  tablet?: ShowcaseResponsiveOverrides;
+  mobile?: ShowcaseResponsiveOverrides;
+  maxUploadSizeMb: number;
+  allowedFormats: ShowcaseImageFormat[];
+  /** Editable banner copy for promotional/CTA sections */
+  eyebrowText?: string;
+  headingText?: string;
+  subtitleText?: string;
+  ctaText?: string;
+  ctaLink?: string;
+  cards: ShowcaseCardItem[];
+  updatedAt?: string;
+}
+
+export interface ShowcaseManagerConfig {
+  sections: Record<string, ShowcaseSectionConfig>;
+  draftSections?: Record<string, ShowcaseSectionConfig>;
+  lastPublishedAt?: string;
+  lastDraftAt?: string;
 }
 
 export interface HeroBackgroundConfig {
@@ -1074,6 +1192,7 @@ export interface WebsiteSettings {
   };
   numberFormatting?: NumberFormattingConfig;
   designSettings?: WebsiteDesignSettings;
+  showcaseConfig?: ShowcaseManagerConfig;
   maintenanceMode: boolean;
   updatedAt: any;
 }

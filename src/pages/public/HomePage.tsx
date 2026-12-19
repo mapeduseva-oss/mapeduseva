@@ -26,6 +26,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { formatStatDisplayValue, resolvePublicStatItems } from '../../utils/publicStats';
+import { isSafeCssColor, isSafeImageUrl, syncHeroFieldsFromShowcase } from '../../utils/showcaseUtils';
 import {
   BRAND_LOGO_PATH,
   BRAND_PARENT_UNIT,
@@ -113,7 +114,7 @@ function LearnerAvatar({ name, photoUrl }: { name: string; photoUrl?: string }) 
 export function HomePage() {
   const { firebaseUser, isAdmin } = useAuth();
   const { openAuthModal } = useAuthModal();
-  const { settings } = useSettings();
+  const { settings, effectiveShowcaseConfig, previewShowcase } = useSettings();
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -258,13 +259,28 @@ export function HomePage() {
     (s) => s.safeUrl
   );
 
+  const heroShowcaseSection = effectiveShowcaseConfig.sections.hero_showcase;
+  const promoCtaSection = effectiveShowcaseConfig.sections.promo_cta;
+  const customPromoSection = effectiveShowcaseConfig.sections.custom_promo;
+
+  const syncedPreviewHero = useMemo(() => {
+    if (!previewShowcase || !heroShowcaseSection) return null;
+    return syncHeroFieldsFromShowcase(
+      heroShowcaseSection,
+      settings.heroCard,
+      settings.heroBackground
+    );
+  }, [previewShowcase, heroShowcaseSection, settings.heroCard, settings.heroBackground]);
+
   const heroCard = {
     ...DEFAULT_WEBSITE_SETTINGS.heroCard!,
     ...(settings.heroCard || {}),
+    ...(syncedPreviewHero ? syncedPreviewHero.heroCard : {}),
   };
   const heroBg = {
     ...DEFAULT_WEBSITE_SETTINGS.heroBackground!,
     ...(settings.heroBackground || {}),
+    ...(syncedPreviewHero ? syncedPreviewHero.heroBackground : {}),
   };
 
   const showHeroCard = heroCard.enabled !== false;
@@ -523,7 +539,7 @@ export function HomePage() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div data-showcase-grid="courses" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {displayCourses.map((course) => (
               <CourseCard
                 key={course.courseId}
@@ -568,7 +584,7 @@ export function HomePage() {
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div data-showcase-grid="bundles" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {bundles.slice(0, 3).map((b) => (
               <BundleCard
                 key={b.bundleId}
@@ -577,6 +593,102 @@ export function HomePage() {
                 enrolled={b.courseIds.length > 0 && b.courseIds.every((id) => enrolledIds.has(id))}
               />
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* Optional Admin-Managed Highlighted Promotional Banner */}
+      {customPromoSection?.enabled && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+          <div
+            data-design-section="promo"
+            className="relative overflow-hidden rounded-2xl bg-[#0B1F3A] text-white"
+            style={{
+              backgroundColor: isSafeCssColor(customPromoSection.backgroundColor) || '#0B1F3A',
+            }}
+          >
+            {customPromoSection.backgroundType === 'image' &&
+              isSafeImageUrl(customPromoSection.backgroundImageUrl) && (
+                <>
+                  <img
+                    src={customPromoSection.backgroundImageUrl}
+                    alt=""
+                    aria-hidden="true"
+                    data-design-backdrop="true"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+                    style={{
+                      opacity: Math.max(0, Math.min(100, customPromoSection.backgroundOpacity)) / 100,
+                      objectPosition: customPromoSection.imagePosition,
+                    }}
+                  />
+                  <div
+                    data-design-backdrop="true"
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      backgroundColor: isSafeCssColor(customPromoSection.backgroundColor) || '#0B1F3A',
+                      opacity: Math.max(0, Math.min(100, customPromoSection.overlayOpacity)) / 100,
+                    }}
+                  />
+                </>
+              )}
+            <div className="relative z-10 text-center max-w-3xl mx-auto space-y-4 px-4 py-8">
+              {customPromoSection.eyebrowText && (
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                  {customPromoSection.eyebrowText}
+                </p>
+              )}
+              <h2 className="text-2xl sm:text-3xl font-extrabold font-display tracking-tight">
+                {customPromoSection.headingText || customPromoSection.name}
+              </h2>
+              {customPromoSection.subtitleText && (
+                <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                  {customPromoSection.subtitleText}
+                </p>
+              )}
+              {customPromoSection.ctaText && (
+                <div className="pt-1">
+                  <Link
+                    to={customPromoSection.ctaLink || '/courses'}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold bg-amber-400 text-[#0B1120] hover:bg-amber-300 transition-colors"
+                  >
+                    {customPromoSection.ctaText}
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              )}
+            </div>
+            {(customPromoSection.cards || []).filter((c) => c.enabled !== false && c.imageUrl).length > 0 && (
+              <div
+                className="relative z-10 mt-6 grid gap-4"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.max(1, customPromoSection.cardsPerRowDesktop || 3)}, minmax(0, 1fr))`,
+                }}
+              >
+                {customPromoSection.cards
+                  .filter((c) => c.enabled !== false && c.imageUrl)
+                  .map((card) => (
+                    <div
+                      key={card.id}
+                      className="rounded-xl overflow-hidden border border-white/15 bg-white/5"
+                    >
+                      <img
+                        src={card.imageUrl}
+                        alt={card.imageAlt || card.name}
+                        referrerPolicy="no-referrer"
+                        className={`w-full aspect-[16/9] ${
+                          (card.imageFit || customPromoSection.imageFit) === 'contain'
+                            ? 'object-contain p-2'
+                            : (card.imageFit || customPromoSection.imageFit) === 'auto'
+                            ? 'object-scale-down'
+                            : 'object-cover'
+                        }`}
+                        style={{ objectPosition: card.objectPosition || customPromoSection.imagePosition }}
+                      />
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -675,7 +787,7 @@ export function HomePage() {
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div data-showcase-grid="tutorials" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {filteredTutorials.map((tut) => (
                 <TutorialCard key={tut.tutorialId} tutorial={tut} />
               ))}
@@ -709,10 +821,11 @@ export function HomePage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div data-showcase-grid="why_choose" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {(settings.whyChooseCards || []).map((card) => (
                 <div
                   key={card.id}
+                  data-showcase-card="why_choose"
                   className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 p-7 text-center space-y-3.5"
                 >
                   <div className="flex items-center justify-center">
@@ -818,12 +931,13 @@ export function HomePage() {
                 : "Verified learner outcomes from Professional's Academy cohorts."}
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div data-showcase-grid="testimonials" className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {settings.testimonials.map((t) => {
               const subtitle = [t.role, t.organization].filter(Boolean).join(' · ');
               return (
                 <blockquote
                   key={t.id}
+                  data-showcase-card="testimonials"
                   className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-5 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
                 >
                   <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
@@ -854,41 +968,74 @@ export function HomePage() {
         </section>
       )}
 
-      {/* Ready to Start Learning CTA Banner — Reference-matched */}
-      <section
-        data-design-section="cta"
-        className="relative bg-[#0B1120] text-white py-16 lg:py-20 overflow-hidden border-t border-slate-800"
-      >
-        <img
-          src={GENERATED_ASSETS.hero}
-          alt=""
-          aria-hidden="true"
-          data-design-backdrop="true"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
-        />
-        <div
-          data-design-backdrop="true"
-          className="absolute inset-0 bg-[#0B1120]/75 pointer-events-none"
-        />
-        <div className="relative max-w-3xl mx-auto px-4 text-center space-y-5">
-          <h2 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight">
-            Ready to Start Learning?
-          </h2>
-          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            Join learners advancing their academic and professional goals with {settings.siteName}.
-          </p>
-          <div className="pt-1">
-            <Link
-              to="/courses"
-              className="inline-flex items-center gap-2 px-7 py-3 rounded-xl text-sm font-bold bg-amber-400 text-[#0B1120] hover:bg-amber-300 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200"
-            >
-              Get Started
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* Ready to Start Learning CTA Banner — Customizable via Showcase & Image Manager */}
+      {(() => {
+        const ctaBgImg =
+          isSafeImageUrl(promoCtaSection?.backgroundImageUrl) || GENERATED_ASSETS.hero;
+        const showCtaBgImg = promoCtaSection?.backgroundType !== 'solid' && promoCtaSection?.backgroundType !== 'gradient';
+        const ctaImgOpacity =
+          Math.max(0, Math.min(100, promoCtaSection?.backgroundOpacity ?? 20)) / 100;
+        const ctaOverlayOpacity =
+          Math.max(0, Math.min(100, promoCtaSection?.overlayOpacity ?? 75)) / 100;
+        const ctaHeading = promoCtaSection?.headingText?.trim() || 'Ready to Start Learning?';
+        const ctaSubtitle =
+          promoCtaSection?.subtitleText?.trim() ||
+          `Join learners advancing their academic and professional goals with ${settings.siteName}.`;
+        const ctaBtnText = promoCtaSection?.ctaText?.trim() || 'Get Started';
+        const ctaBtnLink = promoCtaSection?.ctaLink?.trim() || '/courses';
+        return (
+          <section
+            data-design-section="cta"
+            className="relative bg-[#0B1120] text-white py-16 lg:py-20 overflow-hidden border-t border-slate-800"
+          >
+            {showCtaBgImg && (
+              <>
+                <img
+                  src={ctaBgImg}
+                  alt=""
+                  aria-hidden="true"
+                  data-design-backdrop="true"
+                  referrerPolicy="no-referrer"
+                  className={`absolute inset-0 w-full h-full pointer-events-none select-none ${
+                    promoCtaSection?.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+                  }`}
+                  style={{
+                    opacity: ctaImgOpacity,
+                    objectPosition: promoCtaSection?.imagePosition || 'center center',
+                  }}
+                />
+                <div
+                  data-design-backdrop="true"
+                  className="absolute inset-0 bg-[#0B1120] pointer-events-none"
+                  style={{ opacity: ctaOverlayOpacity }}
+                />
+              </>
+            )}
+            <div className="relative max-w-3xl mx-auto px-4 text-center space-y-5">
+              {promoCtaSection?.eyebrowText && (
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                  {promoCtaSection.eyebrowText}
+                </p>
+              )}
+              <h2 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight">
+                {ctaHeading}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+                {ctaSubtitle}
+              </p>
+              <div className="pt-1">
+                <Link
+                  to={ctaBtnLink}
+                  className="inline-flex items-center gap-2 px-7 py-3 rounded-xl text-sm font-bold bg-amber-400 text-[#0B1120] hover:bg-amber-300 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200"
+                >
+                  {ctaBtnText}
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
     </PublicLayout>
   );
 }

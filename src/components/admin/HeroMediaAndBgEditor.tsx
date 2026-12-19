@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -7,6 +7,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Ruler,
   Sparkles,
   Trash2,
   Upload,
@@ -187,6 +188,103 @@ function getHeroCardRecommendedSizeInfo(
   return `Recommended: ${sizeMeta.recWidth} × ${recHeight} px (${aspectRatio.replace('/', ':')}) · Min ${sizeMeta.minWidth} × ${minHeight} px · Max 20 MB`;
 }
 
+type MeasuredImageSize =
+  | { width: number; height: number }
+  | 'loading'
+  | 'error';
+
+const COMMON_RATIOS: Array<{ label: string; value: number }> = [
+  { label: '1:1', value: 1 },
+  { label: '4:3', value: 4 / 3 },
+  { label: '3:2', value: 3 / 2 },
+  { label: '16:10', value: 16 / 10 },
+  { label: '16:9', value: 16 / 9 },
+  { label: '2:1', value: 2 },
+  { label: '21:9', value: 21 / 9 },
+  { label: '3:4', value: 3 / 4 },
+  { label: '2:3', value: 2 / 3 },
+  { label: '9:16', value: 9 / 16 },
+];
+
+function formatAspectRatioLabel(width: number, height: number): string {
+  if (!width || !height) return '—';
+  const ratio = width / height;
+  for (const item of COMMON_RATIOS) {
+    if (Math.abs(ratio - item.value) / item.value <= 0.035) {
+      return item.label;
+    }
+  }
+  return `${ratio.toFixed(2)}:1`;
+}
+
+function estimateDataUrlBytes(url: string): number | null {
+  if (!url.startsWith('data:')) return null;
+  const commaIdx = url.indexOf(',');
+  if (commaIdx === -1) return null;
+  const meta = url.slice(0, commaIdx);
+  const payload = url.slice(commaIdx + 1);
+  if (meta.includes(';base64')) {
+    const cleaned = payload.replace(/\s/g, '');
+    const padding = cleaned.endsWith('==') ? 2 : cleaned.endsWith('=') ? 1 : 0;
+    return Math.max(0, Math.floor((cleaned.length * 3) / 4) - padding);
+  }
+  return payload.length;
+}
+
+function formatBytesCompact(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getSourceSizeLabel(url: string): string {
+  if (!url) return '—';
+  const dataBytes = estimateDataUrlBytes(url);
+  if (dataBytes !== null) return `${formatBytesCompact(dataBytes)} (embedded)`;
+  if (url.startsWith('/')) return 'Local asset';
+  if (/^https?:\/\//i.test(url)) return 'External URL';
+  return 'Image URL';
+}
+
+function getCardFitStatus(
+  url: string,
+  measured: MeasuredImageSize | undefined,
+  sizeMeta: (typeof CARD_SIZE_OPTIONS)[number],
+  ratioMeta: (typeof ASPECT_RATIO_OPTIONS)[number],
+  aspectRatioValue: NonNullable<HeroShowcaseCardConfig['aspectRatio']>
+): { label: string; className: string } {
+  if (!url) {
+    return { label: 'No image', className: 'text-slate-500 dark:text-slate-400' };
+  }
+  if (!measured || measured === 'loading') {
+    return { label: 'Measuring...', className: 'text-slate-500 dark:text-slate-400' };
+  }
+  if (measured === 'error') {
+    return { label: 'Unable to read', className: 'text-rose-600 dark:text-rose-400' };
+  }
+  if (measured.width < sizeMeta.minWidth) {
+    return {
+      label: `Low res (< ${sizeMeta.minWidth}px wide)`,
+      className: 'text-amber-700 dark:text-amber-400',
+    };
+  }
+  if (aspectRatioValue !== 'auto') {
+    const targetRatio = 1 / ratioMeta.heightFactor;
+    const actualRatio = measured.width / measured.height;
+    const diff = Math.abs(actualRatio - targetRatio) / targetRatio;
+    if (diff > 0.18) {
+      return {
+        label: 'Ratio mismatch (may crop)',
+        className: 'text-amber-700 dark:text-amber-400',
+      };
+    }
+  }
+  return {
+    label: 'Good match',
+    className: 'text-emerald-700 dark:text-emerald-400',
+  };
+}
+
 export function HeroMediaAndBgEditor({
   heroCard,
   setHeroCard,
@@ -197,6 +295,7 @@ export function HeroMediaAndBgEditor({
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [previewSlideInfo, setPreviewSlideInfo] = useState({ index: 0, total: 1 });
+  const [measuredSizes, setMeasuredSizes] = useState<Record<string, MeasuredImageSize>>({});
 
   const mergedCard: HeroShowcaseCardConfig = {
     ...DEFAULT_WEBSITE_SETTINGS.heroCard!,
@@ -291,10 +390,106 @@ export function HeroMediaAndBgEditor({
 
   const activeSizeMeta =
     CARD_SIZE_OPTIONS.find((opt) => opt.value === activeCardSize) || CARD_SIZE_OPTIONS[2];
+  const activeRatioMeta =
+    ASPECT_RATIO_OPTIONS.find((opt) => opt.value === activeAspectRatio) ||
+    ASPECT_RATIO_OPTIONS[1];
   const recommendedCardSizeLabel = getHeroCardRecommendedSizeInfo(
     activeCardSize,
     activeAspectRatio
   );
+  const targetBoxDimLabel =
+    activeAspectRatio === 'auto'
+      ? `${activeSizeMeta.recWidth} px wide (Auto)`
+      : `${activeSizeMeta.recWidth} × ${Math.round(
+          activeSizeMeta.recWidth * activeRatioMeta.heightFactor
+        )} px (${activeAspectRatio.replace('/', ':')})`;
+
+  const extraSlideUrlsKey = extraSlides.map((s) => (s.imageUrl || '').trim()).join('|');
+
+  useEffect(() => {
+    const urlsToCheck = Array.from(
+      new Set(
+        [cardImgUrl, bgImgUrl, ...extraSlides.map((s) => (s.imageUrl || '').trim())].filter(
+          Boolean
+        )
+      )
+    );
+    const pending = urlsToCheck.filter((url) => measuredSizes[url] === undefined);
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    setMeasuredSizes((prev) => {
+      const next = { ...prev };
+      pending.forEach((url) => {
+        if (next[url] === undefined) next[url] = 'loading';
+      });
+      return next;
+    });
+
+    pending.forEach((url) => {
+      const img = new window.Image();
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => {
+        if (cancelled) return;
+        setMeasuredSizes((prev) => ({
+          ...prev,
+          [url]: { width: img.naturalWidth, height: img.naturalHeight },
+        }));
+      };
+      img.onerror = () => {
+        if (cancelled) return;
+        setMeasuredSizes((prev) => ({ ...prev, [url]: 'error' }));
+      };
+      img.src = url;
+    });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardImgUrl, bgImgUrl, extraSlideUrlsKey]);
+
+  const allShowcaseCardSizes = useMemo(() => {
+    const primaryMeasured = cardImgUrl ? measuredSizes[cardImgUrl] : undefined;
+    const rows = [
+      {
+        id: 'primary-card',
+        label: 'Primary Card (Slide 1)',
+        url: cardImgUrl,
+        measured: primaryMeasured,
+        sourceLabel: getSourceSizeLabel(cardImgUrl),
+        fit: getCardFitStatus(
+          cardImgUrl,
+          primaryMeasured,
+          activeSizeMeta,
+          activeRatioMeta,
+          activeAspectRatio
+        ),
+      },
+      ...extraSlides.map((slide, idx) => {
+        const url = (slide.imageUrl || '').trim();
+        const measured = url ? measuredSizes[url] : undefined;
+        return {
+          id: slide.id,
+          label: `Additional Card #${idx + 1} (Slide ${idx + 2})`,
+          url,
+          measured,
+          sourceLabel: getSourceSizeLabel(url),
+          fit: getCardFitStatus(
+            url,
+            measured,
+            activeSizeMeta,
+            activeRatioMeta,
+            activeAspectRatio
+          ),
+        };
+      }),
+    ];
+    return rows;
+  }, [activeAspectRatio, activeRatioMeta, activeSizeMeta, cardImgUrl, extraSlides, measuredSizes]);
+
+  const bgMeasured = bgImgUrl ? measuredSizes[bgImgUrl] : undefined;
+  const primaryCardRow = allShowcaseCardSizes[0];
 
   const handleUploadImage = async (target: 'card' | 'bg', file?: File | null) => {
     if (!file) return;
@@ -526,6 +721,22 @@ export function HeroMediaAndBgEditor({
                 {activeAspectRatio === 'auto'
                   ? 'Height matches uploaded image'
                   : `Desktop Min Height: ${activeMinHeightPx} px`}
+              </p>
+              <p className="text-slate-600 dark:text-slate-300 tabular-nums">
+                Primary Image:{' '}
+                <strong className="text-slate-900 dark:text-white">
+                  {primaryCardRow.measured &&
+                  primaryCardRow.measured !== 'loading' &&
+                  primaryCardRow.measured !== 'error'
+                    ? `${primaryCardRow.measured.width} × ${primaryCardRow.measured.height} px (${formatAspectRatioLabel(
+                        primaryCardRow.measured.width,
+                        primaryCardRow.measured.height
+                      )})`
+                    : cardImgUrl
+                    ? primaryCardRow.fit.label
+                    : 'No image'}
+                </strong>
+                {cardImgUrl && ` · ${primaryCardRow.sourceLabel}`}
               </p>
               {previewSlideInfo.total > 1 && (
                 <p className="text-[#1D4ED8] dark:text-blue-400 font-medium">
@@ -1091,6 +1302,76 @@ export function HeroMediaAndBgEditor({
             </button>
           </div>
 
+          {/* All Showcase Cards Size Overview */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
+                <Ruler className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                All Showcase Cards — Image &amp; Box Sizes ({allShowcaseCardSizes.length}{' '}
+                {allShowcaseCardSizes.length === 1 ? 'Card' : 'Cards'})
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                Target Box: <strong>{targetBoxDimLabel}</strong> · Min Height:{' '}
+                <strong>
+                  {activeAspectRatio === 'auto' ? 'Auto' : `${activeMinHeightPx} px`}
+                </strong>
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-slate-50/50 dark:bg-slate-950/30 border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                  <tr>
+                    <th className="px-3.5 py-2 font-semibold">Card</th>
+                    <th className="px-3.5 py-2 font-semibold">Actual Image Size</th>
+                    <th className="px-3.5 py-2 font-semibold">Ratio</th>
+                    <th className="px-3.5 py-2 font-semibold">File / Source</th>
+                    <th className="px-3.5 py-2 font-semibold">Recommended Box Size</th>
+                    <th className="px-3.5 py-2 font-semibold text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {allShowcaseCardSizes.map((row) => {
+                    const hasDims =
+                      row.measured &&
+                      row.measured !== 'loading' &&
+                      row.measured !== 'error';
+                    return (
+                      <tr key={row.id}>
+                        <td className="px-3.5 py-2 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                          {row.label}
+                        </td>
+                        <td className="px-3.5 py-2 tabular-nums font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                          {hasDims
+                            ? `${(row.measured as { width: number; height: number }).width} × ${(row.measured as { width: number; height: number }).height} px`
+                            : '—'}
+                        </td>
+                        <td className="px-3.5 py-2 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {hasDims
+                            ? formatAspectRatioLabel(
+                                (row.measured as { width: number; height: number }).width,
+                                (row.measured as { width: number; height: number }).height
+                              )
+                            : '—'}
+                        </td>
+                        <td className="px-3.5 py-2 tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          {row.sourceLabel}
+                        </td>
+                        <td className="px-3.5 py-2 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {targetBoxDimLabel}
+                        </td>
+                        <td
+                          className={`px-3.5 py-2 font-semibold text-right whitespace-nowrap ${row.fit.className}`}
+                        >
+                          {row.fit.label}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           {/* Playback & Movement Settings */}
           <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
             <label className="flex items-center gap-2 font-semibold cursor-pointer">
@@ -1169,15 +1450,45 @@ export function HeroMediaAndBgEditor({
             </div>
           ) : (
             <div className="space-y-3">
-              {extraSlides.map((slide, idx) => (
+              {extraSlides.map((slide, idx) => {
+                const slideUrl = (slide.imageUrl || '').trim();
+                const slideSizeRow = allShowcaseCardSizes[idx + 1];
+                const slideDims =
+                  slideSizeRow?.measured &&
+                  slideSizeRow.measured !== 'loading' &&
+                  slideSizeRow.measured !== 'error'
+                    ? slideSizeRow.measured
+                    : null;
+
+                return (
                 <div
                   key={slide.id}
                   className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-slate-800 dark:text-slate-100">
-                      Additional Card #{idx + 1} (Slide {idx + 2})
-                    </span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-bold text-slate-800 dark:text-slate-100">
+                        Additional Card #{idx + 1} (Slide {idx + 2})
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        {slideDims
+                          ? `${slideDims.width} × ${slideDims.height} px · ${formatAspectRatioLabel(
+                              slideDims.width,
+                              slideDims.height
+                            )} · ${slideSizeRow.sourceLabel}`
+                          : slideUrl
+                          ? slideSizeRow.fit.label
+                          : 'No image yet'}
+                        {slideSizeRow && (
+                          <>
+                            {' · '}
+                            <span className={`font-semibold ${slideSizeRow.fit.className}`}>
+                              {slideSizeRow.fit.label}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -1209,19 +1520,37 @@ export function HeroMediaAndBgEditor({
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                    <div className="md:col-span-3">
+                    <div className="md:col-span-3 space-y-1.5">
                       <div className="aspect-[4/3] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 overflow-hidden flex items-center justify-center">
                         {slide.imageUrl ? (
                           <img
                             src={slide.imageUrl}
                             alt={slide.imageAlt || `Slide ${idx + 2}`}
                             referrerPolicy="no-referrer"
+                            onLoad={(e) => {
+                              const imgEl = e.currentTarget;
+                              if (slideUrl && imgEl.naturalWidth > 0) {
+                                setMeasuredSizes((prev) => ({
+                                  ...prev,
+                                  [slideUrl]: {
+                                    width: imgEl.naturalWidth,
+                                    height: imgEl.naturalHeight,
+                                  },
+                                }));
+                              }
+                            }}
                             className="w-full h-full object-cover"
                           />
                         ) : (
                           <ImageIcon className="w-6 h-6 text-slate-400" />
                         )}
                       </div>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums leading-snug">
+                        {slideDims
+                          ? `Image: ${slideDims.width} × ${slideDims.height} px`
+                          : 'No image dimensions yet'}{' '}
+                        · Target: {targetBoxDimLabel}
+                      </p>
                     </div>
 
                     <div className="md:col-span-9 space-y-2.5">
@@ -1287,7 +1616,8 @@ export function HeroMediaAndBgEditor({
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -1321,8 +1651,14 @@ export function HeroMediaAndBgEditor({
           <div className="md:col-span-2 space-y-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <label className="block font-semibold">Hero Backdrop Image URL</label>
-              <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+              <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 tabular-nums">
                 Recommended: 1920 × 1080 px (16:9 wide landscape) · Min 1280 × 720 px · Max 20 MB
+                {bgMeasured && bgMeasured !== 'loading' && bgMeasured !== 'error'
+                  ? ` · Current: ${bgMeasured.width} × ${bgMeasured.height} px (${formatAspectRatioLabel(
+                      bgMeasured.width,
+                      bgMeasured.height
+                    )})`
+                  : ''}
               </span>
             </div>
             <div className="flex flex-wrap gap-2">

@@ -13,6 +13,14 @@ service firebase.storage {
       return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email == 'mapeduseva@gmail.com';
     }
 
+    // Showcase manager images: restrict strictly to verified image MIME types
+    match /public/showcase/{allPaths=**} {
+      allow read: if true;
+      allow write: if isBootstrappedSuperAdmin()
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
     // Public course thumbnails, banners, instructor photos, and branding logos
     match /public/{allPaths=**} {
       allow read: if true;

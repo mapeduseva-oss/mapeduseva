@@ -19,9 +19,13 @@ export const TutorialCard: React.FC<TutorialCardProps> = ({ tutorial }) => {
     (tutorial.price === 0 ? 'Free' : formatINR(tutorial.price, { exact: true }));
 
   return (
-    <article className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md hover:-translate-y-1 hover:shadow-xl transition-all duration-200">
+    <article
+      data-showcase-card="tutorials"
+      className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md hover:-translate-y-1 hover:shadow-xl transition-all duration-200"
+    >
       <Link
         to={detailPath}
+        data-showcase-media="tutorials"
         className="block aspect-[16/9] w-full overflow-hidden bg-slate-100 dark:bg-slate-800 relative"
       >
         {tutorial.thumbnailUrl && !imgError ? (

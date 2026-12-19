@@ -35,9 +35,13 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
 
   return (
     <>
-      <article className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg">
+      <article
+        data-showcase-card="courses"
+        className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg"
+      >
         <Link
           to={`/courses/${course.slug}`}
+          data-showcase-media="courses"
           className="block aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800 relative"
         >
           {course.thumbnail && !imgError ? (

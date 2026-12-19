@@ -673,6 +673,15 @@
             "segments": { "type": "object" }
           }
         },
+        "showcaseConfig": {
+          "type": "object",
+          "properties": {
+            "sections": { "type": "object" },
+            "draftSections": { "type": "object" },
+            "lastPublishedAt": { "type": "string", "maxLength": 64 },
+            "lastDraftAt": { "type": "string", "maxLength": 64 }
+          }
+        },
         "heroCard": {
           "type": "object",
           "properties": {
