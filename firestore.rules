@@ -666,34 +666,67 @@ service cloud.firestore {
         && data.timestamp is timestamp;
     }
 
+    function isValidTutorialHeroConfig(cfg) {
+      return cfg is map
+        && cfg.size() <= 30
+        && isValidOptionalString(cfg, 'backgroundImageUrl', 450000);
+    }
+
+    function isValidTutorialPriceCardConfig(cfg) {
+      return cfg is map
+        && cfg.size() <= 30
+        && isValidOptionalString(cfg, 'buttonUrl', 1000)
+        && (!('features' in cfg) || cfg.features == null || (cfg.features is list && cfg.features.size() <= 25));
+    }
+
+    function isValidTutorialShareConfig(cfg) {
+      return cfg is map
+        && cfg.size() <= 15
+        && (!('channels' in cfg) || cfg.channels == null || (cfg.channels is list && cfg.channels.size() <= 12));
+    }
+
+    function isValidTutorialSectionSettings(cfg) {
+      return cfg is map
+        && cfg.size() <= 30;
+    }
+
+    function isValidTutorialFields(data, keys) {
+      return keys.hasOnly(['tutorialId', 'title', 'slug', 'description', 'thumbnailUrl', 'videoUrl', 'price', 'mentorName', 'mentorAvatarUrl', 'mentorRole', 'mentorBio', 'duration', 'views', 'likes', 'tags', 'category', 'publishedDate', 'keyPoints', 'prerequisites', 'resources', 'heroConfig', 'priceCardConfig', 'shareConfig', 'sectionSettings', 'customSegments', 'published', 'featured', 'isDemo', 'createdAt', 'updatedAt'])
+        && (!('tutorialId' in keys) || isValidId(data.tutorialId))
+        && (!('title' in keys) || isValidString(data.title, 2, 180))
+        && (!('slug' in keys) || isValidString(data.slug, 2, 200))
+        && (!('description' in keys) || isValidString(data.description, 0, 6000))
+        && (!('thumbnailUrl' in keys) || isValidOptionalString(data, 'thumbnailUrl', 450000))
+        && (!('videoUrl' in keys) || isValidString(data.videoUrl, 1, 450000))
+        && (!('price' in keys) || (data.price is number && data.price >= 0))
+        && (!('mentorName' in keys) || isValidString(data.mentorName, 1, 120))
+        && (!('mentorAvatarUrl' in keys) || isValidOptionalString(data, 'mentorAvatarUrl', 450000))
+        && (!('mentorRole' in keys) || isValidString(data.mentorRole, 0, 140))
+        && (!('mentorBio' in keys) || isValidString(data.mentorBio, 0, 2000))
+        && (!('duration' in keys) || isValidString(data.duration, 0, 60))
+        && (!('views' in keys) || (data.views is number && data.views >= 0))
+        && (!('likes' in keys) || (data.likes is number && data.likes >= 0))
+        && (!('tags' in keys) || (data.tags is list && data.tags.size() <= 25))
+        && (!('category' in keys) || isValidString(data.category, 1, 80))
+        && (!('publishedDate' in keys) || isValidString(data.publishedDate, 1, 60))
+        && (!('keyPoints' in keys) || (data.keyPoints is list && data.keyPoints.size() <= 50))
+        && (!('prerequisites' in keys) || (data.prerequisites is list && data.prerequisites.size() <= 40))
+        && (!('resources' in keys) || (data.resources is list && data.resources.size() <= 40))
+        && (!('heroConfig' in keys) || data.heroConfig == null || isValidTutorialHeroConfig(data.heroConfig))
+        && (!('priceCardConfig' in keys) || data.priceCardConfig == null || isValidTutorialPriceCardConfig(data.priceCardConfig))
+        && (!('shareConfig' in keys) || data.shareConfig == null || isValidTutorialShareConfig(data.shareConfig))
+        && (!('sectionSettings' in keys) || data.sectionSettings == null || isValidTutorialSectionSettings(data.sectionSettings))
+        && (!('customSegments' in keys) || data.customSegments == null || (data.customSegments is list && data.customSegments.size() <= 25))
+        && (!('published' in keys) || data.published is bool)
+        && (!('featured' in keys) || data.featured is bool)
+        && (!('isDemo' in keys) || data.isDemo == null || data.isDemo is bool)
+        && (!('createdAt' in keys) || data.createdAt is timestamp)
+        && (!('updatedAt' in keys) || data.updatedAt is timestamp);
+    }
+
     function isValidTutorial(data) {
       return data.keys().hasAll(['tutorialId', 'title', 'slug', 'description', 'videoUrl', 'price', 'mentorName', 'mentorRole', 'mentorBio', 'duration', 'views', 'likes', 'tags', 'category', 'publishedDate', 'keyPoints', 'prerequisites', 'resources', 'published', 'featured', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['tutorialId', 'title', 'slug', 'description', 'thumbnailUrl', 'videoUrl', 'price', 'mentorName', 'mentorAvatarUrl', 'mentorRole', 'mentorBio', 'duration', 'views', 'likes', 'tags', 'category', 'publishedDate', 'keyPoints', 'prerequisites', 'resources', 'published', 'featured', 'isDemo', 'createdAt', 'updatedAt'])
-        && isValidId(data.tutorialId)
-        && isValidString(data.title, 3, 180)
-        && isValidString(data.slug, 3, 200)
-        && isValidString(data.description, 2, 6000)
-        && isValidOptionalString(data, 'thumbnailUrl', 400000)
-        && isValidString(data.videoUrl, 4, 400000)
-        && data.price is number && data.price >= 0
-        && isValidString(data.mentorName, 2, 120)
-        && isValidOptionalString(data, 'mentorAvatarUrl', 400000)
-        && isValidString(data.mentorRole, 2, 140)
-        && isValidString(data.mentorBio, 0, 2000)
-        && isValidString(data.duration, 1, 40)
-        && data.views is number && data.views >= 0
-        && data.likes is number && data.likes >= 0
-        && data.tags is list && data.tags.size() <= 10
-        && isValidString(data.category, 2, 80)
-        && isValidString(data.publishedDate, 2, 60)
-        && data.keyPoints is list && data.keyPoints.size() <= 20
-        && data.prerequisites is list && data.prerequisites.size() <= 20
-        && data.resources is list && data.resources.size() <= 15
-        && data.published is bool
-        && data.featured is bool
-        && (!( 'isDemo' in data) || data.isDemo is bool)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && isValidTutorialFields(data, data.keys());
     }
 
     function isValidSchoolFeePayment(data) {
@@ -1013,7 +1046,7 @@ service cloud.firestore {
       allow get: if isValidId(tutorialId) && (resource == null || existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff();
       allow create: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == tutorialId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(tutorialId) && isCourseManager() && isValidTutorial(incoming()) && incoming().tutorialId == tutorialId && (!('tutorialId' in existing()) || incoming().tutorialId == existing().tutorialId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
+      allow update: if isValidId(tutorialId) && isCourseManager() && incoming().tutorialId == tutorialId && (!('tutorialId' in existing()) || incoming().tutorialId == existing().tutorialId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && isValidTutorialFields(incoming(), incoming().diff(existing()).affectedKeys());
       allow delete: if isValidId(tutorialId) && isAdmin();
     }
 

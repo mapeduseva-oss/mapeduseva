@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Edit3, ExternalLink, Eye, Film, Plus, Search, Trash2, Upload, Video } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, CheckCircle2, Edit3, ExternalLink, Eye, Film, Plus, Search, Trash2, Upload, Video } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
 import { useSettings } from '../../contexts/SettingsContext';
 import { GENERATED_ASSETS } from '../../data/demoSeedData';
@@ -7,6 +8,7 @@ import {
   deleteTutorial,
   getAllSchoolFeePayments,
   getAllTutorials,
+  getTutorialByIdFresh,
   makeId,
   saveWebsiteSettings,
   slugify,
@@ -19,7 +21,24 @@ import {
 } from '../../services/storageService';
 import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
 import { formatCompactNumber } from '../../utils/numberFormat';
-import type { PartnerSchoolItem, SchoolFeePayment, TutorialItem } from '../../types/academy';
+import { TutorialPageEditor } from '../../components/admin/TutorialPageEditor';
+import {
+  DEFAULT_TUTORIAL_HERO_CONFIG,
+  DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
+  DEFAULT_TUTORIAL_SECTION_SETTINGS,
+  DEFAULT_TUTORIAL_SHARE_CONFIG,
+} from '../../utils/tutorialDefaults';
+import type {
+  PartnerSchoolItem,
+  SchoolFeePayment,
+  TutorialCustomSegment,
+  TutorialHeroConfig,
+  TutorialItem,
+  TutorialPriceCardConfig,
+  TutorialResource,
+  TutorialSectionSettings,
+  TutorialShareConfig,
+} from '../../types/academy';
 
 const TUTORIAL_CATEGORY_PRESETS = [
   'Competitive Exams',
@@ -55,13 +74,32 @@ export function AdminTutorialsPage() {
   const [mentorAvatarUrl, setMentorAvatarUrl] = useState<string>(GENERATED_ASSETS.instructor);
   const [mentorRole, setMentorRole] = useState('Academic Director');
   const [mentorBio, setMentorBio] = useState('');
-  const [tagsText, setTagsText] = useState('');
-  const [keyPointsText, setKeyPointsText] = useState('');
-  const [prerequisitesText, setPrerequisitesText] = useState('');
+  const [tagsList, setTagsList] = useState<string[]>([]);
+  const [keyPointsList, setKeyPointsList] = useState<string[]>([]);
+  const [prerequisitesList, setPrerequisitesList] = useState<string[]>([]);
+  const [resourcesList, setResourcesList] = useState<TutorialResource[]>([]);
+  const [heroConfig, setHeroConfig] = useState<TutorialHeroConfig>({
+    ...DEFAULT_TUTORIAL_HERO_CONFIG,
+  });
+  const [priceCardConfig, setPriceCardConfig] = useState<TutorialPriceCardConfig>({
+    ...DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
+  });
+  const [shareConfig, setShareConfig] = useState<TutorialShareConfig>({
+    ...DEFAULT_TUTORIAL_SHARE_CONFIG,
+  });
+  const [sectionSettings, setSectionSettings] = useState<TutorialSectionSettings>({
+    ...DEFAULT_TUTORIAL_SECTION_SETTINGS,
+  });
+  const [customSegments, setCustomSegments] = useState<TutorialCustomSegment[]>([]);
   const [published, setPublished] = useState(true);
   const [featured, setFeatured] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<{
+    title: string;
+    slug: string;
+    published: boolean;
+  } | null>(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [showVideoPreview, setShowVideoPreview] = useState(false);
 
@@ -92,17 +130,23 @@ export function AdminTutorialsPage() {
     setMentorAvatarUrl(GENERATED_ASSETS.instructor);
     setMentorRole('Academic Director');
     setMentorBio('');
-    setTagsText('Problem Solving, Study Notes');
-    setKeyPointsText('');
-    setPrerequisitesText('');
+    setTagsList(['Problem Solving', 'Study Notes']);
+    setKeyPointsList([]);
+    setPrerequisitesList([]);
+    setResourcesList([]);
+    setHeroConfig({ ...DEFAULT_TUTORIAL_HERO_CONFIG });
+    setPriceCardConfig({ ...DEFAULT_TUTORIAL_PRICE_CARD_CONFIG });
+    setShareConfig({ ...DEFAULT_TUTORIAL_SHARE_CONFIG });
+    setSectionSettings({ ...DEFAULT_TUTORIAL_SECTION_SETTINGS });
+    setCustomSegments([]);
     setPublished(true);
     setFeatured(true);
     setSaveError(null);
+    setSavedNotice(null);
     setShowVideoPreview(false);
   };
 
-  const openEdit = (t: TutorialItem) => {
-    setIsNew(false);
+  const applyTutorialToForm = (t: TutorialItem) => {
     setEditing(t);
     setTitle(t.title);
     setCategory(t.category);
@@ -117,13 +161,48 @@ export function AdminTutorialsPage() {
     setMentorAvatarUrl(t.mentorAvatarUrl || GENERATED_ASSETS.instructor);
     setMentorRole(t.mentorRole);
     setMentorBio(t.mentorBio);
-    setTagsText((t.tags || []).join(', '));
-    setKeyPointsText((t.keyPoints || []).join('\n'));
-    setPrerequisitesText((t.prerequisites || []).join('\n'));
+    setTagsList([...(t.tags || [])]);
+    setKeyPointsList([...(t.keyPoints || [])]);
+    setPrerequisitesList([...(t.prerequisites || [])]);
+    setResourcesList([...(t.resources || [])]);
+    setHeroConfig({ ...DEFAULT_TUTORIAL_HERO_CONFIG, ...(t.heroConfig || {}) });
+    setPriceCardConfig({
+      ...DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
+      ...(t.priceCardConfig || {}),
+      features: Array.isArray(t.priceCardConfig?.features)
+        ? t.priceCardConfig.features
+        : DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.features,
+    });
+    setShareConfig({
+      ...DEFAULT_TUTORIAL_SHARE_CONFIG,
+      ...(t.shareConfig || {}),
+      channels: Array.isArray(t.shareConfig?.channels)
+        ? t.shareConfig.channels
+        : DEFAULT_TUTORIAL_SHARE_CONFIG.channels,
+    });
+    setSectionSettings({ ...DEFAULT_TUTORIAL_SECTION_SETTINGS, ...(t.sectionSettings || {}) });
+    setCustomSegments([...(t.customSegments || [])]);
     setPublished(t.published);
     setFeatured(t.featured);
+  };
+
+  const openEdit = (t: TutorialItem) => {
+    setIsNew(false);
+    applyTutorialToForm(t);
     setSaveError(null);
+    setSavedNotice(null);
     setShowVideoPreview(false);
+    void getTutorialByIdFresh(t.tutorialId).then((fresh) => {
+      if (fresh) {
+        setEditing((curr) => {
+          if (curr && curr.tutorialId === t.tutorialId) {
+            applyTutorialToForm(fresh);
+            return fresh;
+          }
+          return curr;
+        });
+      }
+    });
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -140,9 +219,14 @@ export function AdminTutorialsPage() {
     }
     setSaving(true);
     setSaveError(null);
+    setSavedNotice(null);
     try {
       const tutorialId = isNew ? makeId('tut') : editing!.tutorialId;
-      let nextSlug = slugify(cleanedTitle);
+      // Preserve existing slug when editing so open links to the live tutorial page stay valid
+      let nextSlug =
+        !isNew && editing?.slug && editing.slug.trim().length >= 2
+          ? editing.slug.trim()
+          : slugify(cleanedTitle);
       if (nextSlug.length < 3 || nextSlug === 'item') {
         nextSlug = `${nextSlug}-${tutorialId.slice(-5)}`;
       }
@@ -170,27 +254,48 @@ export function AdminTutorialsPage() {
           duration: duration.trim(),
           views: Math.max(0, Math.floor(Number(viewsCount) || 0)),
           likes: Math.max(0, Math.floor(Number(likesCount) || 0)),
-          tags: tagsText
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
+          tags: tagsList.map((s) => s.trim()).filter(Boolean).slice(0, 20),
           category: category.trim(),
           publishedDate:
             editing?.publishedDate || new Date().toISOString().slice(0, 10),
-          keyPoints: keyPointsText
-            .split('\n')
-            .map((s) => s.trim())
-            .filter(Boolean),
-          prerequisites: prerequisitesText
-            .split('\n')
-            .map((s) => s.trim())
-            .filter(Boolean),
-          resources: editing?.resources || [],
+          keyPoints: keyPointsList.map((s) => s.trim()).filter(Boolean).slice(0, 40),
+          prerequisites: prerequisitesList.map((s) => s.trim()).filter(Boolean).slice(0, 30),
+          resources: resourcesList
+            .filter((r) => r.title && r.title.trim())
+            .map((r) => ({
+              title: r.title.trim(),
+              type: r.type,
+              subtitle: r.subtitle?.trim() || '',
+              url: r.url?.trim() || '',
+            }))
+            .slice(0, 30),
+          heroConfig: {
+            ...heroConfig,
+            backgroundImageUrl: (heroConfig.backgroundImageUrl || '').trim(),
+          },
+          priceCardConfig: {
+            ...priceCardConfig,
+            features: (priceCardConfig.features || []).filter((f) => f.text.trim()).slice(0, 16),
+          },
+          shareConfig: {
+            ...shareConfig,
+            channels: (shareConfig.channels || []).slice(0, 8),
+          },
+          sectionSettings,
+          customSegments: customSegments
+            .filter((seg) => seg.title && seg.title.trim())
+            .map((seg) => ({
+              ...seg,
+              title: seg.title.trim(),
+              items: (seg.items || []).filter((it) => it.title && it.title.trim()),
+            }))
+            .slice(0, 20),
           published,
           featured,
         },
         isNew
       );
+      setSavedNotice({ title: cleanedTitle, slug: nextSlug, published });
       setEditing(null);
       await load();
     } catch (err) {
@@ -222,6 +327,33 @@ export function AdminTutorialsPage() {
             <Plus className="w-4 h-4" /> Add Video Tutorial
           </button>
         </div>
+
+        {savedNotice && (
+          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>
+                Saved &ldquo;{savedNotice.title}&rdquo; to Firebase
+                {!savedNotice.published ? ' (saved as Draft — enable Published for public visitors).' : ' — live on the website.'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                to={`/tutorials/${savedNotice.slug}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+              >
+                <Eye className="w-3.5 h-3.5" /> View Live Page
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSavedNotice(null)}
+                className="px-2 py-1 text-emerald-800 dark:text-emerald-300 hover:underline font-semibold"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         {editing && (
           <form
@@ -530,34 +662,31 @@ export function AdminTutorialsPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block font-semibold mb-1">Tags (comma-separated)</label>
-                <input
-                  value={tagsText}
-                  onChange={(e) => setTagsText(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Key Points (1 per line)</label>
-                <textarea
-                  rows={3}
-                  value={keyPointsText}
-                  onChange={(e) => setKeyPointsText(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Prerequisites (1 per line)</label>
-                <textarea
-                  rows={3}
-                  value={prerequisitesText}
-                  onChange={(e) => setPrerequisitesText(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-              </div>
-            </div>
+            <TutorialPageEditor
+              title={title}
+              category={category}
+              price={price}
+              thumbnailUrl={thumbnailUrl}
+              tags={tagsList}
+              onChangeTags={setTagsList}
+              keyPoints={keyPointsList}
+              onChangeKeyPoints={setKeyPointsList}
+              prerequisites={prerequisitesList}
+              onChangePrerequisites={setPrerequisitesList}
+              resources={resourcesList}
+              onChangeResources={setResourcesList}
+              heroConfig={heroConfig}
+              onChangeHeroConfig={setHeroConfig}
+              priceCardConfig={priceCardConfig}
+              onChangePriceCardConfig={setPriceCardConfig}
+              shareConfig={shareConfig}
+              onChangeShareConfig={setShareConfig}
+              sectionSettings={sectionSettings}
+              onChangeSectionSettings={setSectionSettings}
+              customSegments={customSegments}
+              onChangeCustomSegments={setCustomSegments}
+              onError={setSaveError}
+            />
 
             <div className="flex flex-wrap gap-6 pt-1">
               <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
@@ -651,7 +780,15 @@ export function AdminTutorialsPage() {
                           <span className="text-slate-400">Draft</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right space-x-2">
+                      <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                        <Link
+                          to={`/tutorials/${t.slug || t.tutorialId}`}
+                          aria-label={`View ${t.title}`}
+                          title="Open Tutorial Page"
+                          className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-emerald-600"
+                        >
+                          <Eye className="w-4 h-4 inline" />
+                        </Link>
                         <button
                           type="button"
                           onClick={() => openEdit(t)}
@@ -677,7 +814,7 @@ export function AdminTutorialsPage() {
                 })}
                 {tutorials.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
                       No tutorials published in Firestore yet. Click Add Video Tutorial or Initialize Complete Firebase Database in Homepage CMS.
                     </td>
                   </tr>

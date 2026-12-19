@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BookOpen, CheckCircle2, Clock, Eye, Heart, Play, User } from 'lucide-react';
 import { formatINR } from '../services/paymentService';
 import { formatCompactNumber } from '../utils/numberFormat';
+import { resolvePriceCardConfig } from '../utils/tutorialDefaults';
 import type { TutorialItem } from '../types/academy';
 
 interface TutorialCardProps {
@@ -12,6 +13,10 @@ interface TutorialCardProps {
 export const TutorialCard: React.FC<TutorialCardProps> = ({ tutorial }) => {
   const [imgError, setImgError] = useState(false);
   const detailPath = `/tutorials/${tutorial.slug || tutorial.tutorialId}`;
+  const priceCfg = resolvePriceCardConfig(tutorial);
+  const displayPrice =
+    priceCfg.customPriceText.trim() ||
+    (tutorial.price === 0 ? 'Free' : formatINR(tutorial.price, { exact: true }));
 
   return (
     <article className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md hover:-translate-y-1 hover:shadow-xl transition-all duration-200">
@@ -93,14 +98,18 @@ export const TutorialCard: React.FC<TutorialCardProps> = ({ tutorial }) => {
         )}
 
         {/* Warm Amber Price Highlight Box */}
-        <div className="mt-auto rounded-lg bg-amber-50 dark:bg-amber-950/35 border border-amber-200/70 dark:border-amber-800/40 px-3 py-2 flex items-center justify-between gap-2">
-          <span className="text-sm font-extrabold text-[#B45309] dark:text-amber-300 tabular-nums">
-            {tutorial.price === 0 ? 'Free' : formatINR(tutorial.price)}
-          </span>
-          <span className="text-[11px] font-medium text-amber-800/80 dark:text-amber-200/80">
-            One-time access
-          </span>
-        </div>
+        {priceCfg.enabled && (
+          <div className="mt-auto rounded-lg bg-amber-50 dark:bg-amber-950/35 border border-amber-200/70 dark:border-amber-800/40 px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-sm font-extrabold text-[#B45309] dark:text-amber-300 tabular-nums">
+              {displayPrice}
+            </span>
+            {priceCfg.subLabel && (
+              <span className="text-[11px] font-medium text-amber-800/80 dark:text-amber-200/80">
+                {priceCfg.subLabel}
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="pt-1 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">

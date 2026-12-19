@@ -5,7 +5,7 @@ import { SeoHead } from '../../components/SeoHead';
 import { TutorialCard } from '../../components/TutorialCard';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEMO_TUTORIALS } from '../../data/demoSeedData';
-import { getPublishedTutorials } from '../../services/firestoreService';
+import { subscribePublishedTutorials } from '../../services/firestoreService';
 import type { TutorialItem } from '../../types/academy';
 
 export function TutorialsPage() {
@@ -16,17 +16,18 @@ export function TutorialsPage() {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    (async () => {
-      setLoading(true);
-      try {
-        const live = await getPublishedTutorials();
+    setLoading(true);
+    const unsubscribe = subscribePublishedTutorials(
+      (live) => {
         setTutorials(live.length > 0 ? live : (DEMO_TUTORIALS as TutorialItem[]));
-      } catch {
+        setLoading(false);
+      },
+      () => {
         setTutorials(DEMO_TUTORIALS as TutorialItem[]);
-      } finally {
         setLoading(false);
       }
-    })();
+    );
+    return () => unsubscribe();
   }, []);
 
   const categories = useMemo(() => {

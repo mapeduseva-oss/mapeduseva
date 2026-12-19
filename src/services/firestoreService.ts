@@ -2,7 +2,9 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -1595,7 +1597,12 @@ export async function getAuditLogs(): Promise<AuditLog[]> {
 export async function getPublishedTutorials(): Promise<TutorialItem[]> {
   try {
     const q = query(collection(db, 'tutorials'), where('published', '==', true));
-    const snap = await getDocs(q);
+    let snap;
+    try {
+      snap = await getDocsFromServer(q);
+    } catch {
+      snap = await getDocs(q);
+    }
     return snap.docs.map((d) => d.data() as TutorialItem);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'tutorials');
@@ -1604,11 +1611,65 @@ export async function getPublishedTutorials(): Promise<TutorialItem[]> {
 
 export async function getAllTutorials(): Promise<TutorialItem[]> {
   try {
-    const snap = await getDocs(collection(db, 'tutorials'));
+    const colRef = collection(db, 'tutorials');
+    let snap;
+    try {
+      snap = await getDocsFromServer(colRef);
+    } catch {
+      snap = await getDocs(colRef);
+    }
     return snap.docs.map((d) => d.data() as TutorialItem);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'tutorials');
   }
+}
+
+export async function getTutorialByIdFresh(tutorialId: string): Promise<TutorialItem | null> {
+  const key = (tutorialId || '').trim();
+  if (!key) return null;
+  const ref = doc(db, 'tutorials', key);
+  try {
+    const snap = await getDocFromServer(ref);
+    return snap.exists() ? (snap.data() as TutorialItem) : null;
+  } catch {
+    try {
+      const snap = await getDoc(ref);
+      return snap.exists() ? (snap.data() as TutorialItem) : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+export function subscribePublishedTutorials(
+  onUpdate: (items: TutorialItem[]) => void,
+  onError?: (err: unknown) => void
+): Unsubscribe {
+  const q = query(collection(db, 'tutorials'), where('published', '==', true));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onUpdate(snap.docs.map((d) => d.data() as TutorialItem));
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export function subscribeAllTutorials(
+  onUpdate: (items: TutorialItem[]) => void,
+  onError?: (err: unknown) => void
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, 'tutorials'),
+    (snap) => {
+      onUpdate(snap.docs.map((d) => d.data() as TutorialItem));
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
 }
 
 export async function getTutorialByIdOrSlug(idOrSlug: string): Promise<TutorialItem | null> {
@@ -1622,29 +1683,21 @@ export async function getTutorialByIdOrSlug(idOrSlug: string): Promise<TutorialI
   if (!key) return null;
 
   try {
-    const bySlug = query(
-      collection(db, 'tutorials'),
-      where('slug', '==', key),
-      where('published', '==', true),
-      limit(1)
-    );
-    const slugSnap = await getDocs(bySlug);
-    if (!slugSnap.empty) return slugSnap.docs[0].data() as TutorialItem;
-
-    const byFieldId = query(
-      collection(db, 'tutorials'),
-      where('tutorialId', '==', key),
-      where('published', '==', true),
-      limit(1)
-    );
-    const fieldIdSnap = await getDocs(byFieldId);
-    if (!fieldIdSnap.empty) return fieldIdSnap.docs[0].data() as TutorialItem;
+    // Prefer single-field published query so lookup never breaks if a composite index is still building
+    const published = await getPublishedTutorials();
+    const match = published.find((t) => t.slug === key || t.tutorialId === key);
+    if (match) return match;
 
     try {
-      const byDocId = await getDoc(doc(db, 'tutorials', key));
+      const byDocId = await getDocFromServer(doc(db, 'tutorials', key));
       if (byDocId.exists()) return byDocId.data() as TutorialItem;
     } catch {
-      // Ignore missing or restricted direct document reads after slug/id queries
+      try {
+        const byDocId = await getDoc(doc(db, 'tutorials', key));
+        if (byDocId.exists()) return byDocId.data() as TutorialItem;
+      } catch {
+        // Ignore missing or restricted direct document reads after slug/id lookup
+      }
     }
 
     return null;
@@ -1653,24 +1706,244 @@ export async function getTutorialByIdOrSlug(idOrSlug: string): Promise<TutorialI
   }
 }
 
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function sanitizeTutorialPayload(
+  tut: Omit<TutorialItem, 'createdAt' | 'updatedAt'>
+): Record<string, any> {
+  const clean = stripUndefinedDeep(tut) as Record<string, any>;
+
+  const safeStr = (val: unknown, maxLen: number, fallback = ''): string =>
+    typeof val === 'string' ? val.trim().slice(0, maxLen) : fallback;
+
+  clean.title = safeStr(clean.title, 180, 'Untitled Tutorial');
+  if (clean.title.length < 2) clean.title = 'Untitled Tutorial';
+
+  clean.slug = safeStr(clean.slug, 200, clean.tutorialId);
+  if (clean.slug.length < 2) clean.slug = clean.tutorialId;
+
+  clean.description = safeStr(clean.description, 6000, clean.title);
+  clean.thumbnailUrl = safeStr(clean.thumbnailUrl, 450000, '');
+  clean.videoUrl = safeStr(clean.videoUrl, 450000, '');
+  clean.price =
+    typeof clean.price === 'number' && Number.isFinite(clean.price) && clean.price >= 0
+      ? clean.price
+      : 0;
+  clean.mentorName = safeStr(clean.mentorName, 120, 'Mentor');
+  clean.mentorAvatarUrl = safeStr(clean.mentorAvatarUrl, 450000, '');
+  clean.mentorRole = safeStr(clean.mentorRole, 140, '');
+  clean.mentorBio = safeStr(clean.mentorBio, 2000, '');
+  clean.duration = safeStr(clean.duration, 60, 'Self-paced');
+  clean.views =
+    typeof clean.views === 'number' && Number.isFinite(clean.views) && clean.views >= 0
+      ? Math.floor(clean.views)
+      : 0;
+  clean.likes =
+    typeof clean.likes === 'number' && Number.isFinite(clean.likes) && clean.likes >= 0
+      ? Math.floor(clean.likes)
+      : 0;
+  clean.category = safeStr(clean.category, 80, 'General');
+  clean.publishedDate = safeStr(clean.publishedDate, 60, new Date().toISOString().slice(0, 10));
+  clean.tags = Array.isArray(clean.tags) ? clean.tags.slice(0, 25) : [];
+  clean.keyPoints = Array.isArray(clean.keyPoints) ? clean.keyPoints.slice(0, 50) : [];
+  clean.prerequisites = Array.isArray(clean.prerequisites) ? clean.prerequisites.slice(0, 40) : [];
+  clean.resources = Array.isArray(clean.resources) ? clean.resources.slice(0, 40) : [];
+  clean.published = Boolean(clean.published);
+  clean.featured = Boolean(clean.featured);
+
+  if (clean.heroConfig && typeof clean.heroConfig === 'object') {
+    const h = { ...clean.heroConfig };
+    h.backgroundImageUrl = safeStr(h.backgroundImageUrl, 450000, '');
+    h.backgroundColor = safeStr(h.backgroundColor, 80, '#1E293B');
+    h.overlayColor = safeStr(h.overlayColor, 80, '#0B1120');
+    h.titleColor = safeStr(h.titleColor, 80, '#FFFFFF');
+    h.metaColor = safeStr(h.metaColor, 80, '#E2E8F0');
+    h.categoryBadgeBg = safeStr(h.categoryBadgeBg, 80, '#DC2626');
+    h.categoryBadgeColor = safeStr(h.categoryBadgeColor, 80, '#FFFFFF');
+    h.tagBg = safeStr(h.tagBg, 80, '#4E3A0D');
+    h.tagColor = safeStr(h.tagColor, 80, '#F5D061');
+    h.tagBorderColor = safeStr(h.tagBorderColor, 80, '#9A781A');
+    h.backButtonLabel = safeStr(h.backButtonLabel, 60, 'Back');
+    h.overlayOpacity = Math.min(100, Math.max(0, Number(h.overlayOpacity) || 0));
+    h.titleFontSizePx = Math.min(96, Math.max(12, Number(h.titleFontSizePx) || 36));
+    clean.heroConfig = h;
+  }
+
+  if (clean.priceCardConfig && typeof clean.priceCardConfig === 'object') {
+    const p = { ...clean.priceCardConfig };
+    p.subLabel = safeStr(p.subLabel, 100, 'One-time access');
+    p.customPriceText = safeStr(p.customPriceText, 80, '');
+    p.buttonText = safeStr(p.buttonText, 80, 'Enroll Now');
+    p.secondaryButtonText = safeStr(p.secondaryButtonText, 80, 'Add to Cart');
+    p.buttonUrl = safeStr(p.buttonUrl, 1000, '');
+    p.features = Array.isArray(p.features) ? p.features.slice(0, 20) : [];
+    clean.priceCardConfig = p;
+  }
+
+  if (clean.shareConfig && typeof clean.shareConfig === 'object') {
+    const s = { ...clean.shareConfig };
+    s.title = safeStr(s.title, 120, 'Share This Tutorial');
+    s.channels = Array.isArray(s.channels) ? s.channels.slice(0, 10) : [];
+    clean.shareConfig = s;
+  }
+
+  if (clean.sectionSettings && typeof clean.sectionSettings === 'object') {
+    const sec = { ...clean.sectionSettings };
+    sec.aboutTitle = safeStr(sec.aboutTitle, 150, 'About This Tutorial');
+    sec.learnTitle = safeStr(sec.learnTitle, 150, "What You'll Learn");
+    sec.prerequisitesTitle = safeStr(sec.prerequisitesTitle, 150, 'Prerequisites');
+    sec.resourcesTitle = safeStr(sec.resourcesTitle, 150, 'Resources & Tools');
+    sec.tagsCardTitle = safeStr(sec.tagsCardTitle, 150, 'Tags');
+    sec.relatedTitlePrefix = safeStr(sec.relatedTitlePrefix, 150, 'More from');
+    sec.videoFooterLeft = safeStr(sec.videoFooterLeft, 150, '');
+    sec.videoFooterRightLabel = safeStr(sec.videoFooterRightLabel, 100, '');
+    clean.sectionSettings = sec;
+  }
+
+  if (Array.isArray(clean.customSegments)) {
+    clean.customSegments = clean.customSegments.slice(0, 25);
+  }
+
+  return clean;
+}
+
 export async function upsertTutorial(
   tut: Omit<TutorialItem, 'createdAt' | 'updatedAt'>,
   isNew: boolean
 ): Promise<void> {
-  try {
-    if (isNew) {
-      await setDoc(doc(db, 'tutorials', tut.tutorialId), {
-        ...tut,
+  const ref = doc(db, 'tutorials', tut.tutorialId);
+  const cleanTut = sanitizeTutorialPayload(tut);
+
+  const performWrite = async (createDoc: boolean) => {
+    if (createDoc) {
+      await setDoc(ref, {
+        ...cleanTut,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'tutorials', tut.tutorialId), {
-        ...tut,
+      await updateDoc(ref, {
+        ...cleanTut,
         updatedAt: serverTimestamp(),
       });
     }
+  };
+
+  try {
+    await performWrite(isNew);
   } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    const msg = err instanceof Error ? err.message : String(err);
+    const isPermDenied =
+      code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+    const isNotFound = code === 'not-found';
+
+    if (isNotFound && !isNew) {
+      try {
+        await performWrite(true);
+        return;
+      } catch (createErr) {
+        handleFirestoreError(createErr, OperationType.WRITE, `tutorials/${tut.tutorialId}`);
+      }
+    }
+
+    // Retry once after forcing an ID token refresh (handles linked Google/Password email_verified claims)
+    if (isPermDenied && auth.currentUser) {
+      let tokenInfo: Record<string, unknown> = {};
+      let adminInfo: Record<string, unknown> = {};
+      let tutDocInfo: Record<string, unknown> = {};
+      try {
+        const tokenResult = await auth.currentUser.getIdTokenResult(true);
+        tokenInfo = {
+          email: tokenResult.claims?.email ?? null,
+          email_verified: tokenResult.claims?.email_verified ?? null,
+          sign_in_provider: (tokenResult.claims?.firebase as Record<string, unknown> | undefined)?.sign_in_provider ?? null,
+        };
+        let shouldCreate = isNew;
+        if (!isNew) {
+          try {
+            const snap = await getDoc(ref);
+            const data = snap.exists() ? snap.data() : null;
+            tutDocInfo = {
+              exists: snap.exists(),
+              docTutorialId: data?.tutorialId ?? null,
+              hasCreatedAt: Boolean(data && 'createdAt' in data),
+              keys: data ? Object.keys(data) : [],
+            };
+            shouldCreate = !snap.exists();
+          } catch (readErr) {
+            tutDocInfo = { readError: readErr instanceof Error ? readErr.message : String(readErr) };
+            // Keep update mode if read failed so we don't turn an update into a failing create
+            shouldCreate = false;
+          }
+        }
+        try {
+          const adminSnap = await getDoc(doc(db, 'admins', auth.currentUser.uid));
+          adminInfo = adminSnap.exists()
+            ? { exists: true, role: adminSnap.data()?.role, status: adminSnap.data()?.status }
+            : { exists: false };
+        } catch (admErr) {
+          adminInfo = { readError: admErr instanceof Error ? admErr.message : String(admErr) };
+        }
+        await performWrite(shouldCreate);
+        return;
+      } catch (retryErr) {
+        console.error(
+          `tutorials/${tut.tutorialId} write failed after token refresh.`,
+          JSON.stringify({
+            isNew,
+            tokenInfo,
+            adminInfo,
+            tutDocInfo,
+            keys: Object.keys(cleanTut),
+            sizes: {
+              thumbLen: cleanTut.thumbnailUrl?.length || 0,
+              heroBgLen: cleanTut.heroConfig?.backgroundImageUrl?.length || 0,
+              videoLen: cleanTut.videoUrl?.length || 0,
+              avatarLen: cleanTut.mentorAvatarUrl?.length || 0,
+              tagsCount: cleanTut.tags?.length || 0,
+              keyPointsCount: cleanTut.keyPoints?.length || 0,
+              prereqCount: cleanTut.prerequisites?.length || 0,
+              resourcesCount: cleanTut.resources?.length || 0,
+              customSegCount: cleanTut.customSegments?.length || 0,
+            },
+            payloadCheck: {
+              titleLen: cleanTut.title?.length || 0,
+              slugLen: cleanTut.slug?.length || 0,
+              descLen: cleanTut.description?.length || 0,
+              price: cleanTut.price,
+              views: cleanTut.views,
+              likes: cleanTut.likes,
+              heroSize: cleanTut.heroConfig ? Object.keys(cleanTut.heroConfig).length : 0,
+              priceCardSize: cleanTut.priceCardConfig ? Object.keys(cleanTut.priceCardConfig).length : 0,
+              shareSize: cleanTut.shareConfig ? Object.keys(cleanTut.shareConfig).length : 0,
+              sectionSize: cleanTut.sectionSettings ? Object.keys(cleanTut.sectionSettings).length : 0,
+            },
+          }),
+          retryErr
+        );
+        handleFirestoreError(retryErr, OperationType.WRITE, `tutorials/${tut.tutorialId}`);
+      }
+    }
+
+    console.error(`tutorials/${tut.tutorialId} write failed.`, {
+      isNew,
+      keys: Object.keys(cleanTut),
+    }, err);
     handleFirestoreError(err, OperationType.WRITE, `tutorials/${tut.tutorialId}`);
   }
 }

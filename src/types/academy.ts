@@ -223,8 +223,135 @@ export interface LessonProgress {
 
 export interface TutorialResource {
   title: string;
-  type: 'documentation' | 'tool' | 'article' | 'github' | 'pdf';
+  type: 'documentation' | 'tool' | 'article' | 'github' | 'pdf' | 'link' | 'template' | 'video';
+  subtitle?: string;
   url?: string;
+}
+
+export interface TutorialHeroConfig {
+  backgroundImageUrl?: string;
+  backgroundColor?: string;
+  overlayColor?: string;
+  overlayOpacity?: number;
+  titleFontSizePx?: number;
+  titleColor?: string;
+  metaColor?: string;
+  categoryBadgeBg?: string;
+  categoryBadgeColor?: string;
+  tagBg?: string;
+  tagColor?: string;
+  tagBorderColor?: string;
+  showBackButton?: boolean;
+  backButtonLabel?: string;
+  showStatsInHero?: boolean;
+  showTagsInHero?: boolean;
+}
+
+export type TutorialPriceFeatureIcon =
+  | 'infinity'
+  | 'award'
+  | 'smartphone'
+  | 'download'
+  | 'clock'
+  | 'check'
+  | 'shield'
+  | 'sparkles';
+
+export interface TutorialPriceFeature {
+  id: string;
+  icon: TutorialPriceFeatureIcon;
+  text: string;
+}
+
+export interface TutorialPriceCardConfig {
+  enabled?: boolean;
+  subLabel?: string;
+  customPriceText?: string;
+  backgroundColor?: string;
+  borderColor?: string;
+  priceColor?: string;
+  textColor?: string;
+  subLabelColor?: string;
+  accentColor?: string;
+  buttonText?: string;
+  buttonBg?: string;
+  buttonTextColor?: string;
+  buttonAction?: 'enroll' | 'cart' | 'link';
+  buttonUrl?: string;
+  showSecondaryCartButton?: boolean;
+  secondaryButtonText?: string;
+  features?: TutorialPriceFeature[];
+}
+
+export type TutorialShareChannel =
+  | 'facebook'
+  | 'twitter'
+  | 'linkedin'
+  | 'whatsapp'
+  | 'telegram'
+  | 'copy';
+
+export interface TutorialShareConfig {
+  enabled?: boolean;
+  title?: string;
+  channels?: TutorialShareChannel[];
+}
+
+export interface TutorialSectionSettings {
+  aboutEnabled?: boolean;
+  aboutTitle?: string;
+  learnEnabled?: boolean;
+  learnTitle?: string;
+  prerequisitesEnabled?: boolean;
+  prerequisitesTitle?: string;
+  resourcesEnabled?: boolean;
+  resourcesTitle?: string;
+  tagsCardEnabled?: boolean;
+  tagsCardTitle?: string;
+  mentorCardEnabled?: boolean;
+  mentorVerified?: boolean;
+  relatedEnabled?: boolean;
+  relatedTitlePrefix?: string;
+  videoFooterLeft?: string;
+  videoFooterRightLabel?: string;
+  showOpenExternalLink?: boolean;
+}
+
+export type TutorialCustomSegmentStyle =
+  | 'checklist'
+  | 'resources'
+  | 'bullets'
+  | 'tags'
+  | 'text';
+
+export type TutorialCustomSegmentIcon =
+  | 'graduation'
+  | 'wrench'
+  | 'book'
+  | 'list'
+  | 'sparkles'
+  | 'tag'
+  | 'layers'
+  | 'award'
+  | 'share';
+
+export interface TutorialCustomSegmentItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  url?: string;
+  iconType?: 'doc' | 'tool' | 'link' | 'code' | 'check';
+}
+
+export interface TutorialCustomSegment {
+  id: string;
+  title: string;
+  icon?: TutorialCustomSegmentIcon;
+  placement: 'left' | 'right';
+  style: TutorialCustomSegmentStyle;
+  enabled: boolean;
+  body?: string;
+  items: TutorialCustomSegmentItem[];
 }
 
 export interface TutorialItem {
@@ -248,6 +375,11 @@ export interface TutorialItem {
   keyPoints: string[];
   prerequisites: string[];
   resources: TutorialResource[];
+  heroConfig?: TutorialHeroConfig;
+  priceCardConfig?: TutorialPriceCardConfig;
+  shareConfig?: TutorialShareConfig;
+  sectionSettings?: TutorialSectionSettings;
+  customSegments?: TutorialCustomSegment[];
   published: boolean;
   featured: boolean;
   isDemo?: boolean;
