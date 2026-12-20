@@ -805,7 +805,7 @@ export function AdminTutorialsPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleToggleEnrollButton(t)}
-                              title="Click to switch between Working (Active) and Visible Only (Disabled)"
+                              title="Click to switch between Working (Active) and Visible Only (does not proceed)"
                               className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                                 isEnrollActive
                                   ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'

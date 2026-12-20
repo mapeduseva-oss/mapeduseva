@@ -979,13 +979,7 @@ export function TutorialDetailPage() {
                   <button
                     type="button"
                     onClick={handlePrimaryCta}
-                    disabled={priceCfg.buttonEnabled === false}
-                    aria-disabled={priceCfg.buttonEnabled === false}
-                    className={`w-full py-3.5 px-4 rounded-xl text-sm font-extrabold transition-opacity shadow-sm ${
-                      priceCfg.buttonEnabled === false
-                        ? 'opacity-65 cursor-not-allowed'
-                        : 'hover:opacity-90 cursor-pointer'
-                    }`}
+                    className="w-full py-3.5 px-4 rounded-xl text-sm font-extrabold transition-all shadow-sm hover:opacity-90 active:scale-[0.985] cursor-pointer"
                     style={{
                       backgroundColor: getSafeColor(priceCfg.buttonBg, '#ECC440'),
                       color: getSafeColor(priceCfg.buttonTextColor, '#0B1120'),

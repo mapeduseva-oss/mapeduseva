@@ -1005,7 +1005,7 @@ export function TutorialPageEditor({
                         Primary Button Mode (Enroll Now)
                       </p>
                       <p className="text-[10px] text-slate-500">
-                        Choose whether the button is clickable or visible-only (non-working).
+                        Choose whether clicking the button proceeds to the next step or stays visible-only (looks normal &amp; clickable, does not proceed).
                       </p>
                     </div>
                     <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900">
@@ -1029,14 +1029,14 @@ export function TutorialPageEditor({
                             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                       >
-                        Visible Only (Disabled)
+                        Visible Only
                       </button>
                     </div>
                   </div>
                   {p.buttonEnabled === false && (
                     <div className="space-y-1">
                       <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        Optional Note Under Disabled Button
+                        Optional Note Under Button
                       </label>
                       <input
                         type="text"
@@ -1236,17 +1236,16 @@ export function TutorialPageEditor({
                     </li>
                   ))}
                 </ul>
-                <div
-                  className={`w-full py-2.5 rounded-xl text-center text-xs font-bold ${
-                    p.buttonEnabled === false ? 'opacity-65 cursor-not-allowed' : ''
-                  }`}
+                <button
+                  type="button"
+                  className="w-full py-2.5 rounded-xl text-center text-xs font-bold transition-all hover:opacity-90 active:scale-[0.985] cursor-pointer"
                   style={{
                     backgroundColor: p.buttonBg,
                     color: p.buttonTextColor,
                   }}
                 >
                   {p.buttonText || 'Enroll Now'}
-                </div>
+                </button>
                 {p.buttonEnabled === false && (p.buttonDisabledMessage || '').trim() && (
                   <p className="text-[10px] text-center opacity-85 leading-snug" style={{ color: p.subLabelColor }}>
                     {p.buttonDisabledMessage}
