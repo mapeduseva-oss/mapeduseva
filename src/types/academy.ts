@@ -1206,8 +1206,95 @@ export interface WebsiteSettings {
   numberFormatting?: NumberFormattingConfig;
   designSettings?: WebsiteDesignSettings;
   showcaseConfig?: ShowcaseManagerConfig;
+  checkoutPageConfig?: CheckoutPageConfig;
   maintenanceMode: boolean;
   updatedAt: any;
+}
+
+export interface CheckoutPageConfig {
+  // Copy & Headings
+  pageTitle?: string;
+  pageSubtitle?: string;
+  titleAlignment?: 'left' | 'center' | 'right';
+  titleFontSizePx?: number;
+  titleColor?: string;
+  summaryTitle?: string;
+  subtotalLabel?: string;
+  discountLabel?: string;
+  totalLabel?: string;
+  proceedButtonText?: string;
+  clearCartButtonText?: string;
+  removeButtonText?: string;
+  fixedFeeCaption?: string;
+  currencySymbol?: string;
+  billingHeaderTitle?: string;
+  billingHeaderSubtitle?: string;
+  payButtonPrefix?: string;
+  emptyCartTitle?: string;
+  emptyCartSubtitle?: string;
+  emptyPrimaryCtaText?: string;
+  emptySecondaryCtaText?: string;
+
+  // Layout & Dimensions
+  layoutStyle?: 'two_column' | 'reversed' | 'stacked';
+  containerMaxWidthPx?: number;
+  pagePaddingY?: number;
+  cardGapPx?: number;
+  cardBorderRadiusPx?: number;
+  cardPaddingPx?: number;
+  cardShadow?: 'none' | 'soft' | 'medium' | 'strong';
+  thumbnailWidthPx?: number;
+  thumbnailHeightPx?: number;
+  thumbnailRadiusPx?: number;
+  buttonBorderRadiusPx?: number;
+
+  // Colors & Background
+  pageBgColor?: string;
+  pageBgImageUrl?: string;
+  cardBgColor?: string;
+  cardBorderColor?: string;
+  dividerColor?: string;
+  summaryBgColor?: string;
+  summaryBorderColor?: string;
+  textColor?: string;
+  mutedTextColor?: string;
+  priceBoxBgColor?: string;
+  priceBoxBorderColor?: string;
+  priceTextColor?: string;
+  removeButtonColor?: string;
+  primaryButtonBg?: string;
+  primaryButtonTextColor?: string;
+  secondaryButtonBorderColor?: string;
+  secondaryButtonTextColor?: string;
+  billingHeaderBgColor?: string;
+  billingHeaderTextColor?: string;
+  billingAccentColor?: string;
+  trustBadgeColor?: string;
+
+  // Visibility Toggles
+  showThumbnails?: boolean;
+  showInstructor?: boolean;
+  showMetadata?: boolean;
+  showPriceBox?: boolean;
+  showPriceCaption?: boolean;
+  showRemoveButton?: boolean;
+  showClearCartButton?: boolean;
+  showDiscountRow?: boolean;
+  showCouponInCart?: boolean;
+  showTrustBadgesInCart?: boolean;
+  showProgressSteps?: boolean;
+  showSecurityBadge?: boolean;
+  showGstinOption?: boolean;
+  showGstBreakdown?: boolean;
+  showListSavings?: boolean;
+
+  // Promo / Notice Banner & Trust Notes
+  bannerEnabled?: boolean;
+  bannerText?: string;
+  bannerBgColor?: string;
+  bannerTextColor?: string;
+  trustNotes?: string[];
+  customFooterNote?: string;
 }
 
 export type PublicStatSourceKey =

@@ -31,6 +31,10 @@ import {
   type RazorpayConfigResponse,
   verifyServerCashfreeOrder,
 } from '../../services/paymentService';
+import {
+  getCheckoutShadowCss,
+  isSafeBgImageUrl,
+} from '../../utils/checkoutDefaults';
 import type { Coupon, Order, PaymentGatewayConfig } from '../../types/academy';
 
 export const CHECKOUT_SESSION_KEY = 'pa_checkout_session_v1';
@@ -109,7 +113,7 @@ export function CheckoutPage() {
   const { firebaseUser, profile, role, isEmailVerified } = useAuth();
   const { openAuthModal } = useAuthModal();
   const { items, removeFromCart, clearCart, couponCode, setCouponCode } = useCart();
-  const { settings } = useSettings();
+  const { settings, effectiveCheckoutConfig: cfg } = useSettings();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -372,58 +376,180 @@ export function CheckoutPage() {
     navigate('/checkout/payment', { state: draft });
   };
 
+  const cardShadow = getCheckoutShadowCss(cfg.cardShadow);
+  const hasBgImg = isSafeBgImageUrl(cfg.pageBgImageUrl);
+  const pageSurfaceStyle: React.CSSProperties = {
+    backgroundColor: cfg.pageBgColor,
+    ...(hasBgImg
+      ? {
+          backgroundImage: `url("${cfg.pageBgImageUrl}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }
+      : {}),
+    paddingTop: `${cfg.pagePaddingY}px`,
+    paddingBottom: `${cfg.pagePaddingY}px`,
+  };
+  const titleAlignClass =
+    cfg.titleAlignment === 'left'
+      ? 'text-left'
+      : cfg.titleAlignment === 'right'
+      ? 'text-right'
+      : 'text-center';
+  const formatCartMoney = (value: number): string =>
+    `${cfg.currencySymbol}${Math.round(Number(value) || 0)}`;
+  const formatBillingMoney = (value: number): string => {
+    const num = Number(value) || 0;
+    if (cfg.currencySymbol === '₹') return formatINR(num);
+    return `${cfg.currencySymbol}${Math.round(num).toLocaleString('en-IN')}`;
+  };
+  const isReversed = cfg.layoutStyle === 'reversed';
+  const isStacked = cfg.layoutStyle === 'stacked';
+  const showBanner = cfg.bannerEnabled && cfg.bannerText.trim().length > 0;
+
   return (
     <PublicLayout>
       <SeoHead
-        title={`${checkoutStep === 'cart' ? 'Your Shopping Cart' : 'Course Checkout'} | ${settings.siteName}`}
+        title={`${checkoutStep === 'cart' ? cfg.pageTitle : cfg.billingHeaderTitle} | ${settings.siteName}`}
         description={`Complete your course enrollment securely at ${settings.siteName} (${BRAND_PARENT_UNIT}).`}
         canonicalPath="/checkout"
         noIndex
       />
 
       {items.length === 0 ? (
-        <div className="bg-[#F8FAFC] dark:bg-slate-950 min-h-[65vh] py-16">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <h1 className="text-3xl sm:text-4xl font-extrabold font-display text-center text-[#1E293B] dark:text-white tracking-tight">
-              Your Shopping Cart
-            </h1>
-            <div className="p-12 text-center bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl shadow-sm space-y-4">
-              <BookOpen className="w-10 h-10 mx-auto text-slate-400" />
-              <p className="text-base font-semibold text-slate-900 dark:text-white">
-                Your shopping cart is empty.
+        <div className="min-h-[65vh]" style={pageSurfaceStyle}>
+          <div
+            className="mx-auto px-4 sm:px-6 lg:px-8 space-y-8"
+            style={{ maxWidth: `${cfg.containerMaxWidthPx}px` }}
+          >
+            {showBanner && (
+              <div
+                className="px-4 py-3 text-xs sm:text-sm font-medium text-center"
+                style={{
+                  backgroundColor: cfg.bannerBgColor,
+                  color: cfg.bannerTextColor,
+                  borderRadius: `${Math.min(cfg.cardBorderRadiusPx, 16)}px`,
+                }}
+              >
+                {cfg.bannerText}
+              </div>
+            )}
+            <div className={`space-y-2 ${titleAlignClass}`}>
+              <h1
+                className="font-extrabold font-display tracking-tight leading-tight"
+                style={{ fontSize: `${cfg.titleFontSizePx}px`, color: cfg.titleColor }}
+              >
+                {cfg.pageTitle}
+              </h1>
+              {cfg.pageSubtitle.trim() && (
+                <p className="text-sm sm:text-base" style={{ color: cfg.mutedTextColor }}>
+                  {cfg.pageSubtitle}
+                </p>
+              )}
+            </div>
+            <div
+              className="p-12 text-center border border-dashed space-y-4"
+              style={{
+                backgroundColor: cfg.cardBgColor,
+                borderColor: cfg.cardBorderColor,
+                borderRadius: `${cfg.cardBorderRadiusPx}px`,
+                boxShadow: cardShadow,
+              }}
+            >
+              <BookOpen className="w-10 h-10 mx-auto" style={{ color: cfg.mutedTextColor }} />
+              <p className="text-base font-semibold" style={{ color: cfg.textColor }}>
+                {cfg.emptyCartTitle}
               </p>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Explore structured courses, discounted multi-course bundles, and mentor tutorials to begin learning.
+              <p
+                className="text-xs max-w-md mx-auto leading-relaxed"
+                style={{ color: cfg.mutedTextColor }}
+              >
+                {cfg.emptyCartSubtitle}
               </p>
               <div className="flex flex-wrap justify-center gap-3 pt-1">
                 <Link
                   to="/courses"
-                  className="inline-flex px-5 py-2.5 rounded-lg text-xs font-semibold bg-[#CFA82E] text-white hover:bg-[#BC9622] transition-colors"
+                  className="inline-flex px-5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90"
+                  style={{
+                    backgroundColor: cfg.primaryButtonBg,
+                    color: cfg.primaryButtonTextColor,
+                    borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                  }}
                 >
-                  Browse Courses
+                  {cfg.emptyPrimaryCtaText}
                 </Link>
                 <Link
                   to="/tutorials"
-                  className="inline-flex px-5 py-2.5 rounded-lg text-xs font-semibold border border-[#CFA82E] text-[#B8921F] dark:text-amber-300 hover:bg-[#CFA82E]/10 transition-colors"
+                  className="inline-flex px-5 py-2.5 text-xs font-semibold border transition-opacity hover:opacity-85"
+                  style={{
+                    borderColor: cfg.secondaryButtonBorderColor,
+                    color: cfg.secondaryButtonTextColor,
+                    borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                  }}
                 >
-                  Explore Video Tutorials
+                  {cfg.emptySecondaryCtaText}
                 </Link>
               </div>
             </div>
+            {cfg.customFooterNote.trim() && (
+              <p className="text-xs text-center" style={{ color: cfg.mutedTextColor }}>
+                {cfg.customFooterNote}
+              </p>
+            )}
           </div>
         </div>
       ) : checkoutStep === 'cart' ? (
-        /* Stage 1: Exact Reference "Your Shopping Cart" Layout */
-        <div className="bg-[#F8FAFC] dark:bg-slate-950 min-h-[70vh] py-12 sm:py-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-9">
-            <h1 className="text-3xl sm:text-4xl font-extrabold font-display text-center text-[#1F2937] dark:text-white tracking-tight">
-              Your Shopping Cart
-            </h1>
+        /* Stage 1: Fully Customizable "Your Shopping Cart" Layout */
+        <div className="min-h-[70vh]" style={pageSurfaceStyle}>
+          <div
+            className="mx-auto px-4 sm:px-6 lg:px-8 space-y-8"
+            style={{ maxWidth: `${cfg.containerMaxWidthPx}px` }}
+          >
+            {showBanner && (
+              <div
+                className="px-4 py-3 text-xs sm:text-sm font-medium text-center"
+                style={{
+                  backgroundColor: cfg.bannerBgColor,
+                  color: cfg.bannerTextColor,
+                  borderRadius: `${Math.min(cfg.cardBorderRadiusPx, 16)}px`,
+                }}
+              >
+                {cfg.bannerText}
+              </div>
+            )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-              {/* Left Card: Cart Items */}
-              <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-[0_4px_20px_rgba(15,23,42,0.06)] divide-y divide-slate-100 dark:divide-slate-800">
-                {items.map((item) => {
+            <div className={`space-y-2 ${titleAlignClass}`}>
+              <h1
+                className="font-extrabold font-display tracking-tight leading-tight"
+                style={{ fontSize: `${cfg.titleFontSizePx}px`, color: cfg.titleColor }}
+              >
+                {cfg.pageTitle}
+              </h1>
+              {cfg.pageSubtitle.trim() && (
+                <p className="text-sm sm:text-base" style={{ color: cfg.mutedTextColor }}>
+                  {cfg.pageSubtitle}
+                </p>
+              )}
+            </div>
+
+            <div
+              className={`grid grid-cols-1 items-start ${isStacked ? '' : 'lg:grid-cols-12'}`}
+              style={{ gap: `${cfg.cardGapPx}px` }}
+            >
+              {/* Cart Items Card */}
+              <div
+                className={`border overflow-hidden ${
+                  isStacked ? '' : isReversed ? 'lg:col-span-8 lg:order-2' : 'lg:col-span-8'
+                }`}
+                style={{
+                  backgroundColor: cfg.cardBgColor,
+                  borderColor: cfg.cardBorderColor,
+                  borderRadius: `${cfg.cardBorderRadiusPx}px`,
+                  boxShadow: cardShadow,
+                }}
+              >
+                {items.map((item, itemIdx) => {
                   const instructorLabel =
                     item.instructorName?.trim() ||
                     (item.itemType === 'bundle'
@@ -453,32 +579,64 @@ export function CheckoutPage() {
                   return (
                     <div
                       key={item.courseId}
-                      className="p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6"
+                      className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6"
+                      style={{
+                        padding: `${cfg.cardPaddingPx}px`,
+                        borderTop: itemIdx > 0 ? `1px solid ${cfg.dividerColor}` : undefined,
+                      }}
                     >
                       {/* Thumbnail */}
-                      {item.thumbnail ? (
-                        <img
-                          src={item.thumbnail}
-                          alt={item.title}
-                          referrerPolicy="no-referrer"
-                          className="w-28 h-20 sm:w-[116px] sm:h-[76px] rounded-xl object-cover bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-28 h-20 sm:w-[116px] sm:h-[76px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center shrink-0">
-                          <BookOpen className="w-6 h-6 text-[#1D4ED8]" />
-                        </div>
-                      )}
+                      {cfg.showThumbnails &&
+                        (item.thumbnail ? (
+                          <img
+                            src={item.thumbnail}
+                            alt={item.title}
+                            referrerPolicy="no-referrer"
+                            className="object-cover border shrink-0"
+                            style={{
+                              width: `${cfg.thumbnailWidthPx}px`,
+                              height: `${cfg.thumbnailHeightPx}px`,
+                              borderRadius: `${cfg.thumbnailRadiusPx}px`,
+                              borderColor: cfg.cardBorderColor,
+                              backgroundColor: cfg.dividerColor,
+                            }}
+                          />
+                        ) : (
+                          <div
+                            className="border flex items-center justify-center shrink-0"
+                            style={{
+                              width: `${cfg.thumbnailWidthPx}px`,
+                              height: `${cfg.thumbnailHeightPx}px`,
+                              borderRadius: `${cfg.thumbnailRadiusPx}px`,
+                              borderColor: cfg.cardBorderColor,
+                              backgroundColor: cfg.dividerColor,
+                            }}
+                          >
+                            <BookOpen className="w-6 h-6" style={{ color: cfg.priceTextColor }} />
+                          </div>
+                        ))}
 
                       {/* Details */}
                       <div className="flex-1 min-w-0">
-                        <h2 className="text-base sm:text-[17px] font-bold text-[#1E293B] dark:text-white leading-snug">
+                        <h2
+                          className="text-base sm:text-[17px] font-bold leading-snug"
+                          style={{ color: cfg.textColor }}
+                        >
                           {item.title}
                         </h2>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 truncate">
-                          Instructor: {instructorLabel}
-                        </p>
-                        {metaParts.length > 0 && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {cfg.showInstructor && (
+                          <p
+                            className="text-sm mt-1 truncate"
+                            style={{ color: cfg.mutedTextColor }}
+                          >
+                            Instructor: {instructorLabel}
+                          </p>
+                        )}
+                        {cfg.showMetadata && metaParts.length > 0 && (
+                          <p
+                            className="text-xs mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"
+                            style={{ color: cfg.mutedTextColor }}
+                          >
                             {metaParts.map((part, idx) => (
                               <span key={idx}>{part}</span>
                             ))}
@@ -487,73 +645,187 @@ export function CheckoutPage() {
                       </div>
 
                       {/* Price Box + Remove */}
-                      <div className="flex items-center justify-between sm:justify-end gap-5 sm:gap-6 shrink-0 pt-2 sm:pt-0">
-                        <div className="space-y-1">
-                          <div
-                            className="min-w-[128px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 flex items-center gap-1.5 tabular-nums select-text"
-                            aria-label={`Price ${formatINR(item.discountedPrice, { exact: true })}`}
-                          >
-                            <span className="text-sm font-bold text-[#1D4ED8] dark:text-blue-400">
-                              ₹
-                            </span>
-                            <span className="text-base font-bold text-[#1D4ED8] dark:text-blue-400">
-                              {Math.round(item.discountedPrice)}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-0.5 tabular-nums">
-                            {item.price > item.discountedPrice ? (
-                              <span className="line-through">₹{Math.round(item.price)}</span>
-                            ) : (
-                              'Fixed fee'
-                            )}
-                          </p>
-                        </div>
+                      {(cfg.showPriceBox || cfg.showRemoveButton) && (
+                        <div className="flex items-center justify-between sm:justify-end gap-5 sm:gap-6 shrink-0 pt-2 sm:pt-0">
+                          {cfg.showPriceBox && (
+                            <div className="space-y-1">
+                              <div
+                                className="min-w-[128px] px-3 py-2 border flex items-center gap-1.5 tabular-nums select-text"
+                                style={{
+                                  backgroundColor: cfg.priceBoxBgColor,
+                                  borderColor: cfg.priceBoxBorderColor,
+                                  borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                                  color: cfg.priceTextColor,
+                                }}
+                                aria-label={`Price ${formatBillingMoney(item.discountedPrice)}`}
+                              >
+                                <span className="text-sm font-bold">{cfg.currencySymbol}</span>
+                                <span className="text-base font-bold">
+                                  {Math.round(Number(item.discountedPrice) || 0)}
+                                </span>
+                              </div>
+                              {cfg.showPriceCaption && (
+                                <p
+                                  className="text-[11px] pl-0.5 tabular-nums"
+                                  style={{ color: cfg.mutedTextColor }}
+                                >
+                                  {item.price > item.discountedPrice ? (
+                                    <span className="line-through">
+                                      {formatCartMoney(item.price)}
+                                    </span>
+                                  ) : (
+                                    cfg.fixedFeeCaption
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                          )}
 
-                        <button
-                          type="button"
-                          onClick={() => removeFromCart(item.courseId)}
-                          className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-500 hover:text-rose-600 transition-colors cursor-pointer"
-                          aria-label={`Remove ${item.title}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          <span>Remove</span>
-                        </button>
-                      </div>
+                          {cfg.showRemoveButton && (
+                            <button
+                              type="button"
+                              onClick={() => removeFromCart(item.courseId)}
+                              className="inline-flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-75 cursor-pointer"
+                              style={{ color: cfg.removeButtonColor }}
+                              aria-label={`${cfg.removeButtonText} ${item.title}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              <span>{cfg.removeButtonText}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
 
-              {/* Right Card: Order Summary */}
-              <aside className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-[0_4px_20px_rgba(15,23,42,0.06)] p-6 sm:p-7 space-y-5 lg:sticky lg:top-24">
-                <h2 className="text-2xl font-bold font-display text-[#1F2937] dark:text-white">
-                  Order Summary
+              {/* Order Summary Card */}
+              <aside
+                className={`border space-y-5 ${
+                  isStacked
+                    ? ''
+                    : isReversed
+                    ? 'lg:col-span-4 lg:order-1 lg:sticky lg:top-24'
+                    : 'lg:col-span-4 lg:sticky lg:top-24'
+                }`}
+                style={{
+                  backgroundColor: cfg.summaryBgColor,
+                  borderColor: cfg.summaryBorderColor,
+                  borderRadius: `${cfg.cardBorderRadiusPx}px`,
+                  padding: `${cfg.cardPaddingPx}px`,
+                  boxShadow: cardShadow,
+                }}
+              >
+                <h2
+                  className="text-2xl font-bold font-display"
+                  style={{ color: cfg.textColor }}
+                >
+                  {cfg.summaryTitle}
                 </h2>
 
-                <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-3.5 text-sm sm:text-[15px] tabular-nums">
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                    <span>Subtotal:</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-100">
-                      ₹{Math.round(subtotal)}
+                {cfg.showCouponInCart && (
+                  <div
+                    className="pt-3 space-y-2"
+                    style={{ borderTop: `1px solid ${cfg.dividerColor}` }}
+                  >
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Tag
+                          className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2"
+                          style={{ color: cfg.mutedTextColor }}
+                        />
+                        <input
+                          type="text"
+                          value={couponInput}
+                          onChange={(e) => setCouponInput(e.target.value)}
+                          placeholder="Promo code (e.g. WELCOME10)"
+                          className="w-full pl-8 pr-3 py-2 border text-xs font-mono"
+                          style={{
+                            borderColor: cfg.priceBoxBorderColor,
+                            backgroundColor: cfg.priceBoxBgColor,
+                            color: cfg.textColor,
+                            borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                          }}
+                        />
+                      </div>
+                      {appliedCoupon ? (
+                        <button
+                          type="button"
+                          onClick={handleRemoveCoupon}
+                          className="px-3 py-2 text-xs font-semibold border cursor-pointer hover:opacity-80"
+                          style={{
+                            borderColor: cfg.secondaryButtonBorderColor,
+                            color: cfg.secondaryButtonTextColor,
+                            borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                          }}
+                        >
+                          Clear
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleApplyCoupon}
+                          className="px-4 py-2 text-xs font-semibold cursor-pointer hover:opacity-90"
+                          style={{
+                            backgroundColor: cfg.primaryButtonBg,
+                            color: cfg.primaryButtonTextColor,
+                            borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                          }}
+                        >
+                          Apply
+                        </button>
+                      )}
+                    </div>
+                    {couponMsg && (
+                      <p className="text-xs font-medium" style={{ color: cfg.billingAccentColor }}>
+                        {couponMsg}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className="pt-4 space-y-3.5 text-sm sm:text-[15px] tabular-nums"
+                  style={{ borderTop: `1px solid ${cfg.dividerColor}` }}
+                >
+                  <div className="flex items-center justify-between" style={{ color: cfg.mutedTextColor }}>
+                    <span>{cfg.subtotalLabel}</span>
+                    <span className="font-medium" style={{ color: cfg.textColor }}>
+                      {formatCartMoney(subtotal)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                    <span>Discount:</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-100">
-                      ₹{Math.round(discount)}
-                    </span>
-                  </div>
-                  {gstEnabled && gstMode === 'exclusive' && tax > 0 && (
-                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
+                  {cfg.showDiscountRow && (
+                    <div
+                      className="flex items-center justify-between"
+                      style={{ color: cfg.mutedTextColor }}
+                    >
+                      <span>{cfg.discountLabel}</span>
+                      <span className="font-medium" style={{ color: cfg.textColor }}>
+                        {formatCartMoney(discount)}
+                      </span>
+                    </div>
+                  )}
+                  {cfg.showGstBreakdown && gstEnabled && gstMode === 'exclusive' && tax > 0 && (
+                    <div
+                      className="flex items-center justify-between text-xs"
+                      style={{ color: cfg.mutedTextColor }}
+                    >
                       <span>GST ({gstRate}%):</span>
-                      <span>₹{Math.round(tax)}</span>
+                      <span>{formatCartMoney(tax)}</span>
                     </div>
                   )}
                 </div>
 
-                <div className="border-t border-slate-100 dark:border-slate-800 pt-4 flex items-center justify-between text-lg sm:text-xl font-bold text-[#1F2937] dark:text-white tabular-nums">
-                  <span>Total:</span>
-                  <span>₹{Math.round(totalAmount)}</span>
+                <div
+                  className="pt-4 flex items-center justify-between text-lg sm:text-xl font-bold tabular-nums"
+                  style={{
+                    borderTop: `1px solid ${cfg.dividerColor}`,
+                    color: cfg.textColor,
+                  }}
+                >
+                  <span>{cfg.totalLabel}</span>
+                  <span>{formatCartMoney(totalAmount)}</span>
                 </div>
 
                 <div className="space-y-3 pt-1">
@@ -564,26 +836,77 @@ export function CheckoutPage() {
                       setCheckoutStep('billing');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="w-full py-3 px-4 rounded-lg text-sm sm:text-[15px] font-semibold bg-[#CFA82E] hover:bg-[#BC9622] text-white transition-colors cursor-pointer"
+                    className="w-full py-3 px-4 text-sm sm:text-[15px] font-semibold transition-opacity hover:opacity-90 cursor-pointer"
+                    style={{
+                      backgroundColor: cfg.primaryButtonBg,
+                      color: cfg.primaryButtonTextColor,
+                      borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                    }}
                   >
-                    Proceed to Checkout
+                    {cfg.proceedButtonText}
                   </button>
-                  <button
-                    type="button"
-                    onClick={clearCart}
-                    className="w-full py-3 px-4 rounded-lg text-sm sm:text-[15px] font-semibold border border-[#CFA82E] text-[#B8921F] dark:text-amber-300 hover:bg-[#CFA82E]/8 transition-colors cursor-pointer"
-                  >
-                    Clear Cart
-                  </button>
+                  {cfg.showClearCartButton && (
+                    <button
+                      type="button"
+                      onClick={clearCart}
+                      className="w-full py-3 px-4 text-sm sm:text-[15px] font-semibold border transition-opacity hover:opacity-80 cursor-pointer"
+                      style={{
+                        borderColor: cfg.secondaryButtonBorderColor,
+                        color: cfg.secondaryButtonTextColor,
+                        borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                      }}
+                    >
+                      {cfg.clearCartButtonText}
+                    </button>
+                  )}
                 </div>
+
+                {cfg.showTrustBadgesInCart && cfg.trustNotes.length > 0 && (
+                  <div
+                    className="pt-4 space-y-2 text-[11px]"
+                    style={{
+                      borderTop: `1px solid ${cfg.dividerColor}`,
+                      color: cfg.mutedTextColor,
+                    }}
+                  >
+                    {cfg.trustNotes.map((note, idx) => (
+                      <div key={idx} className="flex items-start gap-2">
+                        {idx % 2 === 0 ? (
+                          <ShieldCheck
+                            className="w-4 h-4 shrink-0 mt-0.5"
+                            style={{ color: cfg.trustBadgeColor }}
+                          />
+                        ) : (
+                          <Award
+                            className="w-4 h-4 shrink-0 mt-0.5"
+                            style={{ color: cfg.trustBadgeColor }}
+                          />
+                        )}
+                        <span>{note}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </aside>
             </div>
+
+            {cfg.customFooterNote.trim() && (
+              <p className="text-xs text-center" style={{ color: cfg.mutedTextColor }}>
+                {cfg.customFooterNote}
+              </p>
+            )}
           </div>
         </div>
       ) : (
-        /* Stage 2: Existing Billing & Payment Gateway Selection */
+        /* Stage 2: Billing & Payment Gateway Selection */
         <>
-          <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
+          <section
+            className="border-b border-amber-500/30"
+            style={{
+              backgroundColor: cfg.billingHeaderBgColor,
+              color: cfg.billingHeaderTextColor,
+            }}
+          >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1.5">
@@ -596,42 +919,47 @@ export function CheckoutPage() {
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    Back to Shopping Cart
+                    Back to {cfg.pageTitle || 'Shopping Cart'}
                   </button>
                   <h1 className="text-2xl sm:text-3xl font-bold font-display">
-                    Course Checkout — Billing &amp; Gateway Selection
+                    {cfg.billingHeaderTitle}
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-300">
-                    Enter your billing information and choose a payment gateway to proceed to payment mode details.
+                  <p className="text-xs sm:text-sm opacity-80">
+                    {cfg.billingHeaderSubtitle}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-emerald-300 bg-white/5 border border-white/15 px-3.5 py-2 rounded-xl shrink-0">
-                  <Lock className="w-4 h-4" />
-                  <span>256-Bit Encrypted Checkout</span>
-                </div>
+                {cfg.showSecurityBadge && (
+                  <div className="flex items-center gap-2 text-xs text-emerald-300 bg-white/5 border border-white/15 px-3.5 py-2 rounded-xl shrink-0">
+                    <Lock className="w-4 h-4" />
+                    <span>256-Bit Encrypted Checkout</span>
+                  </div>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 sm:gap-4 pt-2 border-t border-white/10 text-xs">
-                {[
-                  { step: '1', label: 'Billing & Select Gateway', active: true },
-                  { step: '2', label: 'Enter Payment Mode Details', active: false },
-                  { step: '3', label: 'Order Confirmation & Invoice', active: false },
-                ].map((s, i) => (
-                  <div key={s.step} className="flex items-center gap-2">
-                    <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${
-                        s.active ? 'bg-[#1D4ED8] text-white' : 'bg-white/10 text-slate-300'
-                      }`}
-                    >
-                      {s.step}
-                    </span>
-                    <span className={s.active ? 'font-semibold text-white' : 'text-slate-400'}>
-                      {s.label}
-                    </span>
-                    {i < 2 && <span className="text-slate-600 hidden sm:inline">→</span>}
-                  </div>
-                ))}
-              </div>
+              {cfg.showProgressSteps && (
+                <div className="flex flex-wrap items-center gap-2 sm:gap-4 pt-2 border-t border-white/10 text-xs">
+                  {[
+                    { step: '1', label: 'Billing & Select Gateway', active: true },
+                    { step: '2', label: 'Enter Payment Mode Details', active: false },
+                    { step: '3', label: 'Order Confirmation & Invoice', active: false },
+                  ].map((s, i) => (
+                    <div key={s.step} className="flex items-center gap-2">
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${
+                          s.active ? 'text-white' : 'bg-white/10 opacity-80'
+                        }`}
+                        style={s.active ? { backgroundColor: cfg.billingAccentColor } : undefined}
+                      >
+                        {s.step}
+                      </span>
+                      <span className={s.active ? 'font-semibold' : 'opacity-70'}>
+                        {s.label}
+                      </span>
+                      {i < 2 && <span className="opacity-40 hidden sm:inline">→</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
 
@@ -763,30 +1091,32 @@ export function CheckoutPage() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer text-slate-700 dark:text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={includeGstBusiness}
-                      onChange={(e) => setIncludeGstBusiness(e.target.checked)}
-                    />
-                    Claim GST Input Credit (Add Company GSTIN)
-                  </label>
-
-                  {includeGstBusiness && (
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold">Organization / GSTIN Number</label>
+                {cfg.showGstinOption && (
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer text-slate-700 dark:text-slate-300">
                       <input
-                        type="text"
-                        maxLength={32}
-                        value={gstinNumber}
-                        onChange={(e) => setGstinNumber(e.target.value)}
-                        placeholder="e.g. 09AAACM0000A1Z5"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono"
+                        type="checkbox"
+                        checked={includeGstBusiness}
+                        onChange={(e) => setIncludeGstBusiness(e.target.checked)}
                       />
-                    </div>
-                  )}
-                </div>
+                      Claim GST Input Credit (Add Company GSTIN)
+                    </label>
+
+                    {includeGstBusiness && (
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold">Organization / GSTIN Number</label>
+                        <input
+                          type="text"
+                          maxLength={32}
+                          value={gstinNumber}
+                          onChange={(e) => setGstinNumber(e.target.value)}
+                          placeholder="e.g. 09AAACM0000A1Z5"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Step 1B: Select Payment Gateway */}
@@ -798,7 +1128,7 @@ export function CheckoutPage() {
                         2. Choose Payment Gateway
                       </h2>
                       <p className="text-[11px] text-slate-500">
-                        Select a payment partner below, then click &ldquo;Proceed for Payment&rdquo; to enter UPI, Card, NetBanking, or Wallet details.
+                        Select a payment partner below, then click &ldquo;{cfg.payButtonPrefix}&rdquo; to enter UPI, Card, NetBanking, or Wallet details.
                       </p>
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
@@ -821,19 +1151,22 @@ export function CheckoutPage() {
                           }}
                           className={`w-full text-left p-4 rounded-xl border-2 transition-colors flex items-start gap-3.5 ${
                             isSelected
-                              ? 'border-[#1D4ED8] bg-[#1D4ED8]/[0.03] dark:bg-blue-950/20'
+                              ? 'bg-slate-50 dark:bg-slate-800/40'
                               : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-950/40'
                           }`}
+                          style={isSelected ? { borderColor: cfg.billingAccentColor } : undefined}
                         >
                           <div
                             className={`mt-1 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                              isSelected
-                                ? 'border-[#1D4ED8]'
-                                : 'border-slate-400 dark:border-slate-600'
+                              isSelected ? '' : 'border-slate-400 dark:border-slate-600'
                             }`}
+                            style={isSelected ? { borderColor: cfg.billingAccentColor } : undefined}
                           >
                             {isSelected && (
-                              <span className="w-2 h-2 rounded-full bg-[#1D4ED8]" />
+                              <span
+                                className="w-2 h-2 rounded-full"
+                                style={{ backgroundColor: cfg.billingAccentColor }}
+                              />
                             )}
                           </div>
 
@@ -845,7 +1178,10 @@ export function CheckoutPage() {
                               className="w-10 h-10 rounded-lg object-contain border border-slate-200 dark:border-slate-700 bg-white p-1 shrink-0"
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded-lg bg-[#0B1F3A]/5 dark:bg-slate-800 text-[#0B1F3A] dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <div
+                              className="w-10 h-10 rounded-lg bg-[#0B1F3A]/5 dark:bg-slate-800 flex items-center justify-center shrink-0"
+                              style={{ color: cfg.billingAccentColor }}
+                            >
                               <Wallet className="w-5 h-5" />
                             </div>
                           )}
@@ -869,7 +1205,10 @@ export function CheckoutPage() {
                               </p>
                             )}
                             {gw.supportedMethods && gw.supportedMethods.length > 0 && (
-                              <p className="text-[11px] font-medium text-[#1D4ED8] dark:text-blue-400">
+                              <p
+                                className="text-[11px] font-medium"
+                                style={{ color: cfg.billingAccentColor }}
+                              >
                                 {gw.supportedMethods.join(' • ')}
                               </p>
                             )}
@@ -888,12 +1227,16 @@ export function CheckoutPage() {
                   totalAmount <= 0 ||
                   Boolean(firebaseUser && role === 'student' && !isEmailVerified)
                 }
-                className="w-full py-3.5 px-6 rounded-xl text-sm font-bold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full py-3.5 px-6 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                style={{
+                  backgroundColor: cfg.billingAccentColor,
+                  borderRadius: `${cfg.buttonBorderRadiusPx}px`,
+                }}
               >
                 <CreditCard className="w-4 h-4" />
                 {processing
                   ? 'Preparing Payment...'
-                  : `Proceed for Payment (${formatINR(totalAmount)})`}
+                  : `${cfg.payButtonPrefix} (${formatBillingMoney(totalAmount)})`}
                 {!processing && totalAmount > 0 && <ArrowRight className="w-4 h-4" />}
               </button>
             </form>
@@ -903,7 +1246,7 @@ export function CheckoutPage() {
               <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                   <h2 className="text-base font-bold font-display text-slate-900 dark:text-white">
-                    Order Summary
+                    {cfg.summaryTitle}
                   </h2>
                   <span className="text-xs font-semibold text-slate-500 tabular-nums">
                     {items.length} {items.length === 1 ? 'Item' : 'Items'}
@@ -922,7 +1265,7 @@ export function CheckoutPage() {
                         />
                       ) : (
                         <div className="w-16 h-12 rounded-lg bg-[#0B1F3A]/5 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                          <BookOpen className="w-5 h-5 text-[#1D4ED8]" />
+                          <BookOpen className="w-5 h-5" style={{ color: cfg.billingAccentColor }} />
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
@@ -930,27 +1273,36 @@ export function CheckoutPage() {
                           {item.title}
                         </p>
                         {item.itemType === 'bundle' && (
-                          <p className="text-[11px] text-[#1D4ED8] dark:text-blue-400 mt-0.5">
+                          <p
+                            className="text-[11px] mt-0.5"
+                            style={{ color: cfg.billingAccentColor }}
+                          >
                             Course Bundle ({(item.includedCourseIds || []).length} courses)
                           </p>
                         )}
                         {item.itemType === 'tutorial' && (
-                          <p className="text-[11px] text-[#1D4ED8] dark:text-blue-400 mt-0.5">
+                          <p
+                            className="text-[11px] mt-0.5"
+                            style={{ color: cfg.billingAccentColor }}
+                          >
                             Video Tutorial · Lifetime access
                           </p>
                         )}
                         {item.itemType === 'plan' && (
-                          <p className="text-[11px] text-[#1D4ED8] dark:text-blue-400 mt-0.5">
+                          <p
+                            className="text-[11px] mt-0.5"
+                            style={{ color: cfg.billingAccentColor }}
+                          >
                             Academy Membership Plan
                           </p>
                         )}
                         <div className="flex items-center gap-2 mt-1 tabular-nums">
                           <span className="text-xs font-bold text-slate-900 dark:text-white">
-                            {formatINR(item.discountedPrice)}
+                            {formatBillingMoney(item.discountedPrice)}
                           </span>
                           {item.price > item.discountedPrice && (
                             <span className="text-[11px] text-slate-400 line-through">
-                              {formatINR(item.price)}
+                              {formatBillingMoney(item.price)}
                             </span>
                           )}
                         </div>
@@ -992,22 +1344,26 @@ export function CheckoutPage() {
                       <button
                         type="button"
                         onClick={handleApplyCoupon}
-                        className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8]"
+                        className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0B1F3A] text-white hover:opacity-90"
                       >
                         Apply
                       </button>
                     )}
                   </div>
-                  {couponMsg && <p className="text-xs font-medium text-[#1D4ED8]">{couponMsg}</p>}
+                  {couponMsg && (
+                    <p className="text-xs font-medium" style={{ color: cfg.billingAccentColor }}>
+                      {couponMsg}
+                    </p>
+                  )}
                 </div>
 
                 {/* Price Totals */}
                 <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-sm tabular-nums">
-                  {catalogSavings > 0 && (
+                  {cfg.showListSavings && catalogSavings > 0 && (
                     <div className="flex justify-between text-slate-500 text-xs">
                       <span>List Price Savings</span>
                       <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                        - {formatINR(catalogSavings)}
+                        - {formatBillingMoney(catalogSavings)}
                       </span>
                     </div>
                   )}
@@ -1017,17 +1373,17 @@ export function CheckoutPage() {
                         ? 'Subtotal (Incl. GST)'
                         : 'Subtotal'}
                     </span>
-                    <span>{formatINR(subtotal)}</span>
+                    <span>{formatBillingMoney(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                     <span>Coupon Discount</span>
-                    <span>- {formatINR(discount)}</span>
+                    <span>- {formatBillingMoney(discount)}</span>
                   </div>
-                  {gstEnabled && gstRate > 0 && tax > 0 && (
+                  {cfg.showGstBreakdown && gstEnabled && gstRate > 0 && tax > 0 && (
                     <>
                       <div className="flex justify-between text-slate-500 dark:text-slate-400 text-xs">
                         <span>Taxable Value</span>
-                        <span>{formatINR(taxableValue)}</span>
+                        <span>{formatBillingMoney(taxableValue)}</span>
                       </div>
                       <div className="flex justify-between text-slate-500 dark:text-slate-400 text-xs">
                         <span>
@@ -1035,27 +1391,37 @@ export function CheckoutPage() {
                             ? `Added GST (${gstRate}%)`
                             : `Included GST (${gstRate}%)`}
                         </span>
-                        <span>{formatINR(tax)}</span>
+                        <span>{formatBillingMoney(tax)}</span>
                       </div>
                     </>
                   )}
                   <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-3 border-t border-slate-200 dark:border-slate-800">
                     <span>{tax > 0 ? 'Total Payable (Incl. GST)' : 'Total Payable'}</span>
-                    <span>{formatINR(totalAmount)}</span>
+                    <span>{formatBillingMoney(totalAmount)}</span>
                   </div>
                 </div>
 
                 {/* Trust Guarantees */}
-                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-[#1D4ED8] shrink-0" />
-                    <span>7-day transparent refund policy &amp; GST-compliant invoice</span>
+                {cfg.trustNotes.length > 0 && (
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    {cfg.trustNotes.map((note, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        {idx % 2 === 0 ? (
+                          <ShieldCheck
+                            className="w-4 h-4 shrink-0"
+                            style={{ color: cfg.trustBadgeColor }}
+                          />
+                        ) : (
+                          <Award
+                            className="w-4 h-4 shrink-0"
+                            style={{ color: cfg.trustBadgeColor }}
+                          />
+                        )}
+                        <span>{note}</span>
+                      </div>
+                    ))}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Award className="w-4 h-4 text-[#1D4ED8] shrink-0" />
-                    <span>QR-verified completion certificates included on eligible courses</span>
-                  </div>
-                </div>
+                )}
               </div>
             </aside>
           </div>

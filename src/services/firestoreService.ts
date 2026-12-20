@@ -17,6 +17,7 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
+import { resolveCheckoutPageConfig } from '../utils/checkoutDefaults';
 import type {
   ActivityLogItem,
   AdminUser,
@@ -128,6 +129,12 @@ export async function saveWebsiteSettings(settings: Partial<WebsiteSettings>): P
         return value;
       };
       payload.showcaseConfig = stripUndefined(payload.showcaseConfig);
+    }
+
+    if (payload.checkoutPageConfig && typeof payload.checkoutPageConfig === 'object') {
+      payload.checkoutPageConfig = stripUndefinedDeep(
+        resolveCheckoutPageConfig(payload.checkoutPageConfig)
+      );
     }
 
     if (typeof payload.siteName === 'string') {

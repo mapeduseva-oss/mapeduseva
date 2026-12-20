@@ -553,6 +553,7 @@ service cloud.firestore {
         && (!('numberFormatting' in data) || data.numberFormatting == null || data.numberFormatting is map)
         && (!('designSettings' in data) || data.designSettings == null || data.designSettings is map)
         && (!('showcaseConfig' in data) || data.showcaseConfig == null || isValidShowcaseConfig(data.showcaseConfig))
+        && (!('checkoutPageConfig' in data) || data.checkoutPageConfig == null || isValidCheckoutPageConfig(data.checkoutPageConfig))
         && isValidOptionalString(data, 'courseAgreementTitle', 180)
         && isValidOptionalString(data, 'courseAgreementUrl', 400000)
         && isValidOptionalString(data, 'courseAgreementBody', 12000)
@@ -588,6 +589,13 @@ service cloud.firestore {
         && (!('lastDraftAt' in cfg) || cfg.lastDraftAt == null || (cfg.lastDraftAt is string && cfg.lastDraftAt.size() <= 64));
     }
 
+    function isValidCheckoutPageConfig(cfg) {
+      return cfg is map
+        && cfg.size() <= 90
+        && isValidOptionalString(cfg, 'pageBgImageUrl', 400000)
+        && (!('trustNotes' in cfg) || cfg.trustNotes == null || (cfg.trustNotes is list && cfg.trustNotes.size() <= 10));
+    }
+
     function isValidWebsiteSettingsFields(data, keys) {
       return (!('siteName' in keys) || (data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120))
         && (!('tagline' in keys) || (data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200))
@@ -616,6 +624,7 @@ service cloud.firestore {
         && (!('numberFormatting' in keys) || !('numberFormatting' in data) || data.numberFormatting == null || data.numberFormatting is map)
         && (!('designSettings' in keys) || !('designSettings' in data) || data.designSettings == null || data.designSettings is map)
         && (!('showcaseConfig' in keys) || !('showcaseConfig' in data) || data.showcaseConfig == null || isValidShowcaseConfig(data.showcaseConfig))
+        && (!('checkoutPageConfig' in keys) || !('checkoutPageConfig' in data) || data.checkoutPageConfig == null || isValidCheckoutPageConfig(data.checkoutPageConfig))
         && (!('courseAgreementTitle' in keys) || isValidOptionalString(data, 'courseAgreementTitle', 180))
         && (!('courseAgreementUrl' in keys) || isValidOptionalString(data, 'courseAgreementUrl', 400000))
         && (!('courseAgreementBody' in keys) || isValidOptionalString(data, 'courseAgreementBody', 12000))

@@ -682,6 +682,20 @@
             "lastDraftAt": { "type": "string", "maxLength": 64 }
           }
         },
+        "checkoutPageConfig": {
+          "type": "object",
+          "properties": {
+            "pageTitle": { "type": "string", "maxLength": 140 },
+            "pageSubtitle": { "type": "string", "maxLength": 300 },
+            "titleAlignment": { "type": "string", "enum": ["left", "center", "right"] },
+            "titleFontSizePx": { "type": "number" },
+            "titleColor": { "type": "string", "maxLength": 40 },
+            "layoutStyle": { "type": "string", "enum": ["two_column", "reversed", "stacked"] },
+            "pageBgImageUrl": { "type": "string", "maxLength": 400000 },
+            "trustNotes": { "type": "array", "maxItems": 8 },
+            "customFooterNote": { "type": "string", "maxLength": 300 }
+          }
+        },
         "heroCard": {
           "type": "object",
           "properties": {

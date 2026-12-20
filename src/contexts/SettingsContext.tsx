@@ -6,7 +6,9 @@ import {
   setGlobalNumberFormatConfig,
 } from '../utils/numberFormat';
 import { resolveShowcaseConfig } from '../utils/showcaseUtils';
+import { resolveCheckoutPageConfig } from '../utils/checkoutDefaults';
 import type {
+  CheckoutPageConfig,
   NumberFormattingConfig,
   ShowcaseManagerConfig,
   SocialPlatformItem,
@@ -73,9 +75,12 @@ interface SettingsContextValue {
   setPreviewNumberFormatting: React.Dispatch<React.SetStateAction<NumberFormattingConfig | null>>;
   previewShowcase: ShowcaseManagerConfig | null;
   setPreviewShowcase: React.Dispatch<React.SetStateAction<ShowcaseManagerConfig | null>>;
+  previewCheckoutConfig: CheckoutPageConfig | null;
+  setPreviewCheckoutConfig: React.Dispatch<React.SetStateAction<CheckoutPageConfig | null>>;
   effectiveDesignSettings: WebsiteDesignSettings;
   effectiveNumberFormatting: NumberFormattingConfig;
   effectiveShowcaseConfig: ShowcaseManagerConfig;
+  effectiveCheckoutConfig: Required<CheckoutPageConfig>;
   isPreviewMode: boolean;
   clearPreview: () => void;
 }
@@ -91,6 +96,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [previewNumberFormatting, setPreviewNumberFormatting] =
     useState<NumberFormattingConfig | null>(null);
   const [previewShowcase, setPreviewShowcase] = useState<ShowcaseManagerConfig | null>(null);
+  const [previewCheckoutConfig, setPreviewCheckoutConfig] =
+    useState<CheckoutPageConfig | null>(null);
 
   const refreshSettings = useCallback(async () => {
     try {
@@ -314,6 +321,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     previewShowcase
   );
 
+  const effectiveCheckoutConfig: Required<CheckoutPageConfig> = resolveCheckoutPageConfig(
+    previewCheckoutConfig ?? settings.checkoutPageConfig
+  );
+
   // Sync synchronously & on changes so formatINR/formatCompactNumber stay reactive
   setGlobalNumberFormatConfig(effectiveNumberFormatting);
 
@@ -325,9 +336,12 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setPreviewDesign(null);
     setPreviewNumberFormatting(null);
     setPreviewShowcase(null);
+    setPreviewCheckoutConfig(null);
   }, []);
 
-  const isPreviewMode = Boolean(previewDesign || previewNumberFormatting || previewShowcase);
+  const isPreviewMode = Boolean(
+    previewDesign || previewNumberFormatting || previewShowcase || previewCheckoutConfig
+  );
 
   return (
     <SettingsContext.Provider
@@ -341,9 +355,12 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setPreviewNumberFormatting,
         previewShowcase,
         setPreviewShowcase,
+        previewCheckoutConfig,
+        setPreviewCheckoutConfig,
         effectiveDesignSettings,
         effectiveNumberFormatting,
         effectiveShowcaseConfig,
+        effectiveCheckoutConfig,
         isPreviewMode,
         clearPreview,
       }}
