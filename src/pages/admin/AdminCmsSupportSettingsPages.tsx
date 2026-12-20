@@ -31,6 +31,8 @@ import {
   LeadershipFacultyEditor,
   PolicySupportCardsEditor,
 } from '../../components/admin/CmsContentEditors';
+import { AboutSectionsEditor } from '../../components/admin/AboutSectionsEditor';
+import { resolveAboutSections } from '../../utils/aboutSectionsDefaults';
 import { HeroMediaAndBgEditor } from '../../components/admin/HeroMediaAndBgEditor';
 import {
   WhyChooseAndJourneyEditor,
@@ -99,6 +101,7 @@ import type {
   SocialPlatformItem,
   SocialPlatformType,
   SupportTicket,
+  TeamMemberItem,
   TestimonialItem,
   UserProfile,
   WhyChooseCardItem,
@@ -535,9 +538,12 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [achievements, setAchievements] = useState<Array<{ label: string; value: string }>>(
     settings.achievements || []
   );
-  const [teamMembers, setTeamMembers] = useState<
-    Array<{ id: string; name: string; role: string; bio: string; photo?: string }>
-  >(settings.teamMembers || []);
+  const [teamMembers, setTeamMembers] = useState<TeamMemberItem[]>(
+    settings.teamMembers || []
+  );
+  const [aboutSections, setAboutSections] = useState(() =>
+    resolveAboutSections(settings.aboutSections, settings)
+  );
   const [policyPreview, setPolicyPreview] = useState(false);
 
   // Homepage Impact Counters, Partners & Learner Outcomes
@@ -677,6 +683,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setWhyChooseUs(settings.whyChooseUs || []);
     setAchievements(settings.achievements || []);
     setTeamMembers(settings.teamMembers || []);
+    setAboutSections(resolveAboutSections(settings.aboutSections, settings));
     setContactHeadline(settings.contactHeadline || '');
     setContactSubtitle(settings.contactSubtitle || '');
     setOfficeHours(settings.officeHours || '');
@@ -919,8 +926,27 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
             role: m.role.trim(),
             bio: m.bio.trim(),
             photo: (m.photo || '').trim(),
+            photoFit: m.photoFit === 'contain' ? ('contain' as const) : ('cover' as const),
+            photoPosX:
+              typeof m.photoPosX === 'number' && Number.isFinite(m.photoPosX)
+                ? Math.min(100, Math.max(0, Math.round(m.photoPosX)))
+                : 50,
+            photoPosY:
+              typeof m.photoPosY === 'number' && Number.isFinite(m.photoPosY)
+                ? Math.min(100, Math.max(0, Math.round(m.photoPosY)))
+                : 15,
+            photoZoom:
+              typeof m.photoZoom === 'number' && Number.isFinite(m.photoZoom)
+                ? Math.min(2, Math.max(0.8, Number(m.photoZoom.toFixed(2))))
+                : 1,
+            photoBgColor: (m.photoBgColor || '#F1F5F9').trim().slice(0, 30),
+            hidden: Boolean(m.hidden),
+            linkedinUrl: (m.linkedinUrl || '').trim(),
+            twitterUrl: (m.twitterUrl || '').trim(),
+            email: (m.email || '').trim(),
           }))
           .filter((m) => m.name),
+        aboutSections: resolveAboutSections(aboutSections, settings),
         subscriptionPlans: [],
         partners: cleanedPartners,
         partnersSection: cleanedPartnersSection,
@@ -1828,6 +1854,13 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 </div>
               </div>
 
+              {/* Dynamic Reference Sections: Platform Spotlight, Pricing Plans, Meet Our Team Header */}
+              <AboutSectionsEditor
+                value={aboutSections}
+                onChange={setAboutSections}
+                siteName={settings.siteName}
+              />
+
               {/* Academic Leadership & Faculty */}
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                 <div className="flex justify-end">
@@ -1838,7 +1871,12 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                     Open Dedicated Leadership &amp; Faculty Manager →
                   </Link>
                 </div>
-                <LeadershipFacultyEditor members={teamMembers} onChange={setTeamMembers} />
+                <LeadershipFacultyEditor
+                  members={teamMembers}
+                  onChange={setTeamMembers}
+                  previewAspectRatio={aboutSections.teamSection.imageAspectRatio}
+                  defaultFit={aboutSections.teamSection.imageFit}
+                />
               </div>
 
               {/* Official Organization Contact Card (shared with About & Policy footers) */}
@@ -1898,7 +1936,12 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
 
           {/* SECTION: ACADEMIC LEADERSHIP & FACULTY */}
           {section === 'leadership' && (
-            <LeadershipFacultyEditor members={teamMembers} onChange={setTeamMembers} />
+            <LeadershipFacultyEditor
+              members={teamMembers}
+              onChange={setTeamMembers}
+              previewAspectRatio={aboutSections.teamSection.imageAspectRatio}
+              defaultFit={aboutSections.teamSection.imageFit}
+            />
           )}
 
           {/* SECTION: FAQ MANAGER */}

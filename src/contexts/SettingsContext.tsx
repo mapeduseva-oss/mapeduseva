@@ -340,7 +340,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isPreviewMode = Boolean(
-    previewDesign || previewNumberFormatting || previewShowcase || previewCheckoutConfig
+    previewDesign ||
+      previewNumberFormatting ||
+      previewShowcase ||
+      previewCheckoutConfig
   );
 
   return (

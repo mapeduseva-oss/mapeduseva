@@ -696,6 +696,14 @@
             "customFooterNote": { "type": "string", "maxLength": 300 }
           }
         },
+        "aboutSections": {
+          "type": "object",
+          "properties": {
+            "platformSpotlight": { "type": "object" },
+            "pricingSection": { "type": "object" },
+            "teamSection": { "type": "object" }
+          }
+        },
         "heroCard": {
           "type": "object",
           "properties": {

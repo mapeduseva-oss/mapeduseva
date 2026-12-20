@@ -18,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { resolveCheckoutPageConfig } from '../utils/checkoutDefaults';
+import { resolveAboutSections } from '../utils/aboutSectionsDefaults';
 import type {
   ActivityLogItem,
   AdminUser,
@@ -134,6 +135,12 @@ export async function saveWebsiteSettings(settings: Partial<WebsiteSettings>): P
     if (payload.checkoutPageConfig && typeof payload.checkoutPageConfig === 'object') {
       payload.checkoutPageConfig = stripUndefinedDeep(
         resolveCheckoutPageConfig(payload.checkoutPageConfig)
+      );
+    }
+
+    if (payload.aboutSections && typeof payload.aboutSections === 'object') {
+      payload.aboutSections = stripUndefinedDeep(
+        resolveAboutSections(payload.aboutSections, settings)
       );
     }
 

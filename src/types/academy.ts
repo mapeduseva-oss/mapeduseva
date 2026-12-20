@@ -720,6 +720,15 @@ export interface TeamMemberItem {
   role: string;
   bio: string;
   photo?: string;
+  photoFit?: 'cover' | 'contain';
+  photoPosX?: number;
+  photoPosY?: number;
+  photoZoom?: number;
+  photoBgColor?: string;
+  hidden?: boolean;
+  linkedinUrl?: string;
+  twitterUrl?: string;
+  email?: string;
 }
 
 export type SocialPlatformType =
@@ -1207,8 +1216,86 @@ export interface WebsiteSettings {
   designSettings?: WebsiteDesignSettings;
   showcaseConfig?: ShowcaseManagerConfig;
   checkoutPageConfig?: CheckoutPageConfig;
+  aboutSections?: AboutSectionsConfig;
   maintenanceMode: boolean;
   updatedAt: any;
+}
+
+export type AboutFeatureIconKey =
+  | 'book'
+  | 'monitor'
+  | 'award'
+  | 'users'
+  | 'graduation'
+  | 'shield'
+  | 'sparkles'
+  | 'clock'
+  | 'target'
+  | 'check';
+
+export interface AboutSpotlightFeature {
+  id: string;
+  label: string;
+  icon?: AboutFeatureIconKey;
+}
+
+export interface AboutSpotlightConfig {
+  enabled?: boolean;
+  imageUrl?: string;
+  imageAlt?: string;
+  imagePosition?: 'left' | 'right';
+  imageAspectRatio?: '1/1' | '4/3' | '3/4' | '16/10';
+  imageFit?: 'cover' | 'contain';
+  imageRadiusPx?: number;
+  heading?: string;
+  subheading?: string;
+  body?: string;
+  features?: AboutSpotlightFeature[];
+  ctaText?: string;
+  ctaUrl?: string;
+  accentColor?: string;
+}
+
+export interface AboutPricingPlan {
+  id: string;
+  name: string;
+  monthlyPrice: number;
+  yearlyPrice?: number;
+  monthlySuffix?: string;
+  yearlySuffix?: string;
+  recommended?: boolean;
+  badgeText?: string;
+  features: string[];
+  ctaText: string;
+  ctaUrl: string;
+}
+
+export interface AboutPricingSectionConfig {
+  enabled?: boolean;
+  heading?: string;
+  subtitle?: string;
+  showBillingToggle?: boolean;
+  monthlyLabel?: string;
+  yearlyLabel?: string;
+  yearlyDiscountPercent?: number;
+  accentColor?: string;
+  plans?: AboutPricingPlan[];
+}
+
+export interface AboutTeamSectionConfig {
+  enabled?: boolean;
+  heading?: string;
+  subtitle?: string;
+  columns?: 2 | 3 | 4;
+  imageAspectRatio?: '1/1' | '4/3' | '4/5';
+  imageFit?: 'cover' | 'contain';
+  accentColor?: string;
+}
+
+export interface AboutSectionsConfig {
+  platformSpotlight?: AboutSpotlightConfig;
+  pricingSection?: AboutPricingSectionConfig;
+  teamSection?: AboutTeamSectionConfig;
 }
 
 export interface CheckoutPageConfig {
