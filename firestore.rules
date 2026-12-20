@@ -557,6 +557,7 @@ service cloud.firestore {
         && (!('aboutSections' in data) || data.aboutSections == null || isValidAboutSections(data.aboutSections))
         && (!('contactPageLayout' in data) || data.contactPageLayout == null || isValidContactPageLayout(data.contactPageLayout))
         && isValidBoundedList(data, 'contactDocumentSections', 12)
+        && (!('tutorialsPageLayout' in data) || data.tutorialsPageLayout == null || isValidTutorialsPageLayout(data.tutorialsPageLayout))
         && isValidBoundedList(data, 'tutorialDocumentSections', 12)
         && isValidOptionalString(data, 'courseAgreementTitle', 180)
         && isValidOptionalString(data, 'courseAgreementUrl', 400000)
@@ -614,6 +615,12 @@ service cloud.firestore {
         && isValidOptionalString(cfg, 'heroBgImageUrl', 400000);
     }
 
+    function isValidTutorialsPageLayout(cfg) {
+      return cfg is map
+        && cfg.size() <= 35
+        && isValidOptionalString(cfg, 'heroBgImageUrl', 400000);
+    }
+
     function isValidWebsiteSettingsFields(data, keys) {
       return (!('siteName' in keys) || (data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120))
         && (!('tagline' in keys) || (data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200))
@@ -646,6 +653,7 @@ service cloud.firestore {
         && (!('aboutSections' in keys) || !('aboutSections' in data) || data.aboutSections == null || isValidAboutSections(data.aboutSections))
         && (!('contactPageLayout' in keys) || !('contactPageLayout' in data) || data.contactPageLayout == null || isValidContactPageLayout(data.contactPageLayout))
         && (!('contactDocumentSections' in keys) || isValidBoundedList(data, 'contactDocumentSections', 12))
+        && (!('tutorialsPageLayout' in keys) || !('tutorialsPageLayout' in data) || data.tutorialsPageLayout == null || isValidTutorialsPageLayout(data.tutorialsPageLayout))
         && (!('tutorialDocumentSections' in keys) || isValidBoundedList(data, 'tutorialDocumentSections', 12))
         && (!('courseAgreementTitle' in keys) || isValidOptionalString(data, 'courseAgreementTitle', 180))
         && (!('courseAgreementUrl' in keys) || isValidOptionalString(data, 'courseAgreementUrl', 400000))

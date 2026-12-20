@@ -24,7 +24,11 @@ import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl'
 import { formatCompactNumber } from '../../utils/numberFormat';
 import { TutorialPageEditor } from '../../components/admin/TutorialPageEditor';
 import { DocumentSectionsEditor } from '../../components/admin/DocumentSectionsEditor';
-import { resolveDocumentSections } from '../../utils/documentSectionsDefaults';
+import { TutorialsLayoutEditor } from '../../components/admin/TutorialsLayoutEditor';
+import {
+  resolveDocumentSections,
+  resolveTutorialsPageLayout,
+} from '../../utils/documentSectionsDefaults';
 import {
   DEFAULT_TUTORIAL_HERO_CONFIG,
   DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
@@ -67,6 +71,9 @@ export function AdminTutorialsPage() {
   const [tutorials, setTutorials] = useState<TutorialItem[]>([]);
   const [editing, setEditing] = useState<TutorialItem | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [tutorialsPageLayout, setTutorialsPageLayout] = useState(() =>
+    resolveTutorialsPageLayout(settings.tutorialsPageLayout, settings)
+  );
   const [tutorialDocSections, setTutorialDocSections] = useState<DocumentSectionConfig[]>(() =>
     resolveDocumentSections(settings.tutorialDocumentSections, [])
   );
@@ -128,25 +135,30 @@ export function AdminTutorialsPage() {
   }, []);
 
   useEffect(() => {
+    setTutorialsPageLayout(resolveTutorialsPageLayout(settings.tutorialsPageLayout, settings));
     setTutorialDocSections(resolveDocumentSections(settings.tutorialDocumentSections, []));
-  }, [settings.tutorialDocumentSections]);
+  }, [settings.tutorialsPageLayout, settings.tutorialDocumentSections, settings.siteName]);
 
-  const handleSaveTutorialDocs = async () => {
+  const handleSaveTutorialPage = async () => {
     setSavingDocs(true);
     setDocsFeedback(null);
     try {
       await saveWebsiteSettings({
+        tutorialsPageLayout: resolveTutorialsPageLayout(tutorialsPageLayout, settings),
         tutorialDocumentSections: resolveDocumentSections(tutorialDocSections, []),
       });
       await refreshSettings();
       setDocsFeedback({
         type: 'success',
-        text: 'Tutorials page PDF/document sections saved and published live!',
+        text: 'Tutorials page design, hero, newsletter, and PDF/document sections saved live!',
       });
     } catch (err) {
       setDocsFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Unable to save document sections.',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to save Tutorials page settings.',
       });
     } finally {
       setSavingDocs(false);
@@ -249,17 +261,21 @@ export function AdminTutorialsPage() {
     setSaveError(null);
     setSavedNotice(null);
     setShowVideoPreview(false);
-    void getTutorialByIdFresh(t.tutorialId).then((fresh) => {
-      if (fresh) {
-        setEditing((curr) => {
-          if (curr && curr.tutorialId === t.tutorialId) {
-            applyTutorialToForm(fresh);
-            return fresh;
-          }
-          return curr;
-        });
-      }
-    });
+    void getTutorialByIdFresh(t.tutorialId)
+      .then((fresh) => {
+        if (fresh) {
+          setEditing((curr) => {
+            if (curr && curr.tutorialId === t.tutorialId) {
+              applyTutorialToForm(fresh);
+              return fresh;
+            }
+            return curr;
+          });
+        }
+      })
+      .catch(() => {
+        // Keep existing cached record if fresh fetch fails transiently
+      });
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -411,6 +427,19 @@ export function AdminTutorialsPage() {
                 Dismiss
               </button>
             </div>
+          </div>
+        )}
+
+        {!editing && saveError && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between gap-3">
+            <span>{saveError}</span>
+            <button
+              type="button"
+              onClick={() => setSaveError(null)}
+              className="hover:underline shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
@@ -885,8 +914,17 @@ export function AdminTutorialsPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await deleteTutorial(t.tutorialId);
-                            await load();
+                            try {
+                              setSaveError(null);
+                              await deleteTutorial(t.tutorialId);
+                              await load();
+                            } catch (err) {
+                              setSaveError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Unable to delete this tutorial.'
+                              );
+                            }
                           }}
                           aria-label={`Delete ${t.title}`}
                           className="p-1.5 text-slate-500 hover:text-red-600"
@@ -909,17 +947,25 @@ export function AdminTutorialsPage() {
           </div>
         </div>
 
-        {/* Downloadable PDF / Document Sections for Tutorials Page */}
-        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
-          <DocumentSectionsEditor
-            title="Downloadable PDF & Document Sections (Tutorials Page)"
-            description="Create custom sections on the public Tutorials page and upload any PDF, study sheet, or document users can open or download."
-            storageFolder="cms/tutorial-docs"
-            sections={tutorialDocSections}
-            onChange={setTutorialDocSections}
-            defaultNewSectionHeading="Tutorial Resources & PDFs"
-            defaultNewSectionSubtitle="Download reference sheets, handouts, and practice guides."
+        {/* Tutorials Page Design, Hero, Newsletter & Downloadable PDF / Document Sections */}
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-6">
+          <TutorialsLayoutEditor
+            value={tutorialsPageLayout}
+            onChange={setTutorialsPageLayout}
+            siteName={settings.siteName}
           />
+
+          <div className="pt-6 border-t border-slate-200 dark:border-slate-800">
+            <DocumentSectionsEditor
+              title="Downloadable PDF & Document Sections (Tutorials Page)"
+              description="Create custom sections on the public Tutorials page and upload any PDF, study sheet, or document users can open or download."
+              storageFolder="cms/tutorial-docs"
+              sections={tutorialDocSections}
+              onChange={setTutorialDocSections}
+              defaultNewSectionHeading="Tutorial Resources & PDFs"
+              defaultNewSectionSubtitle="Download reference sheets, handouts, and practice guides."
+            />
+          </div>
 
           {docsFeedback && (
             <div
@@ -945,10 +991,10 @@ export function AdminTutorialsPage() {
             <button
               type="button"
               disabled={savingDocs}
-              onClick={handleSaveTutorialDocs}
+              onClick={handleSaveTutorialPage}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold hover:bg-[#1D4ED8] disabled:opacity-50 cursor-pointer"
             >
-              {savingDocs ? 'Saving...' : 'Save Document Sections'}
+              {savingDocs ? 'Saving...' : 'Save Tutorials Page Design & Docs'}
             </button>
           </div>
         </div>

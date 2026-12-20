@@ -1219,6 +1219,7 @@ export interface WebsiteSettings {
   aboutSections?: AboutSectionsConfig;
   contactPageLayout?: ContactPageLayoutConfig;
   contactDocumentSections?: DocumentSectionConfig[];
+  tutorialsPageLayout?: TutorialsPageLayoutConfig;
   tutorialDocumentSections?: DocumentSectionConfig[];
   maintenanceMode: boolean;
   updatedAt: any;
@@ -1253,6 +1254,32 @@ export interface DocumentSectionConfig {
   openButtonLabel?: string;
   downloadButtonLabel?: string;
   items: DocumentCardItem[];
+}
+
+export interface TutorialsPageLayoutConfig {
+  heroBgImageUrl?: string;
+  heroBgColor?: string;
+  heroOverlayOpacity?: number;
+  heroShowBrandLockup?: boolean;
+  heroHeading?: string;
+  heroSubtitle?: string;
+  heroTextAlign?: 'left' | 'center';
+  pageBgColor?: string;
+  filterBarBgColor?: string;
+  accentColor?: string;
+  showCategoryFilters?: boolean;
+  showSearchBar?: boolean;
+  searchPlaceholder?: string;
+  gridColumns?: 2 | 3 | 4;
+  emptyStateText?: string;
+  showNewsletter?: boolean;
+  newsletterHeading?: string;
+  newsletterSubtitle?: string;
+  newsletterPlaceholder?: string;
+  newsletterButtonText?: string;
+  newsletterButtonColor?: string;
+  newsletterBgColor?: string;
+  newsletterConsentText?: string;
 }
 
 export interface ContactPageLayoutConfig {

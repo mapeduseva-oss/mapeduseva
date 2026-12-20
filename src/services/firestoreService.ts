@@ -22,6 +22,7 @@ import { resolveAboutSections } from '../utils/aboutSectionsDefaults';
 import {
   resolveContactPageLayout,
   resolveDocumentSections,
+  resolveTutorialsPageLayout,
 } from '../utils/documentSectionsDefaults';
 import type {
   ActivityLogItem,
@@ -157,6 +158,12 @@ export async function saveWebsiteSettings(settings: Partial<WebsiteSettings>): P
     if (Array.isArray(payload.contactDocumentSections)) {
       payload.contactDocumentSections = stripUndefinedDeep(
         resolveDocumentSections(payload.contactDocumentSections)
+      );
+    }
+
+    if (payload.tutorialsPageLayout && typeof payload.tutorialsPageLayout === 'object') {
+      payload.tutorialsPageLayout = stripUndefinedDeep(
+        resolveTutorialsPageLayout(payload.tutorialsPageLayout, settings)
       );
     }
 

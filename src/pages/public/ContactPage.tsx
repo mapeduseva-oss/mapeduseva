@@ -107,7 +107,7 @@ export function ContactPage() {
         messageId: makeId('nl'),
         name: 'Newsletter Subscriber',
         email: trimmed,
-        mobile: 'N/A',
+        mobile: 'Not provided',
         subject: 'Newsletter Subscription',
         message: `Newsletter signup requested by ${trimmed}. Consent accepted.`,
       });

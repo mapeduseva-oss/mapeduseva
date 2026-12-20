@@ -3,6 +3,7 @@ import type {
   ContactPageLayoutConfig,
   DocumentCardItem,
   DocumentSectionConfig,
+  TutorialsPageLayoutConfig,
   WebsiteSettings,
 } from '../types/academy';
 
@@ -192,6 +193,80 @@ export function resolveContactPageLayout(
     messagePlaceholder: clampStr(s.messagePlaceholder, d.messagePlaceholder, 100),
     submitButtonText: clampStr(s.submitButtonText, d.submitButtonText, 60),
     accentColor: sanitizeDocColor(s.accentColor, d.accentColor),
+    showNewsletter: s.showNewsletter !== false,
+    newsletterHeading: clampStr(s.newsletterHeading, d.newsletterHeading, 120),
+    newsletterSubtitle: clampStr(s.newsletterSubtitle, d.newsletterSubtitle, 200),
+    newsletterPlaceholder: clampStr(s.newsletterPlaceholder, d.newsletterPlaceholder, 80),
+    newsletterButtonText: clampStr(s.newsletterButtonText, d.newsletterButtonText, 50),
+    newsletterButtonColor: sanitizeDocColor(s.newsletterButtonColor, d.newsletterButtonColor),
+    newsletterBgColor: sanitizeDocColor(s.newsletterBgColor, d.newsletterBgColor),
+    newsletterConsentText: clampStr(s.newsletterConsentText, d.newsletterConsentText, 160),
+  };
+}
+
+export function getDefaultTutorialsPageLayout(
+  settings?: Partial<Pick<WebsiteSettings, 'siteName'>> | null
+): Required<TutorialsPageLayoutConfig> {
+  const siteName = settings?.siteName?.trim() || "Professional's Academy";
+  return {
+    heroBgImageUrl: '',
+    heroBgColor: '#0B1F3A',
+    heroOverlayOpacity: 75,
+    heroShowBrandLockup: true,
+    heroHeading: 'Tutor Material & Video Tutorials',
+    heroSubtitle: `Focused topic workshops, problem-solving sprints, and downloadable reference sheets recorded by ${siteName} faculty.`,
+    heroTextAlign: 'left',
+    pageBgColor: '',
+    filterBarBgColor: '',
+    accentColor: '#1D4ED8',
+    showCategoryFilters: true,
+    showSearchBar: true,
+    searchPlaceholder: 'Search tutorials or tags...',
+    gridColumns: 4,
+    emptyStateText: 'No tutorials match your selected category or search query.',
+    showNewsletter: true,
+    newsletterHeading: 'Subscribe for newsletters',
+    newsletterSubtitle: 'Get new video tutorials, study notes, and exam sprint alerts in your inbox.',
+    newsletterPlaceholder: 'Enter your email',
+    newsletterButtonText: 'Subscribe',
+    newsletterButtonColor: '#E91E63',
+    newsletterBgColor: '#3949AB',
+    newsletterConsentText: 'I agree with privacy policy and terms',
+  };
+}
+
+export function resolveTutorialsPageLayout(
+  raw?: TutorialsPageLayoutConfig | null,
+  settings?: Partial<Pick<WebsiteSettings, 'siteName'>> | null
+): Required<TutorialsPageLayoutConfig> {
+  const d = getDefaultTutorialsPageLayout(settings);
+  const s = raw || {};
+  const optionalColor = (val: unknown): string => {
+    if (typeof val !== 'string' || !val.trim()) return '';
+    return SAFE_COLOR_RE.test(val.trim()) ? val.trim() : '';
+  };
+  return {
+    heroBgImageUrl:
+      typeof s.heroBgImageUrl === 'string'
+        ? s.heroBgImageUrl.trim().slice(0, 400000)
+        : d.heroBgImageUrl,
+    heroBgColor: sanitizeDocColor(s.heroBgColor, d.heroBgColor),
+    heroOverlayOpacity: clampNum(s.heroOverlayOpacity, d.heroOverlayOpacity, 0, 95),
+    heroShowBrandLockup: s.heroShowBrandLockup !== false,
+    heroHeading: clampStr(s.heroHeading, d.heroHeading, 140),
+    heroSubtitle: clampStr(s.heroSubtitle, d.heroSubtitle, 320),
+    heroTextAlign: s.heroTextAlign === 'center' ? 'center' : 'left',
+    pageBgColor: optionalColor(s.pageBgColor),
+    filterBarBgColor: optionalColor(s.filterBarBgColor),
+    accentColor: sanitizeDocColor(s.accentColor, d.accentColor),
+    showCategoryFilters: s.showCategoryFilters !== false,
+    showSearchBar: s.showSearchBar !== false,
+    searchPlaceholder: clampStr(s.searchPlaceholder, d.searchPlaceholder, 80),
+    gridColumns: ([2, 3, 4].includes(Number(s.gridColumns)) ? Number(s.gridColumns) : 4) as
+      | 2
+      | 3
+      | 4,
+    emptyStateText: clampStr(s.emptyStateText, d.emptyStateText, 180),
     showNewsletter: s.showNewsletter !== false,
     newsletterHeading: clampStr(s.newsletterHeading, d.newsletterHeading, 120),
     newsletterSubtitle: clampStr(s.newsletterSubtitle, d.newsletterSubtitle, 200),

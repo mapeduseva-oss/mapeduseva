@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   ExternalLink,
@@ -23,6 +23,10 @@ function SingleDocumentSection({ section }: { section: DocumentSectionConfig }) 
     section.defaultView === 'list' ? 'list' : 'grid'
   );
   const [activeCategory, setActiveCategory] = useState<string>('All');
+
+  useEffect(() => {
+    setViewMode(section.defaultView === 'list' ? 'list' : 'grid');
+  }, [section.defaultView]);
 
   const visibleItems = useMemo(
     () => (section.items || []).filter((it) => it.enabled !== false && it.title.trim()),

@@ -716,6 +716,14 @@
           "type": "array",
           "maxItems": 12
         },
+        "tutorialsPageLayout": {
+          "type": "object",
+          "properties": {
+            "heroBgImageUrl": { "type": "string", "maxLength": 400000 },
+            "heroHeading": { "type": "string", "maxLength": 140 },
+            "heroSubtitle": { "type": "string", "maxLength": 320 }
+          }
+        },
         "tutorialDocumentSections": {
           "type": "array",
           "maxItems": 12
