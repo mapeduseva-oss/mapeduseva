@@ -1217,8 +1217,81 @@ export interface WebsiteSettings {
   showcaseConfig?: ShowcaseManagerConfig;
   checkoutPageConfig?: CheckoutPageConfig;
   aboutSections?: AboutSectionsConfig;
+  contactPageLayout?: ContactPageLayoutConfig;
+  contactDocumentSections?: DocumentSectionConfig[];
+  tutorialDocumentSections?: DocumentSectionConfig[];
   maintenanceMode: boolean;
   updatedAt: any;
+}
+
+export interface DocumentCardItem {
+  id: string;
+  title: string;
+  category?: string;
+  subtitle?: string;
+  description?: string;
+  fileUrl: string;
+  fileName?: string;
+  fileType?: string;
+  enabled?: boolean;
+}
+
+export interface DocumentSectionConfig {
+  id: string;
+  heading: string;
+  subtitle?: string;
+  enabled?: boolean;
+  defaultView?: 'grid' | 'list';
+  columns?: 2 | 3 | 4;
+  accentColor?: string;
+  iconBgColor?: string;
+  iconColor?: string;
+  categoryColor?: string;
+  showCategoryFilter?: boolean;
+  showOpenButton?: boolean;
+  showDownloadButton?: boolean;
+  openButtonLabel?: string;
+  downloadButtonLabel?: string;
+  items: DocumentCardItem[];
+}
+
+export interface ContactPageLayoutConfig {
+  heroBgImageUrl?: string;
+  heroOverlayOpacity?: number;
+  heroHeading?: string;
+  heroSubtitle?: string;
+  helpCardTitle?: string;
+  callLabel?: string;
+  emailLabel?: string;
+  locationLabel?: string;
+  showSocialIcons?: boolean;
+  showWhatsappButton?: boolean;
+  showOfficeHours?: boolean;
+  showMap?: boolean;
+  formCardTitle?: string;
+  nameLabel?: string;
+  namePlaceholder?: string;
+  emailFieldLabel?: string;
+  emailPlaceholder?: string;
+  phoneLabel?: string;
+  phonePlaceholder?: string;
+  showCountryField?: boolean;
+  countryLabel?: string;
+  defaultCountry?: string;
+  showSubjectField?: boolean;
+  subjectLabel?: string;
+  messageLabel?: string;
+  messagePlaceholder?: string;
+  submitButtonText?: string;
+  accentColor?: string;
+  showNewsletter?: boolean;
+  newsletterHeading?: string;
+  newsletterSubtitle?: string;
+  newsletterPlaceholder?: string;
+  newsletterButtonText?: string;
+  newsletterButtonColor?: string;
+  newsletterBgColor?: string;
+  newsletterConsentText?: string;
 }
 
 export type AboutFeatureIconKey =

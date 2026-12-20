@@ -23,6 +23,8 @@ import {
 import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
 import { formatCompactNumber } from '../../utils/numberFormat';
 import { TutorialPageEditor } from '../../components/admin/TutorialPageEditor';
+import { DocumentSectionsEditor } from '../../components/admin/DocumentSectionsEditor';
+import { resolveDocumentSections } from '../../utils/documentSectionsDefaults';
 import {
   DEFAULT_TUTORIAL_HERO_CONFIG,
   DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
@@ -34,6 +36,7 @@ import {
   resolveShareConfig,
 } from '../../utils/tutorialDefaults';
 import type {
+  DocumentSectionConfig,
   PartnerSchoolItem,
   SchoolFeePayment,
   TutorialCustomSegment,
@@ -60,9 +63,15 @@ const TUTORIAL_CATEGORY_PRESETS = [
 ];
 
 export function AdminTutorialsPage() {
+  const { settings, refreshSettings } = useSettings();
   const [tutorials, setTutorials] = useState<TutorialItem[]>([]);
   const [editing, setEditing] = useState<TutorialItem | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [tutorialDocSections, setTutorialDocSections] = useState<DocumentSectionConfig[]>(() =>
+    resolveDocumentSections(settings.tutorialDocumentSections, [])
+  );
+  const [savingDocs, setSavingDocs] = useState(false);
+  const [docsFeedback, setDocsFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Competitive Exams');
@@ -117,6 +126,32 @@ export function AdminTutorialsPage() {
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    setTutorialDocSections(resolveDocumentSections(settings.tutorialDocumentSections, []));
+  }, [settings.tutorialDocumentSections]);
+
+  const handleSaveTutorialDocs = async () => {
+    setSavingDocs(true);
+    setDocsFeedback(null);
+    try {
+      await saveWebsiteSettings({
+        tutorialDocumentSections: resolveDocumentSections(tutorialDocSections, []),
+      });
+      await refreshSettings();
+      setDocsFeedback({
+        type: 'success',
+        text: 'Tutorials page PDF/document sections saved and published live!',
+      });
+    } catch (err) {
+      setDocsFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to save document sections.',
+      });
+    } finally {
+      setSavingDocs(false);
+    }
+  };
 
   const handleToggleEnrollButton = async (t: TutorialItem) => {
     setTogglingEnrollId(t.tutorialId);
@@ -871,6 +906,50 @@ export function AdminTutorialsPage() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+
+        {/* Downloadable PDF / Document Sections for Tutorials Page */}
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+          <DocumentSectionsEditor
+            title="Downloadable PDF & Document Sections (Tutorials Page)"
+            description="Create custom sections on the public Tutorials page and upload any PDF, study sheet, or document users can open or download."
+            storageFolder="cms/tutorial-docs"
+            sections={tutorialDocSections}
+            onChange={setTutorialDocSections}
+            defaultNewSectionHeading="Tutorial Resources & PDFs"
+            defaultNewSectionSubtitle="Download reference sheets, handouts, and practice guides."
+          />
+
+          {docsFeedback && (
+            <div
+              className={`p-3 rounded-xl text-xs font-semibold border ${
+                docsFeedback.type === 'success'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-700 dark:text-red-300'
+              }`}
+            >
+              {docsFeedback.text}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <Link
+              to="/tutorials"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline"
+            >
+              View Live Tutorials Page <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+            <button
+              type="button"
+              disabled={savingDocs}
+              onClick={handleSaveTutorialDocs}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold hover:bg-[#1D4ED8] disabled:opacity-50 cursor-pointer"
+            >
+              {savingDocs ? 'Saving...' : 'Save Document Sections'}
+            </button>
           </div>
         </div>
       </div>

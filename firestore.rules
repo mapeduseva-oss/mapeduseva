@@ -555,6 +555,9 @@ service cloud.firestore {
         && (!('showcaseConfig' in data) || data.showcaseConfig == null || isValidShowcaseConfig(data.showcaseConfig))
         && (!('checkoutPageConfig' in data) || data.checkoutPageConfig == null || isValidCheckoutPageConfig(data.checkoutPageConfig))
         && (!('aboutSections' in data) || data.aboutSections == null || isValidAboutSections(data.aboutSections))
+        && (!('contactPageLayout' in data) || data.contactPageLayout == null || isValidContactPageLayout(data.contactPageLayout))
+        && isValidBoundedList(data, 'contactDocumentSections', 12)
+        && isValidBoundedList(data, 'tutorialDocumentSections', 12)
         && isValidOptionalString(data, 'courseAgreementTitle', 180)
         && isValidOptionalString(data, 'courseAgreementUrl', 400000)
         && isValidOptionalString(data, 'courseAgreementBody', 12000)
@@ -605,6 +608,12 @@ service cloud.firestore {
         && (!('teamSection' in cfg) || cfg.teamSection == null || (cfg.teamSection is map && cfg.teamSection.size() <= 10));
     }
 
+    function isValidContactPageLayout(cfg) {
+      return cfg is map
+        && cfg.size() <= 45
+        && isValidOptionalString(cfg, 'heroBgImageUrl', 400000);
+    }
+
     function isValidWebsiteSettingsFields(data, keys) {
       return (!('siteName' in keys) || (data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120))
         && (!('tagline' in keys) || (data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200))
@@ -635,6 +644,9 @@ service cloud.firestore {
         && (!('showcaseConfig' in keys) || !('showcaseConfig' in data) || data.showcaseConfig == null || isValidShowcaseConfig(data.showcaseConfig))
         && (!('checkoutPageConfig' in keys) || !('checkoutPageConfig' in data) || data.checkoutPageConfig == null || isValidCheckoutPageConfig(data.checkoutPageConfig))
         && (!('aboutSections' in keys) || !('aboutSections' in data) || data.aboutSections == null || isValidAboutSections(data.aboutSections))
+        && (!('contactPageLayout' in keys) || !('contactPageLayout' in data) || data.contactPageLayout == null || isValidContactPageLayout(data.contactPageLayout))
+        && (!('contactDocumentSections' in keys) || isValidBoundedList(data, 'contactDocumentSections', 12))
+        && (!('tutorialDocumentSections' in keys) || isValidBoundedList(data, 'tutorialDocumentSections', 12))
         && (!('courseAgreementTitle' in keys) || isValidOptionalString(data, 'courseAgreementTitle', 180))
         && (!('courseAgreementUrl' in keys) || isValidOptionalString(data, 'courseAgreementUrl', 400000))
         && (!('courseAgreementBody' in keys) || isValidOptionalString(data, 'courseAgreementBody', 12000))

@@ -33,6 +33,13 @@ import {
 } from '../../components/admin/CmsContentEditors';
 import { AboutSectionsEditor } from '../../components/admin/AboutSectionsEditor';
 import { resolveAboutSections } from '../../utils/aboutSectionsDefaults';
+import { ContactLayoutEditor } from '../../components/admin/ContactLayoutEditor';
+import { DocumentSectionsEditor } from '../../components/admin/DocumentSectionsEditor';
+import {
+  getDefaultContactDocumentSections,
+  resolveContactPageLayout,
+  resolveDocumentSections,
+} from '../../utils/documentSectionsDefaults';
 import { HeroMediaAndBgEditor } from '../../components/admin/HeroMediaAndBgEditor';
 import {
   WhyChooseAndJourneyEditor,
@@ -88,6 +95,7 @@ import type {
   ContactMessage,
   CorporateGrievanceCardConfig,
   CourseFaq,
+  DocumentSectionConfig,
   HeroBackgroundConfig,
   HeroShowcaseCardConfig,
   JobApplication,
@@ -563,6 +571,16 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   // Contact Page
   const [contactHeadline, setContactHeadline] = useState(settings.contactHeadline || '');
   const [contactSubtitle, setContactSubtitle] = useState(settings.contactSubtitle || '');
+  const [contactPageLayout, setContactPageLayout] = useState(() =>
+    resolveContactPageLayout(settings.contactPageLayout, settings)
+  );
+  const [contactDocumentSections, setContactDocumentSections] = useState<DocumentSectionConfig[]>(
+    () =>
+      resolveDocumentSections(
+        settings.contactDocumentSections,
+        getDefaultContactDocumentSections()
+      )
+  );
   const [officeHours, setOfficeHours] = useState(settings.officeHours || '');
   const [contactEmail, setContactEmail] = useState(settings.contactEmail);
   const [enquiryEmail, setEnquiryEmail] = useState(
@@ -686,6 +704,13 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setAboutSections(resolveAboutSections(settings.aboutSections, settings));
     setContactHeadline(settings.contactHeadline || '');
     setContactSubtitle(settings.contactSubtitle || '');
+    setContactPageLayout(resolveContactPageLayout(settings.contactPageLayout, settings));
+    setContactDocumentSections(
+      resolveDocumentSections(
+        settings.contactDocumentSections,
+        getDefaultContactDocumentSections()
+      )
+    );
     setOfficeHours(settings.officeHours || '');
     setContactEmail(settings.contactEmail);
     setEnquiryEmail(settings.enquiryEmail || 'enquiry@mapeduseva.co.in');
@@ -953,6 +978,8 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         testimonials: cleanedTestimonials,
         contactHeadline: contactHeadline.trim(),
         contactSubtitle: contactSubtitle.trim(),
+        contactPageLayout: resolveContactPageLayout(contactPageLayout, settings),
+        contactDocumentSections: resolveDocumentSections(contactDocumentSections),
         officeHours: officeHours.trim(),
         contactEmail: contactEmail.trim(),
         enquiryEmail: enquiryEmail.trim(),
@@ -2066,6 +2093,24 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
+              </div>
+
+              <ContactLayoutEditor
+                value={contactPageLayout}
+                onChange={setContactPageLayout}
+                siteName={settings.siteName}
+              />
+
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+                <DocumentSectionsEditor
+                  title="Downloadable PDF & Document Sections (Contact Us Page)"
+                  description="Create sections such as Agreements, Brochures, or Forms and upload downloadable PDFs/documents."
+                  storageFolder="cms/contact-docs"
+                  sections={contactDocumentSections}
+                  onChange={setContactDocumentSections}
+                  defaultNewSectionHeading="Agreements"
+                  defaultNewSectionSubtitle="Read our course and faculty agreements. Click a document to open or download."
+                />
               </div>
             </div>
           )}

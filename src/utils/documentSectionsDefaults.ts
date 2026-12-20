@@ -1,0 +1,299 @@
+import { GENERATED_ASSETS } from '../data/demoSeedData';
+import type {
+  ContactPageLayoutConfig,
+  DocumentCardItem,
+  DocumentSectionConfig,
+  WebsiteSettings,
+} from '../types/academy';
+
+const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgb\([\d\s.,%]+\)|rgba\([\d\s.,%]+\))$/;
+
+export function sanitizeDocColor(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  return SAFE_COLOR_RE.test(trimmed) ? trimmed : fallback;
+}
+
+export function isSafeDocUrl(raw?: string | null): boolean {
+  if (!raw || typeof raw !== 'string') return false;
+  const v = raw.trim();
+  if (!v) return false;
+  if (v.startsWith('/')) return !v.startsWith('//');
+  if (
+    v.startsWith('data:application/pdf;') ||
+    v.startsWith('data:image/') ||
+    v.startsWith('data:text/') ||
+    v.startsWith('data:application/msword') ||
+    v.startsWith('data:application/vnd.')
+  ) {
+    return true;
+  }
+  try {
+    const parsed = new URL(v);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function isSafeBgImageUrl(raw?: string | null): boolean {
+  if (!raw || typeof raw !== 'string') return false;
+  const v = raw.trim();
+  if (!v) return false;
+  if (v.startsWith('/')) return !v.startsWith('//');
+  if (v.startsWith('data:image/')) return true;
+  try {
+    const parsed = new URL(v);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function makeDocId(prefix = 'doc'): string {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function inferFileType(fileNameOrUrl?: string): string {
+  const s = (fileNameOrUrl || '').toLowerCase();
+  if (s.includes('.pdf') || s.startsWith('data:application/pdf')) return 'PDF';
+  if (s.includes('.docx') || s.includes('.doc')) return 'DOC';
+  if (s.includes('.pptx') || s.includes('.ppt')) return 'PPT';
+  if (s.includes('.xlsx') || s.includes('.xls') || s.includes('.csv')) return 'XLS';
+  if (/\.(png|jpe?g|webp|gif|svg)/i.test(s) || s.startsWith('data:image/')) return 'IMG';
+  return 'PDF';
+}
+
+export function triggerDocumentDownload(item: DocumentCardItem): void {
+  if (!isSafeDocUrl(item.fileUrl)) return;
+  const ext = (item.fileType || 'pdf').toLowerCase();
+  const baseName = (item.fileName || item.title || 'document')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, '_');
+  const fileName = baseName.includes('.') ? baseName : `${baseName}.${ext === 'img' ? 'png' : ext}`;
+
+  const a = document.createElement('a');
+  a.href = item.fileUrl.trim();
+  a.download = fileName;
+  if (/^https?:\/\//i.test(item.fileUrl.trim())) {
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+  }
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+export const COUNTRY_OPTIONS = [
+  'India',
+  'United States',
+  'United Kingdom',
+  'Canada',
+  'Australia',
+  'Singapore',
+  'United Arab Emirates',
+  'Germany',
+  'New Zealand',
+  'Other',
+];
+
+function clampStr(raw: unknown, fallback: string, maxLen: number): string {
+  if (typeof raw !== 'string') return fallback;
+  return raw.slice(0, maxLen);
+}
+
+function clampNum(raw: unknown, fallback: number, min: number, max: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+export function getDefaultContactPageLayout(
+  settings?: Partial<Pick<WebsiteSettings, 'siteName' | 'contactHeadline' | 'contactSubtitle'>> | null
+): Required<ContactPageLayoutConfig> {
+  const siteName = settings?.siteName?.trim() || "Professional's Academy";
+  return {
+    heroBgImageUrl: GENERATED_ASSETS.hero,
+    heroOverlayOpacity: 72,
+    heroHeading: settings?.contactHeadline?.trim() || 'Contact Us',
+    heroSubtitle:
+      settings?.contactSubtitle?.trim() ||
+      `Get in touch with the team behind ${siteName} for any questions or inquiries.`,
+    helpCardTitle: 'Need more help?',
+    callLabel: 'Call Now',
+    emailLabel: 'Email Address',
+    locationLabel: 'Location',
+    showSocialIcons: true,
+    showWhatsappButton: false,
+    showOfficeHours: false,
+    showMap: false,
+    formCardTitle: 'Get in touch with us.',
+    nameLabel: 'Name',
+    namePlaceholder: 'Your name',
+    emailFieldLabel: 'Email',
+    emailPlaceholder: 'Your email address',
+    phoneLabel: 'Phone',
+    phonePlaceholder: 'Your phone number',
+    showCountryField: true,
+    countryLabel: 'Country',
+    defaultCountry: 'India',
+    showSubjectField: false,
+    subjectLabel: 'Subject',
+    messageLabel: 'Message',
+    messagePlaceholder: 'Your message',
+    submitButtonText: 'Send Message',
+    accentColor: '#3B51A3',
+    showNewsletter: true,
+    newsletterHeading: 'Subscribe for newsletters',
+    newsletterSubtitle: 'Subscribe to our newsletter for latest updates',
+    newsletterPlaceholder: 'Enter your email',
+    newsletterButtonText: 'Subscribe',
+    newsletterButtonColor: '#E91E63',
+    newsletterBgColor: '#3949AB',
+    newsletterConsentText: 'I agree with privacy policy and terms',
+  };
+}
+
+export function resolveContactPageLayout(
+  raw?: ContactPageLayoutConfig | null,
+  settings?: Partial<Pick<WebsiteSettings, 'siteName' | 'contactHeadline' | 'contactSubtitle'>> | null
+): Required<ContactPageLayoutConfig> {
+  const d = getDefaultContactPageLayout(settings);
+  const s = raw || {};
+  return {
+    heroBgImageUrl:
+      typeof s.heroBgImageUrl === 'string'
+        ? s.heroBgImageUrl.trim().slice(0, 400000)
+        : d.heroBgImageUrl,
+    heroOverlayOpacity: clampNum(s.heroOverlayOpacity, d.heroOverlayOpacity, 0, 95),
+    heroHeading: clampStr(s.heroHeading, d.heroHeading, 140),
+    heroSubtitle: clampStr(s.heroSubtitle, d.heroSubtitle, 320),
+    helpCardTitle: clampStr(s.helpCardTitle, d.helpCardTitle, 100),
+    callLabel: clampStr(s.callLabel, d.callLabel, 60),
+    emailLabel: clampStr(s.emailLabel, d.emailLabel, 60),
+    locationLabel: clampStr(s.locationLabel, d.locationLabel, 60),
+    showSocialIcons: s.showSocialIcons !== false,
+    showWhatsappButton: Boolean(s.showWhatsappButton),
+    showOfficeHours: Boolean(s.showOfficeHours),
+    showMap: Boolean(s.showMap),
+    formCardTitle: clampStr(s.formCardTitle, d.formCardTitle, 100),
+    nameLabel: clampStr(s.nameLabel, d.nameLabel, 50),
+    namePlaceholder: clampStr(s.namePlaceholder, d.namePlaceholder, 80),
+    emailFieldLabel: clampStr(s.emailFieldLabel, d.emailFieldLabel, 50),
+    emailPlaceholder: clampStr(s.emailPlaceholder, d.emailPlaceholder, 80),
+    phoneLabel: clampStr(s.phoneLabel, d.phoneLabel, 50),
+    phonePlaceholder: clampStr(s.phonePlaceholder, d.phonePlaceholder, 80),
+    showCountryField: s.showCountryField !== false,
+    countryLabel: clampStr(s.countryLabel, d.countryLabel, 50),
+    defaultCountry: clampStr(s.defaultCountry, d.defaultCountry, 60),
+    showSubjectField: Boolean(s.showSubjectField),
+    subjectLabel: clampStr(s.subjectLabel, d.subjectLabel, 50),
+    messageLabel: clampStr(s.messageLabel, d.messageLabel, 50),
+    messagePlaceholder: clampStr(s.messagePlaceholder, d.messagePlaceholder, 100),
+    submitButtonText: clampStr(s.submitButtonText, d.submitButtonText, 60),
+    accentColor: sanitizeDocColor(s.accentColor, d.accentColor),
+    showNewsletter: s.showNewsletter !== false,
+    newsletterHeading: clampStr(s.newsletterHeading, d.newsletterHeading, 120),
+    newsletterSubtitle: clampStr(s.newsletterSubtitle, d.newsletterSubtitle, 200),
+    newsletterPlaceholder: clampStr(s.newsletterPlaceholder, d.newsletterPlaceholder, 80),
+    newsletterButtonText: clampStr(s.newsletterButtonText, d.newsletterButtonText, 50),
+    newsletterButtonColor: sanitizeDocColor(s.newsletterButtonColor, d.newsletterButtonColor),
+    newsletterBgColor: sanitizeDocColor(s.newsletterBgColor, d.newsletterBgColor),
+    newsletterConsentText: clampStr(s.newsletterConsentText, d.newsletterConsentText, 160),
+  };
+}
+
+export function createEmptyDocumentSection(
+  heading = 'Agreements',
+  subtitle = 'Read our official documents and agreements. Click a document to open or download.'
+): DocumentSectionConfig {
+  return {
+    id: makeDocId('dsec'),
+    heading,
+    subtitle,
+    enabled: true,
+    defaultView: 'grid',
+    columns: 4,
+    accentColor: '#D4AF37',
+    iconBgColor: '#FEE2E2',
+    iconColor: '#B91C1C',
+    categoryColor: '#B8860B',
+    showCategoryFilter: false,
+    showOpenButton: true,
+    showDownloadButton: true,
+    openButtonLabel: 'Open',
+    downloadButtonLabel: 'Download',
+    items: [],
+  };
+}
+
+export function getDefaultContactDocumentSections(): DocumentSectionConfig[] {
+  return [
+    {
+      id: 'contact_agreements',
+      heading: 'Agreements',
+      subtitle: 'Read our course and faculty agreements. Click a document to open or download.',
+      enabled: true,
+      defaultView: 'grid',
+      columns: 4,
+      accentColor: '#D4AF37',
+      iconBgColor: '#FEE2E2',
+      iconColor: '#B91C1C',
+      categoryColor: '#B8860B',
+      showCategoryFilter: false,
+      showOpenButton: true,
+      showDownloadButton: true,
+      openButtonLabel: 'Open',
+      downloadButtonLabel: 'Download',
+      items: [],
+    },
+  ];
+}
+
+export function resolveDocumentSections(
+  raw: unknown,
+  fallback: DocumentSectionConfig[] = []
+): DocumentSectionConfig[] {
+  if (!Array.isArray(raw)) return fallback;
+  return raw
+    .filter((sec): sec is DocumentSectionConfig => Boolean(sec && typeof sec === 'object'))
+    .slice(0, 12)
+    .map((sec, sIdx) => {
+      const items: DocumentCardItem[] = Array.isArray(sec.items)
+        ? sec.items
+            .filter((it): it is DocumentCardItem => Boolean(it && typeof it === 'object'))
+            .slice(0, 40)
+            .map((it, iIdx) => ({
+              id: clampStr(it.id, `doc_${sIdx}_${iIdx}`, 64) || `doc_${sIdx}_${iIdx}`,
+              title: clampStr(it.title, 'Untitled Document', 180).trim() || 'Untitled Document',
+              category: clampStr(it.category, '', 60).trim(),
+              subtitle: clampStr(it.subtitle, '', 140).trim(),
+              description: clampStr(it.description, '', 400).trim(),
+              fileUrl: clampStr(it.fileUrl, '', 400000).trim(),
+              fileName: clampStr(it.fileName, '', 180).trim(),
+              fileType: clampStr(it.fileType, inferFileType(it.fileName || it.fileUrl), 16)
+                .trim()
+                .toUpperCase(),
+              enabled: it.enabled !== false,
+            }))
+        : [];
+      return {
+        id: clampStr(sec.id, `dsec_${sIdx}`, 64) || `dsec_${sIdx}`,
+        heading: clampStr(sec.heading, 'Documents', 140).trim() || 'Documents',
+        subtitle: clampStr(sec.subtitle, '', 300).trim(),
+        enabled: sec.enabled !== false,
+        defaultView: sec.defaultView === 'list' ? 'list' : 'grid',
+        columns: ([2, 3, 4].includes(Number(sec.columns)) ? Number(sec.columns) : 4) as 2 | 3 | 4,
+        accentColor: sanitizeDocColor(sec.accentColor, '#D4AF37'),
+        iconBgColor: sanitizeDocColor(sec.iconBgColor, '#FEE2E2'),
+        iconColor: sanitizeDocColor(sec.iconColor, '#B91C1C'),
+        categoryColor: sanitizeDocColor(sec.categoryColor, '#B8860B'),
+        showCategoryFilter: Boolean(sec.showCategoryFilter),
+        showOpenButton: sec.showOpenButton !== false,
+        showDownloadButton: sec.showDownloadButton !== false,
+        openButtonLabel: clampStr(sec.openButtonLabel, 'Open', 40) || 'Open',
+        downloadButtonLabel: clampStr(sec.downloadButtonLabel, 'Download', 40) || 'Download',
+        items,
+      };
+    });
+}

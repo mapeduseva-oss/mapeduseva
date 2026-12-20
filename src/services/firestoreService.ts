@@ -19,6 +19,10 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { resolveCheckoutPageConfig } from '../utils/checkoutDefaults';
 import { resolveAboutSections } from '../utils/aboutSectionsDefaults';
+import {
+  resolveContactPageLayout,
+  resolveDocumentSections,
+} from '../utils/documentSectionsDefaults';
 import type {
   ActivityLogItem,
   AdminUser,
@@ -141,6 +145,24 @@ export async function saveWebsiteSettings(settings: Partial<WebsiteSettings>): P
     if (payload.aboutSections && typeof payload.aboutSections === 'object') {
       payload.aboutSections = stripUndefinedDeep(
         resolveAboutSections(payload.aboutSections, settings)
+      );
+    }
+
+    if (payload.contactPageLayout && typeof payload.contactPageLayout === 'object') {
+      payload.contactPageLayout = stripUndefinedDeep(
+        resolveContactPageLayout(payload.contactPageLayout, settings)
+      );
+    }
+
+    if (Array.isArray(payload.contactDocumentSections)) {
+      payload.contactDocumentSections = stripUndefinedDeep(
+        resolveDocumentSections(payload.contactDocumentSections)
+      );
+    }
+
+    if (Array.isArray(payload.tutorialDocumentSections)) {
+      payload.tutorialDocumentSections = stripUndefinedDeep(
+        resolveDocumentSections(payload.tutorialDocumentSections)
       );
     }
 

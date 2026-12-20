@@ -704,6 +704,22 @@
             "teamSection": { "type": "object" }
           }
         },
+        "contactPageLayout": {
+          "type": "object",
+          "properties": {
+            "heroBgImageUrl": { "type": "string", "maxLength": 400000 },
+            "heroHeading": { "type": "string", "maxLength": 140 },
+            "heroSubtitle": { "type": "string", "maxLength": 320 }
+          }
+        },
+        "contactDocumentSections": {
+          "type": "array",
+          "maxItems": 12
+        },
+        "tutorialDocumentSections": {
+          "type": "array",
+          "maxItems": 12
+        },
         "heroCard": {
           "type": "object",
           "properties": {
