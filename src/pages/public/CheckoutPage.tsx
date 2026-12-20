@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Award,
   BookOpen,
@@ -145,6 +146,7 @@ export function CheckoutPage() {
   );
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
+  const [checkoutStep, setCheckoutStep] = useState<'cart' | 'billing'>('cart');
 
   useEffect(() => {
     if (profile) {
@@ -237,8 +239,14 @@ export function CheckoutPage() {
   };
 
   // Price Calculations
-  const originalTotal = items.reduce((sum, i) => sum + (i.price || i.discountedPrice), 0);
-  const subtotal = items.reduce((sum, i) => sum + i.discountedPrice, 0);
+  const originalTotal = items.reduce(
+    (sum, i) => sum + (Number(i.price ?? i.discountedPrice) || 0),
+    0
+  );
+  const subtotal = items.reduce(
+    (sum, i) => sum + (Number(i.discountedPrice ?? i.price) || 0),
+    0
+  );
   const catalogSavings = Math.max(0, originalTotal - subtotal);
 
   let discount = 0;
@@ -367,84 +375,270 @@ export function CheckoutPage() {
   return (
     <PublicLayout>
       <SeoHead
-        title={`Course Checkout | ${settings.siteName}`}
+        title={`${checkoutStep === 'cart' ? 'Your Shopping Cart' : 'Course Checkout'} | ${settings.siteName}`}
         description={`Complete your course enrollment securely at ${settings.siteName} (${BRAND_PARENT_UNIT}).`}
         canonicalPath="/checkout"
         noIndex
       />
 
-      {/* Checkout Header + Steps */}
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-              <h1 className="text-2xl sm:text-3xl font-bold font-display mt-0.5">
-                Course Checkout — Billing &amp; Gateway Selection
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                Enter your billing information and choose a payment gateway to proceed to payment mode details.
+      {items.length === 0 ? (
+        <div className="bg-[#F8FAFC] dark:bg-slate-950 min-h-[65vh] py-16">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <h1 className="text-3xl sm:text-4xl font-extrabold font-display text-center text-[#1E293B] dark:text-white tracking-tight">
+              Your Shopping Cart
+            </h1>
+            <div className="p-12 text-center bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl shadow-sm space-y-4">
+              <BookOpen className="w-10 h-10 mx-auto text-slate-400" />
+              <p className="text-base font-semibold text-slate-900 dark:text-white">
+                Your shopping cart is empty.
               </p>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-emerald-300 bg-white/5 border border-white/15 px-3.5 py-2 rounded-xl shrink-0">
-              <Lock className="w-4 h-4" />
-              <span>256-Bit Encrypted Checkout</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 sm:gap-4 pt-2 border-t border-white/10 text-xs">
-            {[
-              { step: '1', label: 'Billing & Select Gateway', active: true },
-              { step: '2', label: 'Enter Payment Mode Details', active: false },
-              { step: '3', label: 'Order Confirmation & Invoice', active: false },
-            ].map((s, i) => (
-              <div key={s.step} className="flex items-center gap-2">
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${
-                    s.active ? 'bg-[#1D4ED8] text-white' : 'bg-white/10 text-slate-300'
-                  }`}
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Explore structured courses, discounted multi-course bundles, and mentor tutorials to begin learning.
+              </p>
+              <div className="flex flex-wrap justify-center gap-3 pt-1">
+                <Link
+                  to="/courses"
+                  className="inline-flex px-5 py-2.5 rounded-lg text-xs font-semibold bg-[#CFA82E] text-white hover:bg-[#BC9622] transition-colors"
                 >
-                  {s.step}
-                </span>
-                <span className={s.active ? 'font-semibold text-white' : 'text-slate-400'}>
-                  {s.label}
-                </span>
-                {i < 2 && <span className="text-slate-600 hidden sm:inline">→</span>}
+                  Browse Courses
+                </Link>
+                <Link
+                  to="/tutorials"
+                  className="inline-flex px-5 py-2.5 rounded-lg text-xs font-semibold border border-[#CFA82E] text-[#B8921F] dark:text-amber-300 hover:bg-[#CFA82E]/10 transition-colors"
+                >
+                  Explore Video Tutorials
+                </Link>
               </div>
-            ))}
+            </div>
           </div>
         </div>
-      </section>
+      ) : checkoutStep === 'cart' ? (
+        /* Stage 1: Exact Reference "Your Shopping Cart" Layout */
+        <div className="bg-[#F8FAFC] dark:bg-slate-950 min-h-[70vh] py-12 sm:py-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-9">
+            <h1 className="text-3xl sm:text-4xl font-extrabold font-display text-center text-[#1F2937] dark:text-white tracking-tight">
+              Your Shopping Cart
+            </h1>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        {items.length === 0 ? (
-          <div className="p-12 text-center border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl space-y-4">
-            <BookOpen className="w-10 h-10 mx-auto text-slate-400" />
-            <p className="text-base font-semibold text-slate-900 dark:text-white">
-              Your checkout cart is empty.
-            </p>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Explore structured courses, discounted multi-course bundles, and mentor tutorials to begin learning.
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Link
-                to="/courses"
-                className="inline-flex px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] transition-colors"
-              >
-                Browse Courses
-              </Link>
-              <Link
-                to="/tutorials"
-                className="inline-flex px-5 py-2.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-              >
-                Explore Video Tutorials
-              </Link>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+              {/* Left Card: Cart Items */}
+              <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-[0_4px_20px_rgba(15,23,42,0.06)] divide-y divide-slate-100 dark:divide-slate-800">
+                {items.map((item) => {
+                  const instructorLabel =
+                    item.instructorName?.trim() ||
+                    (item.itemType === 'bundle'
+                      ? `${(item.includedCourseIds || []).length} Courses Included`
+                      : item.itemType === 'tutorial'
+                      ? 'Focused Video Tutorial'
+                      : item.itemType === 'plan'
+                      ? 'Academy Membership Pass'
+                      : settings.siteName);
+                  const metaParts = [
+                    item.duration?.trim() ||
+                      (item.itemType === 'tutorial'
+                        ? 'Lifetime access'
+                        : item.itemType === 'plan'
+                        ? 'Subscription'
+                        : ''),
+                    item.level?.trim() ||
+                      (item.itemType === 'bundle'
+                        ? 'Bundle'
+                        : item.itemType === 'tutorial'
+                        ? 'Video Tutorial'
+                        : item.itemType === 'plan'
+                        ? 'All Access'
+                        : ''),
+                  ].filter(Boolean);
+
+                  return (
+                    <div
+                      key={item.courseId}
+                      className="p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6"
+                    >
+                      {/* Thumbnail */}
+                      {item.thumbnail ? (
+                        <img
+                          src={item.thumbnail}
+                          alt={item.title}
+                          referrerPolicy="no-referrer"
+                          className="w-28 h-20 sm:w-[116px] sm:h-[76px] rounded-xl object-cover bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-28 h-20 sm:w-[116px] sm:h-[76px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center shrink-0">
+                          <BookOpen className="w-6 h-6 text-[#1D4ED8]" />
+                        </div>
+                      )}
+
+                      {/* Details */}
+                      <div className="flex-1 min-w-0">
+                        <h2 className="text-base sm:text-[17px] font-bold text-[#1E293B] dark:text-white leading-snug">
+                          {item.title}
+                        </h2>
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 truncate">
+                          Instructor: {instructorLabel}
+                        </p>
+                        {metaParts.length > 0 && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {metaParts.map((part, idx) => (
+                              <span key={idx}>{part}</span>
+                            ))}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Price Box + Remove */}
+                      <div className="flex items-center justify-between sm:justify-end gap-5 sm:gap-6 shrink-0 pt-2 sm:pt-0">
+                        <div className="space-y-1">
+                          <div
+                            className="min-w-[128px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 flex items-center gap-1.5 tabular-nums select-text"
+                            aria-label={`Price ${formatINR(item.discountedPrice, { exact: true })}`}
+                          >
+                            <span className="text-sm font-bold text-[#1D4ED8] dark:text-blue-400">
+                              ₹
+                            </span>
+                            <span className="text-base font-bold text-[#1D4ED8] dark:text-blue-400">
+                              {Math.round(item.discountedPrice)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-0.5 tabular-nums">
+                            {item.price > item.discountedPrice ? (
+                              <span className="line-through">₹{Math.round(item.price)}</span>
+                            ) : (
+                              'Fixed fee'
+                            )}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(item.courseId)}
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-500 hover:text-rose-600 transition-colors cursor-pointer"
+                          aria-label={`Remove ${item.title}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Right Card: Order Summary */}
+              <aside className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-[0_4px_20px_rgba(15,23,42,0.06)] p-6 sm:p-7 space-y-5 lg:sticky lg:top-24">
+                <h2 className="text-2xl font-bold font-display text-[#1F2937] dark:text-white">
+                  Order Summary
+                </h2>
+
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-3.5 text-sm sm:text-[15px] tabular-nums">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                    <span>Subtotal:</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-100">
+                      ₹{Math.round(subtotal)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                    <span>Discount:</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-100">
+                      ₹{Math.round(discount)}
+                    </span>
+                  </div>
+                  {gstEnabled && gstMode === 'exclusive' && tax > 0 && (
+                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
+                      <span>GST ({gstRate}%):</span>
+                      <span>₹{Math.round(tax)}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-4 flex items-center justify-between text-lg sm:text-xl font-bold text-[#1F2937] dark:text-white tabular-nums">
+                  <span>Total:</span>
+                  <span>₹{Math.round(totalAmount)}</span>
+                </div>
+
+                <div className="space-y-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setCheckoutStep('billing');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="w-full py-3 px-4 rounded-lg text-sm sm:text-[15px] font-semibold bg-[#CFA82E] hover:bg-[#BC9622] text-white transition-colors cursor-pointer"
+                  >
+                    Proceed to Checkout
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearCart}
+                    className="w-full py-3 px-4 rounded-lg text-sm sm:text-[15px] font-semibold border border-[#CFA82E] text-[#B8921F] dark:text-amber-300 hover:bg-[#CFA82E]/8 transition-colors cursor-pointer"
+                  >
+                    Clear Cart
+                  </button>
+                </div>
+              </aside>
             </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column: Billing + Payment Gateway Selection */}
-            <form onSubmit={handleProceedToPayment} className="lg:col-span-7 space-y-6">
+        </div>
+      ) : (
+        /* Stage 2: Existing Billing & Payment Gateway Selection */
+        <>
+          <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutStep('cart');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Back to Shopping Cart
+                  </button>
+                  <h1 className="text-2xl sm:text-3xl font-bold font-display">
+                    Course Checkout — Billing &amp; Gateway Selection
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-300">
+                    Enter your billing information and choose a payment gateway to proceed to payment mode details.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-emerald-300 bg-white/5 border border-white/15 px-3.5 py-2 rounded-xl shrink-0">
+                  <Lock className="w-4 h-4" />
+                  <span>256-Bit Encrypted Checkout</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 sm:gap-4 pt-2 border-t border-white/10 text-xs">
+                {[
+                  { step: '1', label: 'Billing & Select Gateway', active: true },
+                  { step: '2', label: 'Enter Payment Mode Details', active: false },
+                  { step: '3', label: 'Order Confirmation & Invoice', active: false },
+                ].map((s, i) => (
+                  <div key={s.step} className="flex items-center gap-2">
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${
+                        s.active ? 'bg-[#1D4ED8] text-white' : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      {s.step}
+                    </span>
+                    <span className={s.active ? 'font-semibold text-white' : 'text-slate-400'}>
+                      {s.label}
+                    </span>
+                    {i < 2 && <span className="text-slate-600 hidden sm:inline">→</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Left Column: Billing + Payment Gateway Selection */}
+              <form onSubmit={handleProceedToPayment} className="lg:col-span-7 space-y-6">
               {!firebaseUser && (
                 <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
                   <span>Please sign in to complete checkout and link enrollment directly to your student account.</span>
@@ -865,8 +1059,9 @@ export function CheckoutPage() {
               </div>
             </aside>
           </div>
-        )}
-      </div>
+        </div>
+        </>
+      )}
     </PublicLayout>
   );
 }

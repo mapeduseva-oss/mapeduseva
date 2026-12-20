@@ -1799,18 +1799,49 @@ function sanitizeTutorialPayload(
     h.backButtonLabel = safeStr(h.backButtonLabel, 60, 'Back');
     h.overlayOpacity = Math.min(100, Math.max(0, Number(h.overlayOpacity) || 0));
     h.titleFontSizePx = Math.min(96, Math.max(12, Number(h.titleFontSizePx) || 36));
+    if (h.bannerHeightPx !== undefined) {
+      h.bannerHeightPx = Math.min(760, Math.max(180, Math.round(Number(h.bannerHeightPx) || 360)));
+    }
+    if (h.bannerMaxWidthPx !== undefined) {
+      const mw = Math.round(Number(h.bannerMaxWidthPx) || 0);
+      h.bannerMaxWidthPx = mw <= 0 ? 0 : Math.min(1600, Math.max(640, mw));
+    }
+    if (h.bannerPaddingY !== undefined) {
+      h.bannerPaddingY = Math.min(160, Math.max(16, Math.round(Number(h.bannerPaddingY) || 56)));
+    }
+    if (h.bannerBorderRadiusPx !== undefined) {
+      h.bannerBorderRadiusPx = Math.min(
+        40,
+        Math.max(0, Math.round(Number(h.bannerBorderRadiusPx) || 0))
+      );
+    }
+    const allowedRatios = new Set(['auto', '21/9', '3/1', '8/3', '16/6', '16/9', '4/3']);
+    h.bannerAspectRatio = allowedRatios.has(String(h.bannerAspectRatio))
+      ? h.bannerAspectRatio
+      : 'auto';
+    const allowedFits = new Set(['cover', 'contain', 'auto']);
+    h.backgroundImageFit = allowedFits.has(String(h.backgroundImageFit))
+      ? h.backgroundImageFit
+      : 'cover';
+    const allowedPositions = new Set([
+      'center center',
+      'center top',
+      'center bottom',
+      'left center',
+      'right center',
+    ]);
+    h.backgroundImagePosition = allowedPositions.has(String(h.backgroundImagePosition))
+      ? h.backgroundImagePosition
+      : 'center center';
+    const allowedAligns = new Set(['top', 'center', 'bottom']);
+    h.contentVerticalAlign = allowedAligns.has(String(h.contentVerticalAlign))
+      ? h.contentVerticalAlign
+      : 'bottom';
     clean.heroConfig = h;
   }
 
   if (clean.priceCardConfig && typeof clean.priceCardConfig === 'object') {
-    const p = { ...clean.priceCardConfig };
-    p.subLabel = safeStr(p.subLabel, 100, 'One-time access');
-    p.customPriceText = safeStr(p.customPriceText, 80, '');
-    p.buttonText = safeStr(p.buttonText, 80, 'Enroll Now');
-    p.secondaryButtonText = safeStr(p.secondaryButtonText, 80, 'Add to Cart');
-    p.buttonUrl = safeStr(p.buttonUrl, 1000, '');
-    p.features = Array.isArray(p.features) ? p.features.slice(0, 20) : [];
-    clean.priceCardConfig = p;
+    clean.priceCardConfig = sanitizePriceCardConfig(clean.priceCardConfig);
   }
 
   if (clean.shareConfig && typeof clean.shareConfig === 'object') {
@@ -1838,6 +1869,53 @@ function sanitizeTutorialPayload(
   }
 
   return clean;
+}
+
+function sanitizePriceCardConfig(raw: Record<string, any>): Record<string, any> {
+  const safeStr = (val: unknown, maxLen: number, fallback = ''): string =>
+    typeof val === 'string' ? val.trim().slice(0, maxLen) : fallback;
+  const p = stripUndefinedDeep({ ...raw }) as Record<string, any>;
+  p.subLabel = safeStr(p.subLabel, 100, 'One-time access');
+  p.customPriceText = safeStr(p.customPriceText, 80, '');
+  p.buttonText = safeStr(p.buttonText, 80, 'Enroll Now');
+  p.secondaryButtonText = safeStr(p.secondaryButtonText, 80, 'Add to Cart');
+  p.buttonUrl = safeStr(p.buttonUrl, 1000, '');
+  p.buttonEnabled = p.buttonEnabled !== false;
+  p.buttonDisabledMessage = safeStr(p.buttonDisabledMessage, 160, '');
+  p.features = Array.isArray(p.features) ? p.features.slice(0, 20) : [];
+  return p;
+}
+
+export async function updateTutorialPriceCardConfig(
+  tutorialId: string,
+  priceCardConfig: TutorialItem['priceCardConfig']
+): Promise<void> {
+  const ref = doc(db, 'tutorials', tutorialId);
+  const cleanPriceCfg = sanitizePriceCardConfig((priceCardConfig || {}) as Record<string, any>);
+  try {
+    await updateDoc(ref, {
+      priceCardConfig: cleanPriceCfg,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    const msg = err instanceof Error ? err.message : String(err);
+    const isPermDenied =
+      code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+    if (isPermDenied && auth.currentUser) {
+      try {
+        await auth.currentUser.getIdTokenResult(true);
+        await updateDoc(ref, {
+          priceCardConfig: cleanPriceCfg,
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch (retryErr) {
+        handleFirestoreError(retryErr, OperationType.WRITE, `tutorials/${tutorialId}`);
+      }
+    }
+    handleFirestoreError(err, OperationType.WRITE, `tutorials/${tutorialId}`);
+  }
 }
 
 export async function upsertTutorial(

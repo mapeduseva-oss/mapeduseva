@@ -14,6 +14,7 @@ import {
   Infinity as InfinityIcon,
   Layers,
   ListChecks,
+  Maximize2,
   Palette,
   Plus,
   Share2,
@@ -377,70 +378,108 @@ export function TutorialPageEditor({
         {activeTab === 'hero' && (
           <div className="space-y-4">
             {/* Live Mini Hero Preview */}
-            <div
-              className="relative rounded-xl overflow-hidden px-5 py-6 border border-slate-300/60 dark:border-slate-700"
-              style={{ backgroundColor: h.backgroundColor }}
-            >
-              {heroPreviewImg && (
-                <img
-                  src={heroPreviewImg}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              )}
-              <div
-                className="absolute inset-0"
-                style={{
-                  background: `linear-gradient(to top, ${hexToRgba(h.overlayColor, Math.min(98, h.overlayOpacity + 15))}, ${hexToRgba(h.overlayColor, h.overlayOpacity)})`,
-                }}
-              />
-              <div className="relative space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  {h.showBackButton && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/15 border border-white/25 text-white">
-                      ← {h.backButtonLabel || 'Back'}
-                    </span>
-                  )}
-                  <span
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+            {(() => {
+              const previewMaxWidth =
+                h.bannerMaxWidthPx > 0 ? `${Math.min(100, Math.round((h.bannerMaxWidthPx / 1440) * 100))}%` : '100%';
+              const previewAspect =
+                h.bannerAspectRatio && h.bannerAspectRatio !== 'auto'
+                  ? h.bannerAspectRatio.replace('/', ' / ')
+                  : undefined;
+              const previewMinHeight = previewAspect
+                ? undefined
+                : `${Math.max(120, Math.min(340, Math.round(h.bannerHeightPx * 0.56)))}px`;
+              const justifyClass =
+                h.contentVerticalAlign === 'top'
+                  ? 'justify-start'
+                  : h.contentVerticalAlign === 'center'
+                  ? 'justify-center'
+                  : 'justify-end';
+              const fitClass =
+                h.backgroundImageFit === 'contain'
+                  ? 'object-contain'
+                  : h.backgroundImageFit === 'auto'
+                  ? 'object-scale-down'
+                  : 'object-cover';
+              return (
+                <div className="w-full flex justify-center">
+                  <div
+                    className={`relative w-full overflow-hidden border border-slate-300/60 dark:border-slate-700 flex flex-col ${justifyClass} transition-all duration-200`}
                     style={{
-                      backgroundColor: h.categoryBadgeBg,
-                      color: h.categoryBadgeColor,
+                      backgroundColor: h.backgroundColor,
+                      maxWidth: previewMaxWidth,
+                      minHeight: previewMinHeight,
+                      aspectRatio: previewAspect,
+                      borderRadius: `${h.bannerBorderRadiusPx > 0 ? Math.min(28, h.bannerBorderRadiusPx) : 12}px`,
+                      paddingLeft: '20px',
+                      paddingRight: '20px',
+                      paddingTop: `${Math.max(16, Math.round(h.bannerPaddingY * 0.5))}px`,
+                      paddingBottom: `${Math.max(16, Math.round(h.bannerPaddingY * 0.5))}px`,
                     }}
                   >
-                    {category || 'Category'}
-                  </span>
-                </div>
-                <p
-                  className="font-extrabold font-display leading-tight"
-                  style={{
-                    color: h.titleColor,
-                    fontSize: `${Math.min(34, Math.max(18, Math.round(h.titleFontSizePx * 0.72)))}px`,
-                  }}
-                >
-                  {title || 'Tutorial Title Preview'}
-                </p>
-                {h.showTagsInHero && tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {tags.slice(0, 4).map((t) => (
-                      <span
-                        key={t}
-                        className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border"
+                    {heroPreviewImg && (
+                      <img
+                        src={heroPreviewImg}
+                        alt=""
+                        aria-hidden="true"
+                        referrerPolicy="no-referrer"
+                        className={`absolute inset-0 w-full h-full ${fitClass}`}
+                        style={{ objectPosition: h.backgroundImagePosition || 'center center' }}
+                      />
+                    )}
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background: `linear-gradient(to top, ${hexToRgba(h.overlayColor, Math.min(98, h.overlayOpacity + 15))}, ${hexToRgba(h.overlayColor, h.overlayOpacity)})`,
+                      }}
+                    />
+                    <div className="relative space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {h.showBackButton && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/15 border border-white/25 text-white">
+                            ← {h.backButtonLabel || 'Back'}
+                          </span>
+                        )}
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                          style={{
+                            backgroundColor: h.categoryBadgeBg,
+                            color: h.categoryBadgeColor,
+                          }}
+                        >
+                          {category || 'Category'}
+                        </span>
+                      </div>
+                      <p
+                        className="font-extrabold font-display leading-tight"
                         style={{
-                          backgroundColor: h.tagBg,
-                          color: h.tagColor,
-                          borderColor: h.tagBorderColor,
+                          color: h.titleColor,
+                          fontSize: `${Math.min(34, Math.max(18, Math.round(h.titleFontSizePx * 0.72)))}px`,
                         }}
                       >
-                        {t}
-                      </span>
-                    ))}
+                        {title || 'Tutorial Title Preview'}
+                      </p>
+                      {h.showTagsInHero && tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {tags.slice(0, 4).map((t) => (
+                            <span
+                              key={t}
+                              className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border"
+                              style={{
+                                backgroundColor: h.tagBg,
+                                color: h.tagColor,
+                                borderColor: h.tagBorderColor,
+                              }}
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-            </div>
+                </div>
+              );
+            })()}
 
             {/* Background Image Controls */}
             <div className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
@@ -502,9 +541,236 @@ export function TutorialPageEditor({
                   />
                 </label>
               </div>
-              <p className="text-[11px] text-slate-500">
-                Recommended: <strong>1600 × 600 px</strong> (wide banner, ~8:3 ratio) · Min 1200 × 450 px · JPG, PNG, WEBP up to 20 MB
+              <p className="text-[11px] text-slate-500 tabular-nums">
+                {(() => {
+                  const recW = h.bannerMaxWidthPx > 0 ? Math.min(2000, Math.round(h.bannerMaxWidthPx * 1.25)) : 1600;
+                  const ratioMap: Record<string, number> = {
+                    '21/9': 21 / 9,
+                    '3/1': 3,
+                    '8/3': 8 / 3,
+                    '16/6': 16 / 6,
+                    '16/9': 16 / 9,
+                    '4/3': 4 / 3,
+                  };
+                  const recH =
+                    h.bannerAspectRatio && ratioMap[h.bannerAspectRatio]
+                      ? Math.round(recW / ratioMap[h.bannerAspectRatio])
+                      : Math.max(360, Math.round(h.bannerHeightPx * 1.67));
+                  return (
+                    <>
+                      Recommended: <strong>{recW} × {recH} px</strong>
+                      {h.bannerAspectRatio && h.bannerAspectRatio !== 'auto'
+                        ? ` (${h.bannerAspectRatio.replace('/', ':')} ratio)`
+                        : ' (wide banner)'}{' '}
+                      · JPG, PNG, WEBP up to 20 MB
+                    </>
+                  );
+                })()}
               </p>
+            </div>
+
+            {/* Hero Banner Box Size & Image Framing Controls */}
+            <div className="p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] font-bold flex items-center gap-1.5 text-[#0B1F3A] dark:text-white">
+                  <Maximize2 className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                  Hero Banner Box Size &amp; Image Framing
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { label: 'Compact', height: 240, maxW: 0, ratio: 'auto', padY: 32, radius: 0 },
+                      { label: 'Standard', height: 360, maxW: 0, ratio: 'auto', padY: 56, radius: 0 },
+                      { label: 'Tall', height: 480, maxW: 0, ratio: 'auto', padY: 72, radius: 0 },
+                      { label: 'Boxed 16:9', height: 400, maxW: 1280, ratio: '16/9', padY: 48, radius: 20 },
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() =>
+                        patchHero({
+                          bannerHeightPx: preset.height,
+                          bannerMaxWidthPx: preset.maxW,
+                          bannerAspectRatio: preset.ratio,
+                          bannerPaddingY: preset.padY,
+                          bannerBorderRadiusPx: preset.radius,
+                        })
+                      }
+                      className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300">
+                      Box Height (px)
+                    </label>
+                    <input
+                      type="number"
+                      min={180}
+                      max={760}
+                      step={10}
+                      value={h.bannerHeightPx}
+                      disabled={h.bannerAspectRatio !== 'auto'}
+                      onChange={(e) => {
+                        const v = Math.round(Number(e.target.value));
+                        if (Number.isFinite(v)) {
+                          patchHero({ bannerHeightPx: Math.min(760, Math.max(180, v)) });
+                        }
+                      }}
+                      className="w-16 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-semibold text-right tabular-nums disabled:opacity-50"
+                    />
+                  </div>
+                  <input
+                    type="range"
+                    min={180}
+                    max={760}
+                    step={10}
+                    disabled={h.bannerAspectRatio !== 'auto'}
+                    value={h.bannerHeightPx}
+                    onChange={(e) => patchHero({ bannerHeightPx: Number(e.target.value) })}
+                    className="w-full accent-[#1D4ED8] disabled:opacity-40"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Box Aspect Ratio
+                  </label>
+                  <select
+                    value={h.bannerAspectRatio}
+                    onChange={(e) =>
+                      patchHero({
+                        bannerAspectRatio: e.target.value as TutorialHeroConfig['bannerAspectRatio'],
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  >
+                    <option value="auto">Auto (Use Height)</option>
+                    <option value="3/1">3:1 (Slim Wide)</option>
+                    <option value="8/3">8:3 (Hero Banner)</option>
+                    <option value="16/6">16:6 (Wide)</option>
+                    <option value="21/9">21:9 (Ultrawide)</option>
+                    <option value="16/9">16:9 (Widescreen)</option>
+                    <option value="4/3">4:3 (Tall Box)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Box Max Width
+                  </label>
+                  <select
+                    value={h.bannerMaxWidthPx}
+                    onChange={(e) => patchHero({ bannerMaxWidthPx: Number(e.target.value) })}
+                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  >
+                    <option value={0}>Full Width (100%)</option>
+                    <option value={1440}>1440 px (Wide Box)</option>
+                    <option value={1280}>1280 px (Standard Box)</option>
+                    <option value={1152}>1152 px (Medium Box)</option>
+                    <option value={1024}>1024 px (Compact Box)</option>
+                    <option value={896}>896 px (Narrow Box)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300">
+                      Corner Radius
+                    </label>
+                    <span className="font-bold tabular-nums">{h.bannerBorderRadiusPx}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={40}
+                    step={2}
+                    value={h.bannerBorderRadiusPx}
+                    onChange={(e) => patchHero({ bannerBorderRadiusPx: Number(e.target.value) })}
+                    className="w-full accent-[#1D4ED8]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <label className="font-semibold text-slate-600 dark:text-slate-300">
+                      Vertical Padding
+                    </label>
+                    <span className="font-bold tabular-nums">{h.bannerPaddingY}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={16}
+                    max={140}
+                    step={4}
+                    value={h.bannerPaddingY}
+                    onChange={(e) => patchHero({ bannerPaddingY: Number(e.target.value) })}
+                    className="w-full accent-[#1D4ED8]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Image Fit Mode
+                  </label>
+                  <select
+                    value={h.backgroundImageFit}
+                    onChange={(e) =>
+                      patchHero({
+                        backgroundImageFit: e.target.value as TutorialHeroConfig['backgroundImageFit'],
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  >
+                    <option value="cover">Cover (Fill Box)</option>
+                    <option value="contain">Contain (Full Image)</option>
+                    <option value="auto">Auto (Natural)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Image Position
+                  </label>
+                  <select
+                    value={h.backgroundImagePosition}
+                    onChange={(e) => patchHero({ backgroundImagePosition: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  >
+                    <option value="center center">Center</option>
+                    <option value="center top">Top Center</option>
+                    <option value="center bottom">Bottom Center</option>
+                    <option value="left center">Left Center</option>
+                    <option value="right center">Right Center</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Text Vertical Align
+                  </label>
+                  <select
+                    value={h.contentVerticalAlign}
+                    onChange={(e) =>
+                      patchHero({
+                        contentVerticalAlign: e.target.value as TutorialHeroConfig['contentVerticalAlign'],
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  >
+                    <option value="bottom">Bottom</option>
+                    <option value="center">Center</option>
+                    <option value="top">Top</option>
+                  </select>
+                </div>
+              </div>
             </div>
 
             {/* Sliders & Colors */}
@@ -731,6 +997,57 @@ export function TutorialPageEditor({
                     />
                   </div>
                 )}
+
+                <div className="sm:col-span-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-bold text-[#0B1F3A] dark:text-white">
+                        Primary Button Mode (Enroll Now)
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        Choose whether the button is clickable or visible-only (non-working).
+                      </p>
+                    </div>
+                    <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900">
+                      <button
+                        type="button"
+                        onClick={() => patchPrice({ buttonEnabled: true })}
+                        className={`px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                          p.buttonEnabled !== false
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        Working (Active)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => patchPrice({ buttonEnabled: false })}
+                        className={`px-3 py-1.5 text-[11px] font-semibold transition-colors border-l border-slate-300 dark:border-slate-700 ${
+                          p.buttonEnabled === false
+                            ? 'bg-amber-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        Visible Only (Disabled)
+                      </button>
+                    </div>
+                  </div>
+                  {p.buttonEnabled === false && (
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        Optional Note Under Disabled Button
+                      </label>
+                      <input
+                        type="text"
+                        value={p.buttonDisabledMessage || ''}
+                        onChange={(e) => patchPrice({ buttonDisabledMessage: e.target.value })}
+                        placeholder="e.g. Enrollment is currently closed — preview only"
+                        className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-4 text-[11px]">
@@ -903,7 +1220,7 @@ export function TutorialPageEditor({
                     className="text-2xl font-extrabold font-display"
                     style={{ color: p.priceColor }}
                   >
-                    {p.customPriceText.trim() || formatINR(price, { exact: true })}
+                    {(p.customPriceText || '').trim() || formatINR(price, { exact: true })}
                   </span>
                   {p.subLabel && (
                     <span className="text-[11px]" style={{ color: p.subLabelColor }}>
@@ -920,7 +1237,9 @@ export function TutorialPageEditor({
                   ))}
                 </ul>
                 <div
-                  className="w-full py-2.5 rounded-xl text-center text-xs font-bold"
+                  className={`w-full py-2.5 rounded-xl text-center text-xs font-bold ${
+                    p.buttonEnabled === false ? 'opacity-65 cursor-not-allowed' : ''
+                  }`}
                   style={{
                     backgroundColor: p.buttonBg,
                     color: p.buttonTextColor,
@@ -928,6 +1247,11 @@ export function TutorialPageEditor({
                 >
                   {p.buttonText || 'Enroll Now'}
                 </div>
+                {p.buttonEnabled === false && (p.buttonDisabledMessage || '').trim() && (
+                  <p className="text-[10px] text-center opacity-85 leading-snug" style={{ color: p.subLabelColor }}>
+                    {p.buttonDisabledMessage}
+                  </p>
+                )}
                 {p.showSecondaryCartButton && (
                   <div className="w-full py-2 rounded-xl text-center text-[11px] font-semibold border border-white/20 text-white">
                     {p.secondaryButtonText || 'Add to Cart'}

@@ -15,7 +15,7 @@ export const TutorialCard: React.FC<TutorialCardProps> = ({ tutorial }) => {
   const detailPath = `/tutorials/${tutorial.slug || tutorial.tutorialId}`;
   const priceCfg = resolvePriceCardConfig(tutorial);
   const displayPrice =
-    priceCfg.customPriceText.trim() ||
+    (priceCfg.customPriceText || '').trim() ||
     (tutorial.price === 0 ? 'Free' : formatINR(tutorial.price, { exact: true }));
 
   return (
@@ -95,7 +95,7 @@ export const TutorialCard: React.FC<TutorialCardProps> = ({ tutorial }) => {
           {tutorial.description}
         </p>
 
-        {tutorial.tags.length > 0 && (
+        {Array.isArray(tutorial.tags) && tutorial.tags.length > 0 && (
           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
             {tutorial.tags.slice(0, 3).join(' · ')}
           </p>

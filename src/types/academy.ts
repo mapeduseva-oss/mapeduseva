@@ -245,6 +245,14 @@ export interface TutorialHeroConfig {
   backButtonLabel?: string;
   showStatsInHero?: boolean;
   showTagsInHero?: boolean;
+  bannerHeightPx?: number;
+  bannerMaxWidthPx?: number;
+  bannerPaddingY?: number;
+  bannerBorderRadiusPx?: number;
+  bannerAspectRatio?: 'auto' | '21/9' | '3/1' | '8/3' | '16/6' | '16/9' | '4/3';
+  backgroundImageFit?: 'cover' | 'contain' | 'auto';
+  backgroundImagePosition?: string;
+  contentVerticalAlign?: 'top' | 'center' | 'bottom';
 }
 
 export type TutorialPriceFeatureIcon =
@@ -278,6 +286,8 @@ export interface TutorialPriceCardConfig {
   buttonTextColor?: string;
   buttonAction?: 'enroll' | 'cart' | 'link';
   buttonUrl?: string;
+  buttonEnabled?: boolean;
+  buttonDisabledMessage?: string;
   showSecondaryCartButton?: boolean;
   secondaryButtonText?: string;
   features?: TutorialPriceFeature[];
@@ -454,6 +464,9 @@ export interface OrderItem {
   price: number;
   discountedPrice: number;
   thumbnail?: string;
+  instructorName?: string;
+  duration?: string;
+  level?: string;
 }
 
 export interface Order {

@@ -473,7 +473,7 @@ export function TutorialDetailPage() {
 
   const displayLikes = tutorial.likes + (liked ? 1 : 0);
   const formattedPrice =
-    priceCfg.customPriceText.trim() || formatINR(tutorial.price, { exact: true });
+    (priceCfg.customPriceText || '').trim() || formatINR(tutorial.price, { exact: true });
 
   const shareUrl =
     typeof window !== 'undefined'
@@ -547,6 +547,7 @@ export function TutorialDetailPage() {
   };
 
   const handlePrimaryCta = async () => {
+    if (priceCfg.buttonEnabled === false) return;
     if (priceCfg.buttonAction === 'link' && isSafeHttpUrl(priceCfg.buttonUrl)) {
       const link = document.createElement('a');
       link.href = priceCfg.buttonUrl;
@@ -571,7 +572,7 @@ export function TutorialDetailPage() {
   );
 
   const footerLeftLabel =
-    sec.videoFooterLeft.trim() ||
+    (sec.videoFooterLeft || '').trim() ||
     (videoEmbed.provider === 'youtube'
       ? 'Free YouTube Tutorial'
       : videoEmbed.provider === 'vimeo'
@@ -579,7 +580,7 @@ export function TutorialDetailPage() {
       : `Focused Video Tutorial · ${tutorial.category}`);
 
   const footerRightLabel =
-    sec.videoFooterRightLabel.trim() ||
+    (sec.videoFooterRightLabel || '').trim() ||
     (videoEmbed.provider === 'youtube' ? 'Open on YouTube' : 'Open Video');
 
   return (
@@ -592,28 +593,65 @@ export function TutorialDetailPage() {
         canonicalPath={`/tutorials/${tutorial.slug || tutorial.tutorialId}`}
       />
 
-      {/* Full-Bleed Customizable Hero Banner — Reference Images 6 & 7 */}
-      <section
-        className="relative overflow-hidden"
-        style={{ backgroundColor: getSafeColor(hero.backgroundColor, '#1E293B') }}
-      >
-        {heroBgImage && (
-          <img
-            src={heroBgImage}
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
-          />
-        )}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: `linear-gradient(to top, ${overlayBottom} 0%, ${overlayTop} 60%, ${overlayTop} 100%)`,
-          }}
-        />
+      {/* Full-Bleed or Boxed Customizable Hero Banner — Reference Images 6 & 7 */}
+      {(() => {
+        const isBoxed = hero.bannerMaxWidthPx > 0;
+        const hasFixedRatio = Boolean(hero.bannerAspectRatio && hero.bannerAspectRatio !== 'auto');
+        const ratioCss = hasFixedRatio ? hero.bannerAspectRatio.replace('/', ' / ') : undefined;
+        const heroHeight = Math.min(760, Math.max(180, hero.bannerHeightPx || 360));
+        const heroPadY = Math.min(160, Math.max(16, hero.bannerPaddingY || 56));
+        const heroRadius = Math.min(40, Math.max(0, hero.bannerBorderRadiusPx || 0));
+        const heroFitClass =
+          hero.backgroundImageFit === 'contain'
+            ? 'object-contain'
+            : hero.backgroundImageFit === 'auto'
+            ? 'object-scale-down'
+            : 'object-cover';
+        const heroJustifyClass =
+          hero.contentVerticalAlign === 'top'
+            ? 'justify-start'
+            : hero.contentVerticalAlign === 'center'
+            ? 'justify-center'
+            : 'justify-end';
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-12 lg:pt-28 lg:pb-14 space-y-4">
+        return (
+          <div className={isBoxed ? 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6' : ''}>
+            <section
+              className={`relative overflow-hidden flex flex-col ${heroJustifyClass}`}
+              style={{
+                backgroundColor: getSafeColor(hero.backgroundColor, '#1E293B'),
+                maxWidth: isBoxed ? `min(100%, ${hero.bannerMaxWidthPx}px)` : undefined,
+                marginLeft: isBoxed ? 'auto' : undefined,
+                marginRight: isBoxed ? 'auto' : undefined,
+                minHeight: hasFixedRatio ? undefined : `${heroHeight}px`,
+                aspectRatio: ratioCss,
+                borderRadius: heroRadius > 0 ? `${heroRadius}px` : undefined,
+              }}
+            >
+              {heroBgImage && (
+                <img
+                  src={heroBgImage}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className={`absolute inset-0 w-full h-full pointer-events-none select-none ${heroFitClass}`}
+                  style={{ objectPosition: hero.backgroundImagePosition || 'center center' }}
+                />
+              )}
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: `linear-gradient(to top, ${overlayBottom} 0%, ${overlayTop} 60%, ${overlayTop} 100%)`,
+                }}
+              />
+
+              <div
+                className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4"
+                style={{
+                  paddingTop: `${heroPadY}px`,
+                  paddingBottom: `${heroPadY}px`,
+                }}
+              >
           <div className="flex flex-wrap items-center gap-3">
             {hero.showBackButton && (
               <Link
@@ -709,7 +747,10 @@ export function TutorialDetailPage() {
             </div>
           )}
         </div>
-      </section>
+            </section>
+          </div>
+        );
+      })()}
 
       {/* Main 2-Column Body — Reference Image 7 */}
       <div className="bg-[#F5F7FA] dark:bg-slate-950 py-10">
@@ -938,7 +979,13 @@ export function TutorialDetailPage() {
                   <button
                     type="button"
                     onClick={handlePrimaryCta}
-                    className="w-full py-3.5 px-4 rounded-xl text-sm font-extrabold transition-opacity hover:opacity-90 shadow-sm cursor-pointer"
+                    disabled={priceCfg.buttonEnabled === false}
+                    aria-disabled={priceCfg.buttonEnabled === false}
+                    className={`w-full py-3.5 px-4 rounded-xl text-sm font-extrabold transition-opacity shadow-sm ${
+                      priceCfg.buttonEnabled === false
+                        ? 'opacity-65 cursor-not-allowed'
+                        : 'hover:opacity-90 cursor-pointer'
+                    }`}
                     style={{
                       backgroundColor: getSafeColor(priceCfg.buttonBg, '#ECC440'),
                       color: getSafeColor(priceCfg.buttonTextColor, '#0B1120'),
@@ -946,6 +993,14 @@ export function TutorialDetailPage() {
                   >
                     {priceCfg.buttonText || 'Enroll Now'}
                   </button>
+                  {priceCfg.buttonEnabled === false && (priceCfg.buttonDisabledMessage || '').trim() && (
+                    <p
+                      className="text-[11px] text-center leading-snug"
+                      style={{ color: getSafeColor(priceCfg.subLabelColor, '#94A3B8') }}
+                    >
+                      {priceCfg.buttonDisabledMessage}
+                    </p>
+                  )}
 
                   {priceCfg.showSecondaryCartButton && (
                     <button

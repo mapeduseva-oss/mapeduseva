@@ -77,6 +77,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         price: course.price,
         discountedPrice: course.discountedPrice,
         thumbnail: course.thumbnail || '',
+        instructorName: course.instructorName || '',
+        duration: course.duration || '',
+        level: course.level || '',
       };
       const exists = items.some((i) => i.courseId === course.courseId);
       const next = exists ? items : [...items, nextItem];
@@ -102,6 +105,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         price: bundle.originalPrice,
         discountedPrice: bundle.bundlePrice,
         thumbnail: bundle.thumbnail || '',
+        instructorName:
+          includedCourses && includedCourses.length > 0
+            ? includedCourses
+                .map((c) => c.instructorName)
+                .filter(Boolean)
+                .filter((v, i, a) => a.indexOf(v) === i)
+                .slice(0, 2)
+                .join(', ')
+            : '',
+        duration: `${bundle.courseIds.length} Courses`,
+        level: 'Bundle',
       };
       const exists = items.some((i) => i.courseId === bundle.bundleId);
       const next = exists ? items : [...items, nextItem];
@@ -122,6 +136,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         price: tutorial.price,
         discountedPrice: tutorial.price,
         thumbnail: tutorial.thumbnailUrl || '',
+        instructorName: tutorial.mentorName || '',
+        duration: tutorial.duration || '',
+        level: tutorial.category || 'Tutorial',
       };
       const exists = items.some((i) => i.courseId === tutorial.tutorialId);
       const next = exists ? items : [...items, nextItem];
@@ -178,7 +195,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [items, persistCart]
   );
 
-  const subtotal = items.reduce((acc, item) => acc + (item.discountedPrice ?? item.price), 0);
+  const subtotal = items.reduce(
+    (acc, item) => acc + (Number(item.discountedPrice ?? item.price) || 0),
+    0
+  );
 
   return (
     <CartContext.Provider

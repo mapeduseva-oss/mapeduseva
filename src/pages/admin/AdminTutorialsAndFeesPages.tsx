@@ -12,6 +12,7 @@ import {
   makeId,
   saveWebsiteSettings,
   slugify,
+  updateTutorialPriceCardConfig,
   upsertTutorial,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
@@ -27,6 +28,10 @@ import {
   DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
   DEFAULT_TUTORIAL_SECTION_SETTINGS,
   DEFAULT_TUTORIAL_SHARE_CONFIG,
+  resolveHeroConfig,
+  resolvePriceCardConfig,
+  resolveSectionSettings,
+  resolveShareConfig,
 } from '../../utils/tutorialDefaults';
 import type {
   PartnerSchoolItem,
@@ -102,6 +107,7 @@ export function AdminTutorialsPage() {
   } | null>(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [showVideoPreview, setShowVideoPreview] = useState(false);
+  const [togglingEnrollId, setTogglingEnrollId] = useState<string | null>(null);
 
   const load = async () => {
     const list = await getAllTutorials();
@@ -111,6 +117,34 @@ export function AdminTutorialsPage() {
   useEffect(() => {
     load();
   }, []);
+
+  const handleToggleEnrollButton = async (t: TutorialItem) => {
+    setTogglingEnrollId(t.tutorialId);
+    setSaveError(null);
+    try {
+      const currentCfg = resolvePriceCardConfig(t);
+      const nextPriceCardConfig: TutorialPriceCardConfig = {
+        ...currentCfg,
+        buttonEnabled: currentCfg.buttonEnabled === false,
+      };
+      await updateTutorialPriceCardConfig(t.tutorialId, nextPriceCardConfig);
+      setTutorials((prev) =>
+        prev.map((item) =>
+          item.tutorialId === t.tutorialId
+            ? { ...item, priceCardConfig: nextPriceCardConfig }
+            : item
+        )
+      );
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update Enroll button status for this tutorial.'
+      );
+    } finally {
+      setTogglingEnrollId(null);
+    }
+  };
 
   const openNew = () => {
     setIsNew(true);
@@ -165,22 +199,10 @@ export function AdminTutorialsPage() {
     setKeyPointsList([...(t.keyPoints || [])]);
     setPrerequisitesList([...(t.prerequisites || [])]);
     setResourcesList([...(t.resources || [])]);
-    setHeroConfig({ ...DEFAULT_TUTORIAL_HERO_CONFIG, ...(t.heroConfig || {}) });
-    setPriceCardConfig({
-      ...DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
-      ...(t.priceCardConfig || {}),
-      features: Array.isArray(t.priceCardConfig?.features)
-        ? t.priceCardConfig.features
-        : DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.features,
-    });
-    setShareConfig({
-      ...DEFAULT_TUTORIAL_SHARE_CONFIG,
-      ...(t.shareConfig || {}),
-      channels: Array.isArray(t.shareConfig?.channels)
-        ? t.shareConfig.channels
-        : DEFAULT_TUTORIAL_SHARE_CONFIG.channels,
-    });
-    setSectionSettings({ ...DEFAULT_TUTORIAL_SECTION_SETTINGS, ...(t.sectionSettings || {}) });
+    setHeroConfig(resolveHeroConfig(t));
+    setPriceCardConfig(resolvePriceCardConfig(t));
+    setShareConfig(resolveShareConfig(t));
+    setSectionSettings(resolveSectionSettings(t));
     setCustomSegments([...(t.customSegments || [])]);
     setPublished(t.published);
     setFeatured(t.featured);
@@ -275,7 +297,9 @@ export function AdminTutorialsPage() {
           },
           priceCardConfig: {
             ...priceCardConfig,
-            features: (priceCardConfig.features || []).filter((f) => f.text.trim()).slice(0, 16),
+            features: (priceCardConfig.features || [])
+              .filter((f) => typeof f?.text === 'string' && f.text.trim())
+              .slice(0, 16),
           },
           shareConfig: {
             ...shareConfig,
@@ -737,6 +761,7 @@ export function AdminTutorialsPage() {
                   <th className="px-4 py-3 font-semibold">Mentor</th>
                   <th className="px-4 py-3 font-semibold">Views / Likes</th>
                   <th className="px-4 py-3 font-semibold">Price</th>
+                  <th className="px-4 py-3 font-semibold">Enroll Button</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 font-semibold text-right">Actions</th>
                 </tr>
@@ -770,6 +795,31 @@ export function AdminTutorialsPage() {
                       </td>
                       <td className="px-4 py-3 tabular-nums">
                         {t.price === 0 ? 'Free' : formatINR(t.price)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {(() => {
+                          const isEnrollActive = t.priceCardConfig?.buttonEnabled !== false;
+                          const isBusy = togglingEnrollId === t.tutorialId;
+                          return (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleToggleEnrollButton(t)}
+                              title="Click to switch between Working (Active) and Visible Only (Disabled)"
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
+                                isEnrollActive
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
+                                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                              }`}
+                            >
+                              {isBusy
+                                ? 'Saving...'
+                                : isEnrollActive
+                                ? 'Active (Working)'
+                                : 'View Only'}
+                            </button>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3">
                         {t.published ? (
@@ -814,7 +864,7 @@ export function AdminTutorialsPage() {
                 })}
                 {tutorials.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
                       No tutorials published in Firestore yet. Click Add Video Tutorial or Initialize Complete Firebase Database in Homepage CMS.
                     </td>
                   </tr>

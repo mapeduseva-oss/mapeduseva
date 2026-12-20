@@ -33,6 +33,14 @@ export const DEFAULT_TUTORIAL_HERO_CONFIG: Required<TutorialHeroConfig> = {
   backButtonLabel: 'Back',
   showStatsInHero: true,
   showTagsInHero: true,
+  bannerHeightPx: 360,
+  bannerMaxWidthPx: 0,
+  bannerPaddingY: 56,
+  bannerBorderRadiusPx: 0,
+  bannerAspectRatio: 'auto',
+  backgroundImageFit: 'cover',
+  backgroundImagePosition: 'center center',
+  contentVerticalAlign: 'bottom',
 };
 
 export const DEFAULT_TUTORIAL_PRICE_CARD_CONFIG: Required<TutorialPriceCardConfig> = {
@@ -50,6 +58,8 @@ export const DEFAULT_TUTORIAL_PRICE_CARD_CONFIG: Required<TutorialPriceCardConfi
   buttonTextColor: '#0B1120',
   buttonAction: 'enroll',
   buttonUrl: '',
+  buttonEnabled: true,
+  buttonDisabledMessage: '',
   showSecondaryCartButton: false,
   secondaryButtonText: 'Add to Cart',
   features: DEFAULT_TUTORIAL_PRICE_FEATURES,
@@ -94,10 +104,43 @@ export const ALL_SHARE_CHANNELS: Array<{
   { id: 'copy', label: 'Copy Link', color: '#475569' },
 ];
 
-export function resolveHeroConfig(tutorial: Pick<TutorialItem, 'heroConfig'>): Required<TutorialHeroConfig> {
+const asStr = (val: unknown, fallback: string): string =>
+  typeof val === 'string' ? val : fallback;
+
+const asNum = (val: unknown, fallback: number): number =>
+  typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+
+export function resolveHeroConfig(
+  tutorial: Pick<TutorialItem, 'heroConfig'>
+): Required<TutorialHeroConfig> {
+  const cfg = tutorial.heroConfig || {};
   return {
     ...DEFAULT_TUTORIAL_HERO_CONFIG,
-    ...(tutorial.heroConfig || {}),
+    ...cfg,
+    backgroundImageUrl: asStr(cfg.backgroundImageUrl, DEFAULT_TUTORIAL_HERO_CONFIG.backgroundImageUrl),
+    backgroundColor: asStr(cfg.backgroundColor, DEFAULT_TUTORIAL_HERO_CONFIG.backgroundColor),
+    overlayColor: asStr(cfg.overlayColor, DEFAULT_TUTORIAL_HERO_CONFIG.overlayColor),
+    overlayOpacity: asNum(cfg.overlayOpacity, DEFAULT_TUTORIAL_HERO_CONFIG.overlayOpacity),
+    titleFontSizePx: asNum(cfg.titleFontSizePx, DEFAULT_TUTORIAL_HERO_CONFIG.titleFontSizePx),
+    titleColor: asStr(cfg.titleColor, DEFAULT_TUTORIAL_HERO_CONFIG.titleColor),
+    metaColor: asStr(cfg.metaColor, DEFAULT_TUTORIAL_HERO_CONFIG.metaColor),
+    categoryBadgeBg: asStr(cfg.categoryBadgeBg, DEFAULT_TUTORIAL_HERO_CONFIG.categoryBadgeBg),
+    categoryBadgeColor: asStr(cfg.categoryBadgeColor, DEFAULT_TUTORIAL_HERO_CONFIG.categoryBadgeColor),
+    tagBg: asStr(cfg.tagBg, DEFAULT_TUTORIAL_HERO_CONFIG.tagBg),
+    tagColor: asStr(cfg.tagColor, DEFAULT_TUTORIAL_HERO_CONFIG.tagColor),
+    tagBorderColor: asStr(cfg.tagBorderColor, DEFAULT_TUTORIAL_HERO_CONFIG.tagBorderColor),
+    showBackButton: cfg.showBackButton !== false,
+    backButtonLabel: asStr(cfg.backButtonLabel, DEFAULT_TUTORIAL_HERO_CONFIG.backButtonLabel),
+    showStatsInHero: cfg.showStatsInHero !== false,
+    showTagsInHero: cfg.showTagsInHero !== false,
+    bannerHeightPx: asNum(cfg.bannerHeightPx, DEFAULT_TUTORIAL_HERO_CONFIG.bannerHeightPx),
+    bannerMaxWidthPx: asNum(cfg.bannerMaxWidthPx, DEFAULT_TUTORIAL_HERO_CONFIG.bannerMaxWidthPx),
+    bannerPaddingY: asNum(cfg.bannerPaddingY, DEFAULT_TUTORIAL_HERO_CONFIG.bannerPaddingY),
+    bannerBorderRadiusPx: asNum(cfg.bannerBorderRadiusPx, DEFAULT_TUTORIAL_HERO_CONFIG.bannerBorderRadiusPx),
+    backgroundImagePosition: asStr(
+      cfg.backgroundImagePosition,
+      DEFAULT_TUTORIAL_HERO_CONFIG.backgroundImagePosition
+    ),
   };
 }
 
@@ -108,6 +151,29 @@ export function resolvePriceCardConfig(
   return {
     ...DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
     ...cfg,
+    enabled: cfg.enabled !== false,
+    subLabel: asStr(cfg.subLabel, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.subLabel),
+    customPriceText: asStr(cfg.customPriceText, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.customPriceText),
+    backgroundColor: asStr(cfg.backgroundColor, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.backgroundColor),
+    borderColor: asStr(cfg.borderColor, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.borderColor),
+    priceColor: asStr(cfg.priceColor, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.priceColor),
+    textColor: asStr(cfg.textColor, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.textColor),
+    subLabelColor: asStr(cfg.subLabelColor, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.subLabelColor),
+    accentColor: asStr(cfg.accentColor, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.accentColor),
+    buttonText: asStr(cfg.buttonText, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.buttonText),
+    buttonBg: asStr(cfg.buttonBg, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.buttonBg),
+    buttonTextColor: asStr(cfg.buttonTextColor, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.buttonTextColor),
+    buttonUrl: asStr(cfg.buttonUrl, DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.buttonUrl),
+    buttonEnabled: cfg.buttonEnabled !== false,
+    buttonDisabledMessage: asStr(
+      cfg.buttonDisabledMessage,
+      DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.buttonDisabledMessage
+    ),
+    showSecondaryCartButton: Boolean(cfg.showSecondaryCartButton),
+    secondaryButtonText: asStr(
+      cfg.secondaryButtonText,
+      DEFAULT_TUTORIAL_PRICE_CARD_CONFIG.secondaryButtonText
+    ),
     features: Array.isArray(cfg.features) ? cfg.features : DEFAULT_TUTORIAL_PRICE_FEATURES,
   };
 }
@@ -119,6 +185,8 @@ export function resolveShareConfig(
   return {
     ...DEFAULT_TUTORIAL_SHARE_CONFIG,
     ...cfg,
+    enabled: cfg.enabled !== false,
+    title: asStr(cfg.title, DEFAULT_TUTORIAL_SHARE_CONFIG.title),
     channels: Array.isArray(cfg.channels)
       ? cfg.channels
       : DEFAULT_TUTORIAL_SHARE_CONFIG.channels,
@@ -128,9 +196,36 @@ export function resolveShareConfig(
 export function resolveSectionSettings(
   tutorial: Pick<TutorialItem, 'sectionSettings'>
 ): Required<TutorialSectionSettings> {
+  const cfg = tutorial.sectionSettings || {};
   return {
     ...DEFAULT_TUTORIAL_SECTION_SETTINGS,
-    ...(tutorial.sectionSettings || {}),
+    ...cfg,
+    aboutEnabled: cfg.aboutEnabled !== false,
+    aboutTitle: asStr(cfg.aboutTitle, DEFAULT_TUTORIAL_SECTION_SETTINGS.aboutTitle),
+    learnEnabled: cfg.learnEnabled !== false,
+    learnTitle: asStr(cfg.learnTitle, DEFAULT_TUTORIAL_SECTION_SETTINGS.learnTitle),
+    prerequisitesEnabled: cfg.prerequisitesEnabled !== false,
+    prerequisitesTitle: asStr(
+      cfg.prerequisitesTitle,
+      DEFAULT_TUTORIAL_SECTION_SETTINGS.prerequisitesTitle
+    ),
+    resourcesEnabled: cfg.resourcesEnabled !== false,
+    resourcesTitle: asStr(cfg.resourcesTitle, DEFAULT_TUTORIAL_SECTION_SETTINGS.resourcesTitle),
+    tagsCardEnabled: cfg.tagsCardEnabled !== false,
+    tagsCardTitle: asStr(cfg.tagsCardTitle, DEFAULT_TUTORIAL_SECTION_SETTINGS.tagsCardTitle),
+    mentorCardEnabled: cfg.mentorCardEnabled !== false,
+    mentorVerified: cfg.mentorVerified !== false,
+    relatedEnabled: cfg.relatedEnabled !== false,
+    relatedTitlePrefix: asStr(
+      cfg.relatedTitlePrefix,
+      DEFAULT_TUTORIAL_SECTION_SETTINGS.relatedTitlePrefix
+    ),
+    videoFooterLeft: asStr(cfg.videoFooterLeft, DEFAULT_TUTORIAL_SECTION_SETTINGS.videoFooterLeft),
+    videoFooterRightLabel: asStr(
+      cfg.videoFooterRightLabel,
+      DEFAULT_TUTORIAL_SECTION_SETTINGS.videoFooterRightLabel
+    ),
+    showOpenExternalLink: cfg.showOpenExternalLink !== false,
   };
 }
 
