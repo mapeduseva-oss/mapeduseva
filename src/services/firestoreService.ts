@@ -521,45 +521,288 @@ export async function getCourseById(courseId: string): Promise<Course | null> {
   }
 }
 
+const ALLOWED_COURSE_KEYS = new Set([
+  'courseId',
+  'title',
+  'subtitle',
+  'slug',
+  'shortDescription',
+  'description',
+  'thumbnail',
+  'banner',
+  'promoVideoUrl',
+  'brochureUrl',
+  'agreementTitle',
+  'agreementUrl',
+  'categoryId',
+  'categoryName',
+  'instructorId',
+  'instructorUid',
+  'instructorName',
+  'price',
+  'discountedPrice',
+  'level',
+  'deliveryMode',
+  'batchSchedule',
+  'accessValidity',
+  'maxSeats',
+  'enrollmentDeadline',
+  'startDate',
+  'endDate',
+  'enrollmentOpenDate',
+  'enrollmentCloseDate',
+  'rescheduleNote',
+  'isRescheduled',
+  'duration',
+  'language',
+  'learningObjectives',
+  'requirements',
+  'targetAudience',
+  'whatsIncluded',
+  'topicsCovered',
+  'popupSections',
+  'courseStyle',
+  'tags',
+  'faqs',
+  'featured',
+  'published',
+  'certificateEnabled',
+  'enrollmentCount',
+  'rating',
+  'reviewCount',
+  'seoTitle',
+  'seoDescription',
+  'isDemo',
+]);
+
+const ALLOWED_COURSE_LEVELS = new Set(['Beginner', 'Intermediate', 'Advanced', 'All Levels']);
+const ALLOWED_DELIVERY_MODES = new Set(['Recorded', 'Live Cohort', 'Hybrid', 'Workshop']);
+
+function sanitizeCoursePayload(
+  course: Omit<Course, 'createdAt' | 'updatedAt'>
+): Record<string, any> {
+  const stripped = stripUndefinedDeep({ ...(course as Record<string, any>) });
+  const clean: Record<string, any> = {};
+  for (const [k, v] of Object.entries(stripped)) {
+    if (ALLOWED_COURSE_KEYS.has(k) && v !== undefined) {
+      clean[k] = v;
+    }
+  }
+
+  const safeStr = (val: unknown, maxLen: number, fallback = ''): string =>
+    typeof val === 'string' ? val.trim().slice(0, maxLen) : fallback;
+
+  clean.courseId = safeStr(clean.courseId, 128);
+  clean.title = safeStr(clean.title, 180, 'Untitled Course');
+  if (clean.title.length < 3) clean.title = 'Untitled Course';
+  clean.slug = safeStr(clean.slug, 200, clean.courseId || 'course');
+  if (clean.slug.length < 3) clean.slug = `${clean.slug}-crs`;
+  clean.shortDescription = safeStr(clean.shortDescription, 400, clean.title);
+  if (clean.shortDescription.length < 2) clean.shortDescription = clean.title;
+  clean.description = safeStr(clean.description, 12000, clean.shortDescription);
+  if (clean.description.length < 2) clean.description = clean.shortDescription;
+
+  clean.price =
+    typeof clean.price === 'number' && Number.isFinite(clean.price) && clean.price >= 0
+      ? clean.price
+      : 0;
+  clean.discountedPrice =
+    typeof clean.discountedPrice === 'number' &&
+    Number.isFinite(clean.discountedPrice) &&
+    clean.discountedPrice >= 0
+      ? clean.discountedPrice
+      : clean.price;
+  if (clean.discountedPrice > clean.price) {
+    clean.discountedPrice = clean.price;
+  }
+
+  clean.level = ALLOWED_COURSE_LEVELS.has(String(clean.level)) ? clean.level : 'All Levels';
+  if ('deliveryMode' in clean) {
+    if (ALLOWED_DELIVERY_MODES.has(String(clean.deliveryMode))) {
+      clean.deliveryMode = String(clean.deliveryMode);
+    } else {
+      delete clean.deliveryMode;
+    }
+  }
+
+  clean.duration = safeStr(clean.duration, 60, 'Self-paced');
+  clean.language = safeStr(clean.language, 60, 'English');
+  clean.featured = Boolean(clean.featured);
+  clean.published = Boolean(clean.published);
+  clean.certificateEnabled = Boolean(clean.certificateEnabled);
+
+  if ('maxSeats' in clean) {
+    if (typeof clean.maxSeats === 'number' && Number.isFinite(clean.maxSeats) && clean.maxSeats >= 0) {
+      clean.maxSeats = Math.round(clean.maxSeats);
+    } else if (clean.maxSeats !== null) {
+      delete clean.maxSeats;
+    }
+  }
+  for (const numKey of ['enrollmentCount', 'rating', 'reviewCount'] as const) {
+    if (numKey in clean && clean[numKey] !== null) {
+      if (typeof clean[numKey] !== 'number' || !Number.isFinite(clean[numKey])) {
+        delete clean[numKey];
+      }
+    }
+  }
+  for (const boolKey of ['isRescheduled', 'isDemo'] as const) {
+    if (boolKey in clean && clean[boolKey] !== null) {
+      clean[boolKey] = Boolean(clean[boolKey]);
+    }
+  }
+
+  for (const [strKey, maxLen] of [
+    ['subtitle', 200],
+    ['thumbnail', 400000],
+    ['banner', 400000],
+    ['promoVideoUrl', 400000],
+    ['brochureUrl', 400000],
+    ['agreementTitle', 180],
+    ['agreementUrl', 400000],
+    ['categoryName', 100],
+    ['instructorUid', 128],
+    ['instructorName', 120],
+    ['batchSchedule', 160],
+    ['accessValidity', 80],
+    ['enrollmentDeadline', 40],
+    ['startDate', 40],
+    ['endDate', 40],
+    ['enrollmentOpenDate', 40],
+    ['enrollmentCloseDate', 40],
+    ['rescheduleNote', 300],
+    ['seoTitle', 180],
+    ['seoDescription', 400],
+  ] as const) {
+    if (strKey in clean && clean[strKey] !== null) {
+      clean[strKey] = safeStr(clean[strKey], maxLen, '');
+    }
+  }
+
+  for (const [listKey, maxItems] of [
+    ['learningObjectives', 30],
+    ['requirements', 30],
+    ['targetAudience', 20],
+    ['whatsIncluded', 20],
+    ['tags', 15],
+    ['faqs', 30],
+  ] as const) {
+    if (listKey in clean && clean[listKey] !== null) {
+      clean[listKey] = Array.isArray(clean[listKey]) ? clean[listKey].slice(0, maxItems) : [];
+    }
+  }
+
+  if (Array.isArray(clean.topicsCovered)) {
+    clean.topicsCovered = clean.topicsCovered
+      .filter((x: unknown): x is string => typeof x === 'string')
+      .map((x: string) => x.trim().slice(0, 300))
+      .filter(Boolean)
+      .slice(0, 40);
+  }
+  if (Array.isArray(clean.popupSections)) {
+    clean.popupSections = stripUndefinedDeep(sanitizePopupSections(clean.popupSections));
+  }
+  if (clean.courseStyle && typeof clean.courseStyle === 'object') {
+    const sanitizedStyle = sanitizeCourseStyleConfig(clean.courseStyle);
+    if (sanitizedStyle) {
+      clean.courseStyle = stripUndefinedDeep(sanitizedStyle);
+    } else {
+      delete clean.courseStyle;
+    }
+  }
+
+  return clean;
+}
+
 export async function upsertCourse(
   course: Omit<Course, 'createdAt' | 'updatedAt'>,
   isNew: boolean
 ): Promise<void> {
-  try {
-    const cleanCourse: Record<string, any> = { ...course };
-    if (Array.isArray(cleanCourse.popupSections)) {
-      cleanCourse.popupSections = stripUndefinedDeep(
-        sanitizePopupSections(cleanCourse.popupSections)
-      );
-    }
-    if (Array.isArray(cleanCourse.topicsCovered)) {
-      cleanCourse.topicsCovered = cleanCourse.topicsCovered
-        .filter((x: unknown): x is string => typeof x === 'string')
-        .map((x: string) => x.trim().slice(0, 300))
-        .filter(Boolean)
-        .slice(0, 40);
-    }
-    if (cleanCourse.courseStyle && typeof cleanCourse.courseStyle === 'object') {
-      const sanitizedStyle = sanitizeCourseStyleConfig(cleanCourse.courseStyle);
-      if (sanitizedStyle) {
-        cleanCourse.courseStyle = stripUndefinedDeep(sanitizedStyle);
-      } else {
-        delete cleanCourse.courseStyle;
-      }
-    }
-    if (isNew) {
-      await setDoc(doc(db, 'courses', course.courseId), {
+  const ref = doc(db, 'courses', course.courseId);
+  const cleanCourse = sanitizeCoursePayload(course);
+
+  const performWrite = async (createDoc: boolean) => {
+    if (createDoc) {
+      await setDoc(ref, {
         ...cleanCourse,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'courses', course.courseId), {
+      await updateDoc(ref, {
         ...cleanCourse,
         updatedAt: serverTimestamp(),
       });
     }
+  };
+
+  try {
+    await performWrite(isNew);
   } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    const msg = err instanceof Error ? err.message : String(err);
+    const isPermDenied =
+      code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+    const isNotFound = code === 'not-found';
+
+    if (isNotFound && !isNew) {
+      try {
+        await performWrite(true);
+        return;
+      } catch (createErr) {
+        handleFirestoreError(createErr, OperationType.WRITE, `courses/${course.courseId}`);
+      }
+    }
+
+    if (isPermDenied && auth.currentUser) {
+      let tokenInfo: Record<string, unknown> = {};
+      let docInfo: Record<string, unknown> = {};
+      try {
+        const tokenResult = await auth.currentUser.getIdTokenResult(true);
+        tokenInfo = {
+          email: tokenResult.claims?.email ?? null,
+          email_verified: tokenResult.claims?.email_verified ?? null,
+        };
+        let shouldCreate = isNew;
+        if (!isNew) {
+          try {
+            const snap = await getDoc(ref);
+            const data = snap.exists() ? snap.data() : null;
+            docInfo = {
+              exists: snap.exists(),
+              docCourseId: data?.courseId ?? null,
+              hasCreatedAt: Boolean(data && 'createdAt' in data),
+              keys: data ? Object.keys(data) : [],
+            };
+            shouldCreate = !snap.exists();
+          } catch (readErr) {
+            docInfo = { readError: readErr instanceof Error ? readErr.message : String(readErr) };
+            shouldCreate = false;
+          }
+        }
+        await performWrite(shouldCreate);
+        return;
+      } catch (retryErr) {
+        console.error(
+          `courses/${course.courseId} write failed after token refresh.`,
+          JSON.stringify({
+            isNew,
+            tokenInfo,
+            docInfo,
+            keys: Object.keys(cleanCourse),
+            price: cleanCourse.price,
+            discountedPrice: cleanCourse.discountedPrice,
+            categoryId: cleanCourse.categoryId,
+            instructorId: cleanCourse.instructorId,
+            hasCourseStyle: Boolean(cleanCourse.courseStyle),
+            popupSectionsCount: Array.isArray(cleanCourse.popupSections)
+              ? cleanCourse.popupSections.length
+              : 0,
+          })
+        );
+        handleFirestoreError(retryErr, OperationType.WRITE, `courses/${course.courseId}`);
+      }
+    }
+
     handleFirestoreError(err, OperationType.WRITE, `courses/${course.courseId}`);
   }
 }
