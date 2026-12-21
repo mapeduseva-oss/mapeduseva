@@ -48,23 +48,23 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isBootstrappedSuperAdmin() || (hasAdminDoc() && adminDoc().status == 'active' && adminDoc().role == 'super_admin');
+      return isBootstrappedSuperAdmin() || (hasAdminDoc() && ('status' in adminDoc()) && adminDoc().status == 'active' && ('role' in adminDoc()) && adminDoc().role == 'super_admin');
     }
 
     function isAdmin() {
-      return isBootstrappedSuperAdmin() || (hasAdminDoc() && adminDoc().status == 'active' && adminDoc().role in ['super_admin', 'admin']);
+      return isBootstrappedSuperAdmin() || (hasAdminDoc() && ('status' in adminDoc()) && adminDoc().status == 'active' && ('role' in adminDoc()) && adminDoc().role in ['super_admin', 'admin']);
     }
 
     function isCourseManager() {
-      return isAdmin() || (hasAdminDoc() && adminDoc().status == 'active' && adminDoc().role == 'course_manager');
+      return isAdmin() || (hasAdminDoc() && ('status' in adminDoc()) && adminDoc().status == 'active' && ('role' in adminDoc()) && adminDoc().role == 'course_manager');
     }
 
     function isSupportStaff() {
-      return isAdmin() || (hasAdminDoc() && adminDoc().status == 'active' && adminDoc().role == 'support_staff');
+      return isAdmin() || (hasAdminDoc() && ('status' in adminDoc()) && adminDoc().status == 'active' && ('role' in adminDoc()) && adminDoc().role == 'support_staff');
     }
 
     function isStaff() {
-      return isBootstrappedSuperAdmin() || (hasAdminDoc() && adminDoc().status == 'active');
+      return isBootstrappedSuperAdmin() || (hasAdminDoc() && ('status' in adminDoc()) && adminDoc().status == 'active');
     }
 
     function isEnrolled(courseId) {
@@ -175,58 +175,36 @@ service cloud.firestore {
 
     function isValidCourseFields(data, keys) {
       return keys.hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'agreementTitle', 'agreementUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'startDate', 'endDate', 'enrollmentOpenDate', 'enrollmentCloseDate', 'rescheduleNote', 'isRescheduled', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'topicsCovered', 'popupSections', 'courseStyle', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
-        && (!('courseId' in keys) || isValidId(data.courseId))
-        && (!('title' in keys) || isValidString(data.title, 3, 180))
-        && (!('subtitle' in keys) || isValidOptionalString(data, 'subtitle', 200))
-        && (!('slug' in keys) || isValidString(data.slug, 3, 200))
-        && (!('shortDescription' in keys) || isValidString(data.shortDescription, 2, 400))
-        && (!('description' in keys) || isValidString(data.description, 2, 12000))
-        && (!('thumbnail' in keys) || isValidOptionalString(data, 'thumbnail', 400000))
-        && (!('banner' in keys) || isValidOptionalString(data, 'banner', 400000))
-        && (!('promoVideoUrl' in keys) || isValidOptionalString(data, 'promoVideoUrl', 400000))
-        && (!('brochureUrl' in keys) || isValidOptionalString(data, 'brochureUrl', 400000))
-        && (!('agreementTitle' in keys) || isValidOptionalString(data, 'agreementTitle', 180))
-        && (!('agreementUrl' in keys) || isValidOptionalString(data, 'agreementUrl', 400000))
-        && (!('categoryId' in keys) || isValidId(data.categoryId))
-        && (!('categoryName' in keys) || isValidOptionalString(data, 'categoryName', 100))
-        && (!('instructorId' in keys) || isValidId(data.instructorId))
-        && (!('instructorUid' in keys) || isValidOptionalString(data, 'instructorUid', 128))
-        && (!('instructorName' in keys) || isValidOptionalString(data, 'instructorName', 120))
-        && (!('price' in keys || 'discountedPrice' in keys) || (data.price is number && data.price >= 0 && data.discountedPrice is number && data.discountedPrice >= 0 && data.discountedPrice <= data.price))
-        && (!('level' in keys) || data.level in ['Beginner', 'Intermediate', 'Advanced', 'All Levels'])
-        && (!('deliveryMode' in keys) || !('deliveryMode' in data) || data.deliveryMode == null || data.deliveryMode in ['Recorded', 'Live Cohort', 'Hybrid', 'Workshop'])
-        && (!('batchSchedule' in keys) || isValidOptionalString(data, 'batchSchedule', 160))
-        && (!('accessValidity' in keys) || isValidOptionalString(data, 'accessValidity', 80))
-        && (!('maxSeats' in keys) || !('maxSeats' in data) || data.maxSeats == null || (data.maxSeats is number && data.maxSeats >= 0))
-        && (!('enrollmentDeadline' in keys) || isValidOptionalString(data, 'enrollmentDeadline', 40))
-        && (!('startDate' in keys) || isValidOptionalString(data, 'startDate', 40))
-        && (!('endDate' in keys) || isValidOptionalString(data, 'endDate', 40))
-        && (!('enrollmentOpenDate' in keys) || isValidOptionalString(data, 'enrollmentOpenDate', 40))
-        && (!('enrollmentCloseDate' in keys) || isValidOptionalString(data, 'enrollmentCloseDate', 40))
-        && (!('rescheduleNote' in keys) || isValidOptionalString(data, 'rescheduleNote', 300))
-        && (!('isRescheduled' in keys) || !('isRescheduled' in data) || data.isRescheduled == null || data.isRescheduled is bool)
-        && (!('duration' in keys) || isValidString(data.duration, 1, 60))
-        && (!('language' in keys) || isValidString(data.language, 1, 60))
-        && (!('learningObjectives' in keys) || isValidBoundedList(data, 'learningObjectives', 30))
-        && (!('requirements' in keys) || isValidBoundedList(data, 'requirements', 30))
-        && (!('targetAudience' in keys) || isValidBoundedList(data, 'targetAudience', 20))
-        && (!('whatsIncluded' in keys) || isValidBoundedList(data, 'whatsIncluded', 20))
-        && (!('topicsCovered' in keys) || isValidBoundedList(data, 'topicsCovered', 40))
-        && (!('popupSections' in keys) || isValidBoundedList(data, 'popupSections', 20))
-        && (!('courseStyle' in keys) || !('courseStyle' in data) || data.courseStyle == null || isValidCourseStyleConfig(data.courseStyle))
-        && (!('tags' in keys) || isValidBoundedList(data, 'tags', 15))
-        && (!('faqs' in keys) || isValidBoundedList(data, 'faqs', 30))
-        && (!('featured' in keys) || data.featured is bool)
-        && (!('published' in keys) || data.published is bool)
-        && (!('certificateEnabled' in keys) || data.certificateEnabled is bool)
-        && (!('enrollmentCount' in keys) || !('enrollmentCount' in data) || data.enrollmentCount == null || data.enrollmentCount is number)
-        && (!('rating' in keys) || !('rating' in data) || data.rating == null || data.rating is number)
-        && (!('reviewCount' in keys) || !('reviewCount' in data) || data.reviewCount == null || data.reviewCount is number)
-        && (!('seoTitle' in keys) || isValidOptionalString(data, 'seoTitle', 180))
-        && (!('seoDescription' in keys) || isValidOptionalString(data, 'seoDescription', 400))
-        && (!('isDemo' in keys) || !('isDemo' in data) || data.isDemo == null || data.isDemo is bool)
-        && (!('createdAt' in keys) || data.createdAt is timestamp)
-        && (!('updatedAt' in keys) || data.updatedAt is timestamp);
+        && isValidId(data.courseId)
+        && isValidId(data.categoryId)
+        && isValidId(data.instructorId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 180
+        && data.slug is string && data.slug.size() >= 3 && data.slug.size() <= 200
+        && data.shortDescription is string && data.shortDescription.size() >= 2 && data.shortDescription.size() <= 400
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 12000
+        && data.price is number && data.price >= 0
+        && data.discountedPrice is number && data.discountedPrice >= 0 && data.discountedPrice <= data.price
+        && data.level in ['Beginner', 'Intermediate', 'Advanced', 'All Levels']
+        && data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 60
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 60
+        && data.featured is bool && data.published is bool && data.certificateEnabled is bool
+        && data.get('thumbnail', '') is string && data.get('thumbnail', '').size() <= 400000
+        && data.get('banner', '') is string && data.get('banner', '').size() <= 400000
+        && data.get('promoVideoUrl', '') is string && data.get('promoVideoUrl', '').size() <= 400000
+        && data.get('brochureUrl', '') is string && data.get('brochureUrl', '').size() <= 400000
+        && data.get('agreementUrl', '') is string && data.get('agreementUrl', '').size() <= 400000
+        && data.get('deliveryMode', 'Recorded') in ['Recorded', 'Live Cohort', 'Hybrid', 'Workshop']
+        && data.get('learningObjectives', []).size() <= 30
+        && data.get('requirements', []).size() <= 30
+        && data.get('targetAudience', []).size() <= 20
+        && data.get('whatsIncluded', []).size() <= 20
+        && data.get('topicsCovered', []).size() <= 40
+        && data.get('popupSections', []).size() <= 20
+        && data.get('tags', []).size() <= 15
+        && data.get('faqs', []).size() <= 30
+        && (data.get('courseStyle', null) == null || isValidCourseStyleConfig(data.courseStyle))
+        && (!('updatedAt' in keys) || data.updatedAt is timestamp)
+        && (!('createdAt' in keys) || data.createdAt is timestamp);
     }
 
     function isValidCourse(data) {
@@ -935,10 +913,10 @@ service cloud.firestore {
       allow get: if isValidId(courseId) && (resource == null || existing().published == true || isStaff());
       allow list: if resource.data.published == true || isStaff() || (isSignedIn() && resource.data.instructorUid == request.auth.uid);
       allow create: if isValidId(courseId) && isCourseManager() && isValidCourse(incoming()) && incoming().courseId == courseId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(courseId) && incoming().courseId == courseId && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && isValidCourseFields(incoming(), incoming().diff(existing()).affectedKeys()) && (
+      allow update: if isValidId(courseId) && (
         isCourseManager() ||
-        (isSignedIn() && existing().instructorUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['subtitle', 'shortDescription', 'description', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'updatedAt']))
-      );
+        (isSignedIn() && ('instructorUid' in existing()) && existing().instructorUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['subtitle', 'shortDescription', 'description', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'updatedAt']))
+      ) && incoming().courseId == courseId && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && isValidCourseFields(incoming(), incoming().diff(existing()).affectedKeys());
       allow delete: if isValidId(courseId) && isAdmin();
     }
 

@@ -578,6 +578,22 @@ const ALLOWED_COURSE_KEYS = new Set([
 const ALLOWED_COURSE_LEVELS = new Set(['Beginner', 'Intermediate', 'Advanced', 'All Levels']);
 const ALLOWED_DELIVERY_MODES = new Set(['Recorded', 'Live Cohort', 'Hybrid', 'Workshop']);
 
+const utf8Encoder = new TextEncoder();
+
+function utf8ByteLength(str: string): number {
+  return utf8Encoder.encode(str).length;
+}
+
+function clampUtf8(str: string, maxBytes: number): string {
+  if (utf8ByteLength(str) <= maxBytes) return str;
+  // Fast conservative slice first, then trim tail chars if multi-byte pushed over maxBytes
+  let out = str.slice(0, maxBytes);
+  while (out.length > 0 && utf8ByteLength(out) > maxBytes) {
+    out = out.slice(0, Math.max(0, out.length - Math.ceil((utf8ByteLength(out) - maxBytes) / 3)));
+  }
+  return out;
+}
+
 function sanitizeCoursePayload(
   course: Omit<Course, 'createdAt' | 'updatedAt'>
 ): Record<string, any> {
@@ -589,10 +605,15 @@ function sanitizeCoursePayload(
     }
   }
 
-  const safeStr = (val: unknown, maxLen: number, fallback = ''): string =>
-    typeof val === 'string' ? val.trim().slice(0, maxLen) : fallback;
+  const safeStr = (val: unknown, maxBytes: number, fallback = ''): string => {
+    if (typeof val !== 'string') return fallback;
+    const trimmed = val.trim();
+    return trimmed ? clampUtf8(trimmed, maxBytes) : fallback;
+  };
 
   clean.courseId = safeStr(clean.courseId, 128);
+  clean.categoryId = safeStr(clean.categoryId, 128);
+  clean.instructorId = safeStr(clean.instructorId, 128);
   clean.title = safeStr(clean.title, 180, 'Untitled Course');
   if (clean.title.length < 3) clean.title = 'Untitled Course';
   clean.slug = safeStr(clean.slug, 200, clean.courseId || 'course');
@@ -651,7 +672,7 @@ function sanitizeCoursePayload(
     }
   }
 
-  for (const [strKey, maxLen] of [
+  for (const [strKey, maxBytes] of [
     ['subtitle', 200],
     ['thumbnail', 400000],
     ['banner', 400000],
@@ -673,8 +694,8 @@ function sanitizeCoursePayload(
     ['seoTitle', 180],
     ['seoDescription', 400],
   ] as const) {
-    if (strKey in clean && clean[strKey] !== null) {
-      clean[strKey] = safeStr(clean[strKey], maxLen, '');
+    if (strKey in clean) {
+      clean[strKey] = safeStr(clean[strKey], maxBytes, '');
     }
   }
 
@@ -684,22 +705,43 @@ function sanitizeCoursePayload(
     ['targetAudience', 20],
     ['whatsIncluded', 20],
     ['tags', 15],
-    ['faqs', 30],
   ] as const) {
-    if (listKey in clean && clean[listKey] !== null) {
-      clean[listKey] = Array.isArray(clean[listKey]) ? clean[listKey].slice(0, maxItems) : [];
+    if (listKey in clean) {
+      clean[listKey] = Array.isArray(clean[listKey])
+        ? clean[listKey]
+            .filter((x: unknown): x is string => typeof x === 'string')
+            .map((x: string) => clampUtf8(x.trim(), 300))
+            .filter(Boolean)
+            .slice(0, maxItems)
+        : [];
     }
   }
-
-  if (Array.isArray(clean.topicsCovered)) {
-    clean.topicsCovered = clean.topicsCovered
-      .filter((x: unknown): x is string => typeof x === 'string')
-      .map((x: string) => x.trim().slice(0, 300))
-      .filter(Boolean)
-      .slice(0, 40);
+  if ('faqs' in clean) {
+    clean.faqs = Array.isArray(clean.faqs)
+      ? clean.faqs
+          .filter((f: unknown): f is Record<string, unknown> => Boolean(f && typeof f === 'object'))
+          .map((f) => ({
+            question: safeStr(f.question, 300, ''),
+            answer: safeStr(f.answer, 2000, ''),
+          }))
+          .filter((f) => f.question && f.answer)
+          .slice(0, 30)
+      : [];
   }
-  if (Array.isArray(clean.popupSections)) {
-    clean.popupSections = stripUndefinedDeep(sanitizePopupSections(clean.popupSections));
+
+  if ('topicsCovered' in clean) {
+    clean.topicsCovered = Array.isArray(clean.topicsCovered)
+      ? clean.topicsCovered
+          .filter((x: unknown): x is string => typeof x === 'string')
+          .map((x: string) => clampUtf8(x.trim(), 300))
+          .filter(Boolean)
+          .slice(0, 40)
+      : [];
+  }
+  if ('popupSections' in clean) {
+    clean.popupSections = Array.isArray(clean.popupSections)
+      ? stripUndefinedDeep(sanitizePopupSections(clean.popupSections))
+      : [];
   }
   if (clean.courseStyle && typeof clean.courseStyle === 'object') {
     const sanitizedStyle = sanitizeCourseStyleConfig(clean.courseStyle);
@@ -754,51 +796,20 @@ export async function upsertCourse(
     }
 
     if (isPermDenied && auth.currentUser) {
-      let tokenInfo: Record<string, unknown> = {};
-      let docInfo: Record<string, unknown> = {};
       try {
-        const tokenResult = await auth.currentUser.getIdTokenResult(true);
-        tokenInfo = {
-          email: tokenResult.claims?.email ?? null,
-          email_verified: tokenResult.claims?.email_verified ?? null,
-        };
+        await auth.currentUser.getIdTokenResult(true);
         let shouldCreate = isNew;
         if (!isNew) {
           try {
             const snap = await getDoc(ref);
-            const data = snap.exists() ? snap.data() : null;
-            docInfo = {
-              exists: snap.exists(),
-              docCourseId: data?.courseId ?? null,
-              hasCreatedAt: Boolean(data && 'createdAt' in data),
-              keys: data ? Object.keys(data) : [],
-            };
             shouldCreate = !snap.exists();
-          } catch (readErr) {
-            docInfo = { readError: readErr instanceof Error ? readErr.message : String(readErr) };
+          } catch {
             shouldCreate = false;
           }
         }
         await performWrite(shouldCreate);
         return;
       } catch (retryErr) {
-        console.error(
-          `courses/${course.courseId} write failed after token refresh.`,
-          JSON.stringify({
-            isNew,
-            tokenInfo,
-            docInfo,
-            keys: Object.keys(cleanCourse),
-            price: cleanCourse.price,
-            discountedPrice: cleanCourse.discountedPrice,
-            categoryId: cleanCourse.categoryId,
-            instructorId: cleanCourse.instructorId,
-            hasCourseStyle: Boolean(cleanCourse.courseStyle),
-            popupSectionsCount: Array.isArray(cleanCourse.popupSections)
-              ? cleanCourse.popupSections.length
-              : 0,
-          })
-        );
         handleFirestoreError(retryErr, OperationType.WRITE, `courses/${course.courseId}`);
       }
     }
