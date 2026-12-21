@@ -31,6 +31,7 @@ import { useAuthModal } from '../../contexts/AuthModalContext';
 import { useCart } from '../../contexts/CartContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { formatCompactNumber } from '../../utils/numberFormat';
+import { sanitizeSafeDocHref, sanitizeSafeMediaSrc } from '../../utils/safeUrl';
 import {
   formatCourseDate,
   getEffectiveEnrollmentCloseDate,
@@ -503,9 +504,9 @@ export function CourseDetailPage() {
                     Watch Course Orientation
                   </button>
                 )}
-                {course.brochureUrl && (
+                {sanitizeSafeDocHref(course.brochureUrl) && (
                   <a
-                    href={course.brochureUrl}
+                    href={sanitizeSafeDocHref(course.brochureUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
@@ -514,9 +515,9 @@ export function CourseDetailPage() {
                     Download Syllabus PDF
                   </a>
                 )}
-                {(course.agreementUrl || settings.courseAgreementUrl) && (
+                {sanitizeSafeDocHref(course.agreementUrl || settings.courseAgreementUrl) && (
                   <a
-                    href={course.agreementUrl || settings.courseAgreementUrl}
+                    href={sanitizeSafeDocHref(course.agreementUrl || settings.courseAgreementUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/35 transition-colors"
@@ -1036,9 +1037,17 @@ export function CourseDetailPage() {
                     />
                   );
                 }
+                const safePromoVideoSrc = sanitizeSafeMediaSrc(promoUrl);
+                if (!safePromoVideoSrc) {
+                  return (
+                    <div className="w-full aspect-video rounded-lg bg-slate-900 text-slate-300 text-xs flex items-center justify-center">
+                      This video link cannot be played directly.
+                    </div>
+                  );
+                }
                 return (
                   <video
-                    src={promoUrl}
+                    src={safePromoVideoSrc}
                     controls
                     autoPlay
                     playsInline

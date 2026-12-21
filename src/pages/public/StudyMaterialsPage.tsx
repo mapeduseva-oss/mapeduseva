@@ -13,6 +13,7 @@ import {
   getPublicStudyMaterials,
   getStudentEnrollments,
 } from '../../services/firestoreService';
+import { sanitizeSafeDocHref } from '../../utils/safeUrl';
 import type { StudyMaterial } from '../../types/academy';
 
 const TYPES = [
@@ -178,9 +179,11 @@ export function StudyMaterialsPage() {
                       <Lock className="w-3.5 h-3.5" />
                       Verify email to access enrolled material
                     </Link>
+                  ) : !sanitizeSafeDocHref(mat.fileURL) ? (
+                    <span className="text-xs text-slate-400">Resource link unavailable</span>
                   ) : mat.downloadable ? (
                     <a
-                      href={mat.fileURL}
+                      href={sanitizeSafeDocHref(mat.fileURL)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A] dark:text-blue-400 hover:text-[#1D4ED8] hover:underline"
@@ -190,7 +193,7 @@ export function StudyMaterialsPage() {
                     </a>
                   ) : (
                     <a
-                      href={mat.fileURL}
+                      href={sanitizeSafeDocHref(mat.fileURL)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A] dark:text-blue-400 hover:text-[#1D4ED8] hover:underline"

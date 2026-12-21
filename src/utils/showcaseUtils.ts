@@ -10,6 +10,12 @@ import type {
   ShowcaseSectionConfig,
   WebsiteSettings,
 } from '../types/academy';
+import {
+  sanitizeCssBorderStyle,
+  sanitizeCssSegmentKey,
+  sanitizeSafeImageSrc,
+  sanitizeSafeStyleText,
+} from './safeUrl';
 
 export const DEFAULT_ALLOWED_FORMATS: ShowcaseImageFormat[] = ['jpg', 'jpeg', 'png', 'webp'];
 
@@ -475,13 +481,8 @@ export function isSafeCssColor(color?: string): string | null {
 }
 
 export function isSafeImageUrl(url?: string): string | null {
-  if (typeof url !== 'string') return null;
-  const trimmed = url.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) return trimmed;
-  if (trimmed.startsWith('/')) return trimmed;
-  if (trimmed.startsWith('data:image/')) return trimmed;
-  return null;
+  const safe = sanitizeSafeImageSrc(url);
+  return safe || null;
 }
 
 export function buildDefaultShowcaseSections(
@@ -1067,8 +1068,9 @@ export function buildShowcaseCss(showcase?: ShowcaseManagerConfig | null): strin
   const chunks: string[] = [];
 
   for (const section of Object.values(showcase.sections)) {
-    if (!section || !section.segmentKey) continue;
-    const sel = `[data-design-section="${section.segmentKey}"]`;
+    const safeSegmentKey = sanitizeCssSegmentKey(section?.segmentKey);
+    if (!section || !safeSegmentKey) continue;
+    const sel = `[data-design-section="${safeSegmentKey}"]`;
 
     // Visibility control
     if (section.enabled === false) {
@@ -1090,6 +1092,7 @@ export function buildShowcaseCss(showcase?: ShowcaseManagerConfig | null): strin
     const radius = clampNum(section.borderRadiusPx, 0, 64);
     const borderW = clampNum(section.borderWidthPx, 0, 12);
     const borderColor = isSafeCssColor(section.borderColor);
+    const borderStyle = sanitizeCssBorderStyle(section.borderStyle);
 
     if (section.id !== 'hero_showcase' && section.id !== 'partners') {
       if (padY !== null && padY > 0) {
@@ -1105,8 +1108,8 @@ export function buildShowcaseCss(showcase?: ShowcaseManagerConfig | null): strin
       if (radius !== null && radius > 0 && section.id !== 'promo_cta') {
         baseRules.push(`border-radius: ${radius}px;`);
       }
-      if (section.borderStyle !== 'none' && borderW !== null && borderW > 0 && borderColor) {
-        baseRules.push(`border: ${borderW}px ${section.borderStyle} ${borderColor};`);
+      if (borderStyle && borderStyle !== 'none' && borderW !== null && borderW > 0 && borderColor) {
+        baseRules.push(`border: ${borderW}px ${borderStyle} ${borderColor};`);
       }
       if (section.backgroundType === 'solid') {
         const bg = isSafeCssColor(section.backgroundColor);
@@ -1202,5 +1205,5 @@ export function buildShowcaseCss(showcase?: ShowcaseManagerConfig | null): strin
     }
   }
 
-  return chunks.join('\n');
+  return sanitizeSafeStyleText(chunks.join('\n'));
 }

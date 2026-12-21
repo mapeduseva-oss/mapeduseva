@@ -7,6 +7,7 @@ import type {
   PageHeroTextStyleConfig,
 } from '../types/academy';
 import { ALLOWED_DESIGN_FONTS } from '../components/DesignStyleInjector';
+import { sanitizeSafeImageSrc } from './safeUrl';
 
 const ALLOWED_HERO_FONT_SET = new Set<string>(ALLOWED_DESIGN_FONTS);
 const ALLOWED_HERO_WEIGHT_SET = new Set(['400', '500', '600', '700', '800']);
@@ -30,17 +31,7 @@ function sanitizeColor(raw: unknown, fallback: string): string {
 }
 
 export function isSafeHeroImageUrl(raw?: string | null): boolean {
-  if (!raw || typeof raw !== 'string') return false;
-  const v = raw.trim();
-  if (!v) return false;
-  if (v.startsWith('/')) return !v.startsWith('//');
-  if (v.startsWith('data:image/')) return true;
-  try {
-    const parsed = new URL(v);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return Boolean(sanitizeSafeImageSrc(raw));
 }
 
 export const PAGE_HERO_LIST: Array<{

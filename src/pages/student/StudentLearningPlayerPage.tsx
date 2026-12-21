@@ -15,6 +15,7 @@ import {
 import { StudentShell } from '../../components/StudentShell';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
+import { sanitizeSafeDocHref, sanitizeSafeMediaSrc } from '../../utils/safeUrl';
 import {
   getCourseById,
   getCourseChapters,
@@ -340,10 +341,10 @@ export function StudentLearningPlayerPage() {
                       className="w-full h-full border-0"
                       allowFullScreen
                     />
-                  ) : lessonContent?.videoURL ? (
+                  ) : sanitizeSafeMediaSrc(lessonContent?.videoURL) ? (
                     <video
-                      key={lessonContent.videoURL}
-                      src={lessonContent.videoURL}
+                      key={lessonContent!.videoURL}
+                      src={sanitizeSafeMediaSrc(lessonContent!.videoURL)}
                       controls
                       className="w-full h-full"
                     />
@@ -392,11 +393,11 @@ export function StudentLearningPlayerPage() {
                     </p>
 
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                      {lessonContent?.notesURL ? (
+                      {sanitizeSafeDocHref(lessonContent?.notesURL) ? (
                         <a
-                          href={lessonContent.notesURL}
+                          href={sanitizeSafeDocHref(lessonContent?.notesURL)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
                         >
                           <Download className="w-4 h-4 text-[#1D4ED8]" />

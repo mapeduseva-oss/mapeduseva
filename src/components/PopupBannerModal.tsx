@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, X } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
 import { BrandLockup } from './BrandLockup';
+import { sanitizeSafeImageSrc, sanitizeSafeNavigationTarget } from '../utils/safeUrl';
 
 interface ImageDimensions {
   width: number;
@@ -91,7 +92,8 @@ export function PopupBannerModal() {
     }
   }, [open, settings.popupBannerImage, syncImageDims]);
 
-  const hasBannerImage = Boolean(settings.popupBannerImage && !imageFailed);
+  const safeBannerImage = sanitizeSafeImageSrc(settings.popupBannerImage);
+  const hasBannerImage = Boolean(safeBannerImage && !imageFailed);
 
   const fittedBannerDims = useMemo<ImageDimensions | null>(() => {
     if (!hasBannerImage || !imageDims || imageDims.width <= 0 || imageDims.height <= 0) {
@@ -118,13 +120,15 @@ export function PopupBannerModal() {
     };
   }, [hasBannerImage, imageDims, viewport.width, viewport.height]);
 
-  const ctaLink = settings.popupBannerCtaLink?.trim() || '/courses';
-  const isExternal = ctaLink.startsWith('http://') || ctaLink.startsWith('https://');
+  const { href: ctaLink, isExternal } = sanitizeSafeNavigationTarget(
+    settings.popupBannerCtaLink,
+    '/courses'
+  );
 
   const handleCtaClick = () => {
     setOpen(false);
     if (isExternal) {
-      window.location.href = ctaLink;
+      window.location.assign(ctaLink);
     } else {
       navigate(ctaLink);
     }
@@ -186,7 +190,7 @@ export function PopupBannerModal() {
               >
                 <img
                   ref={imgRef}
-                  src={settings.popupBannerImage}
+                  src={safeBannerImage}
                   alt={settings.popupBannerTitle || settings.siteName}
                   referrerPolicy="no-referrer"
                   onLoad={(e) => syncImageDims(e.currentTarget)}

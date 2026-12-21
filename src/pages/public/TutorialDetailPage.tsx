@@ -34,6 +34,7 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
+import { sanitizeSafeMediaSrc } from '../../utils/safeUrl';
 import { PublicLayout } from '../../components/PublicLayout';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../contexts/AuthContext';
@@ -769,9 +770,9 @@ export function TutorialDetailPage() {
                     allowFullScreen
                     className="w-full h-full border-0"
                   />
-                ) : videoEmbed.provider === 'direct' && normalizedVideoUrl ? (
+                ) : videoEmbed.provider === 'direct' && sanitizeSafeMediaSrc(normalizedVideoUrl) ? (
                   <video
-                    src={normalizedVideoUrl}
+                    src={sanitizeSafeMediaSrc(normalizedVideoUrl)}
                     poster={tutorial.thumbnailUrl}
                     controls
                     playsInline

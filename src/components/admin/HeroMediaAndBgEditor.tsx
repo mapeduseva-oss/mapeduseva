@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { sanitizeHexColor } from '../DesignStyleInjector';
+import { SafeStyleTag } from '../SafeStyleTag';
 import { HeroShowcaseCarousel } from '../HeroShowcaseCarousel';
 import { DEFAULT_WEBSITE_SETTINGS, GENERATED_ASSETS } from '../../data/demoSeedData';
 import { makeId } from '../../services/firestoreService';
@@ -611,7 +612,7 @@ export function HeroMediaAndBgEditor({
 
   return (
     <div className="space-y-5">
-      <style>{previewCss}</style>
+      <SafeStyleTag id="admin-hero-media-preview-style" css={previewCss} />
 
       {mediaNotice && (
         <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 font-medium">

@@ -14,6 +14,7 @@ import {
 import { useSettings } from '../contexts/SettingsContext';
 import { DEFAULT_WEBSITE_SETTINGS } from '../data/demoSeedData';
 import { parsePolicySections } from '../pages/public/InfoPages';
+import { sanitizeSafeDocHref } from '../utils/safeUrl';
 import type { Course, CourseDocumentItem, StudyMaterial } from '../types/academy';
 
 interface CourseDocumentsSectionProps {
@@ -38,8 +39,10 @@ export function CourseDocumentsSection({
     DEFAULT_WEBSITE_SETTINGS.courseAgreementTitle ||
     'Student Enrollment & Course Learning Agreement';
 
-  const agreementUrl =
-    (course?.agreementUrl || '').trim() || (settings.courseAgreementUrl || '').trim();
+  const agreementUrl = sanitizeSafeDocHref(
+    (course?.agreementUrl || '').trim() || (settings.courseAgreementUrl || '').trim()
+  );
+  const safeBrochureUrl = sanitizeSafeDocHref(course?.brochureUrl);
 
   const agreementBody =
     (settings.courseAgreementBody || '').trim() ||
@@ -71,7 +74,7 @@ export function CourseDocumentsSection({
   const hasContent =
     Boolean(agreementUrl) ||
     Boolean(agreementBody) ||
-    Boolean(course?.brochureUrl) ||
+    Boolean(safeBrochureUrl) ||
     sharedDocuments.length > 0 ||
     matchingStudyMaterials.length > 0;
 
@@ -152,7 +155,7 @@ export function CourseDocumentsSection({
             </div>
           </div>
 
-          {course?.brochureUrl && (
+          {safeBrochureUrl && (
             <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between gap-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -165,7 +168,7 @@ export function CourseDocumentsSection({
                   </span>
                 </div>
                 <h3 className="text-base font-bold text-[#0B1F3A] dark:text-white font-display">
-                  {course.title} — Official Syllabus &amp; Brochure
+                  {course?.title} — Official Syllabus &amp; Brochure
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                   Download the detailed module breakdown, faculty overview, schedule, and assessment outline for this program.
@@ -173,7 +176,7 @@ export function CourseDocumentsSection({
               </div>
               <div>
                 <a
-                  href={course.brochureUrl}
+                  href={safeBrochureUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors"
@@ -236,9 +239,9 @@ export function CourseDocumentsSection({
                         <Lock className="w-3.5 h-3.5 shrink-0" />
                         Complete course enrollment to unlock download
                       </div>
-                    ) : (
+                    ) : sanitizeSafeDocHref(item.fileUrl) ? (
                       <a
-                        href={item.fileUrl}
+                        href={sanitizeSafeDocHref(item.fileUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-[#0B1F3A] dark:text-white hover:bg-[#0B1F3A] hover:text-white dark:hover:bg-[#1D4ED8] transition-colors"
@@ -246,7 +249,7 @@ export function CourseDocumentsSection({
                         <Download className="w-3.5 h-3.5" />
                         Download {item.fileType || 'PDF'}
                       </a>
-                    )}
+                    ) : null}
                   </div>
                 );
               })}
@@ -282,9 +285,9 @@ export function CourseDocumentsSection({
                         <Lock className="w-3.5 h-3.5 shrink-0" />
                         Enrolled students only
                       </div>
-                    ) : (
+                    ) : sanitizeSafeDocHref(mat.fileURL) ? (
                       <a
-                        href={mat.fileURL}
+                        href={sanitizeSafeDocHref(mat.fileURL)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-[#0B1F3A] dark:text-white hover:bg-[#0B1F3A] hover:text-white dark:hover:bg-[#1D4ED8] transition-colors"
@@ -292,7 +295,7 @@ export function CourseDocumentsSection({
                         <Download className="w-3.5 h-3.5" />
                         Download {mat.fileType || 'PDF'}
                       </a>
-                    )}
+                    ) : null}
                   </div>
                 );
               })}

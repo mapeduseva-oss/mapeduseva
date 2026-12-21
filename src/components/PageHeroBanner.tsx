@@ -4,6 +4,13 @@ import {
   computeEffectivePageHeroStyle,
   isSafeHeroImageUrl,
 } from '../utils/headerAndHeroDefaults';
+import {
+  sanitizeCssColorToken,
+  sanitizeCssFontFamilyToken,
+  sanitizeCssWeightToken,
+  sanitizeSafeStyleText,
+} from '../utils/safeUrl';
+import { SafeStyleTag } from './SafeStyleTag';
 import type { PageHeroKey, PageHeroLineStyle, PageHeroTextStyleConfig } from '../types/academy';
 
 interface PageHeroBannerProps {
@@ -48,62 +55,79 @@ function lineCssDeclarations(line?: PageHeroLineStyle): string {
     return rules.join(' ');
   }
   if (line.fontFamily) {
-    rules.push(`font-family: '${line.fontFamily}', system-ui, sans-serif !important;`);
+    const safeFont = sanitizeCssFontFamilyToken(line.fontFamily);
+    if (safeFont) {
+      rules.push(`font-family: '${safeFont}', system-ui, sans-serif !important;`);
+    }
   }
-  if (line.fontSizePx && line.fontSizePx > 0) {
-    rules.push(`font-size: ${line.fontSizePx}px !important;`);
+  if (typeof line.fontSizePx === 'number' && Number.isFinite(line.fontSizePx) && line.fontSizePx > 0) {
+    const safeSize = Math.min(96, Math.max(8, Math.round(line.fontSizePx)));
+    rules.push(`font-size: ${safeSize}px !important;`);
   }
   if (line.fontWeight) {
-    rules.push(`font-weight: ${line.fontWeight} !important;`);
+    const safeWeight = sanitizeCssWeightToken(line.fontWeight);
+    if (safeWeight) {
+      rules.push(`font-weight: ${safeWeight} !important;`);
+    }
   }
   if (line.color) {
-    rules.push(`color: ${line.color} !important;`);
+    const safeColor = sanitizeCssColorToken(line.color);
+    if (safeColor) {
+      rules.push(`color: ${safeColor} !important;`);
+    }
   }
-  if (line.lineHeight && line.lineHeight > 0) {
-    rules.push(`line-height: ${line.lineHeight} !important;`);
+  if (typeof line.lineHeight === 'number' && Number.isFinite(line.lineHeight) && line.lineHeight > 0) {
+    const safeLineHeight = Math.min(4, Math.max(0.8, Number(line.lineHeight.toFixed(2))));
+    rules.push(`line-height: ${safeLineHeight} !important;`);
   }
-  if (line.letterSpacingPx !== undefined && line.letterSpacingPx !== null) {
-    rules.push(`letter-spacing: ${line.letterSpacingPx}px !important;`);
+  if (typeof line.letterSpacingPx === 'number' && Number.isFinite(line.letterSpacingPx)) {
+    const safeLetterSpacing = Math.min(20, Math.max(-4, Number(line.letterSpacingPx.toFixed(2))));
+    rules.push(`letter-spacing: ${safeLetterSpacing}px !important;`);
   }
   return rules.join(' ');
 }
 
+const SAFE_HERO_SCOPE_RE = /^(?:#[a-zA-Z0-9_-]{1,64}|section\[data-page-hero="[a-zA-Z0-9_-]{1,48}"\])$/;
+
 export function buildHeroTextCss(scopeSelector: string, textStyle?: PageHeroTextStyleConfig): string {
-  if (!textStyle) return '';
+  if (!textStyle || typeof scopeSelector !== 'string') return '';
+  const safeScope = scopeSelector.trim();
+  if (!SAFE_HERO_SCOPE_RE.test(safeScope)) return '';
   const chunks: string[] = [];
 
   const eyebrowCss = lineCssDeclarations(textStyle.eyebrow);
   if (eyebrowCss) {
     chunks.push(
-      `${scopeSelector} [data-hero-line="eyebrow"], ${scopeSelector} [data-hero-line="eyebrow"] p, ${scopeSelector} > div > div:first-child > p, ${scopeSelector} > div > div > div:first-child > p { ${eyebrowCss} }`
+      `${safeScope} [data-hero-line="eyebrow"], ${safeScope} [data-hero-line="eyebrow"] p, ${safeScope} > div > div:first-child > p, ${safeScope} > div > div > div:first-child > p { ${eyebrowCss} }`
     );
   }
 
   const headingCss = lineCssDeclarations(textStyle.heading);
   if (headingCss) {
     chunks.push(
-      `${scopeSelector} [data-hero-line="heading"], ${scopeSelector} h1 { ${headingCss} }`
+      `${safeScope} [data-hero-line="heading"], ${safeScope} h1 { ${headingCss} }`
     );
   }
 
   const subtitleCss = lineCssDeclarations(textStyle.subtitle);
   if (subtitleCss) {
     chunks.push(
-      `${scopeSelector} [data-hero-line="subtitle"], ${scopeSelector} h1 + p, ${scopeSelector} h1 ~ p { ${subtitleCss} }`
+      `${safeScope} [data-hero-line="subtitle"], ${safeScope} h1 + p, ${safeScope} h1 ~ p { ${subtitleCss} }`
     );
   }
 
-  if (textStyle.lineGapPx !== undefined && textStyle.lineGapPx !== null) {
-    const gap = Math.max(0, Math.round(textStyle.lineGapPx));
+  if (typeof textStyle.lineGapPx === 'number' && Number.isFinite(textStyle.lineGapPx)) {
+    const gap = Math.min(120, Math.max(0, Math.round(textStyle.lineGapPx)));
     chunks.push(
-      `${scopeSelector} [data-hero-line="heading"], ${scopeSelector} h1 { margin-top: ${gap}px !important; margin-bottom: 0 !important; }`
+      `${safeScope} [data-hero-line="heading"], ${safeScope} h1 { margin-top: ${gap}px !important; margin-bottom: 0 !important; }`
     );
     chunks.push(
-      `${scopeSelector} [data-hero-line="subtitle"], ${scopeSelector} h1 + p { margin-top: ${gap}px !important; }`
+      `${safeScope} [data-hero-line="subtitle"], ${safeScope} h1 + p { margin-top: ${gap}px !important; }`
     );
   }
 
-  if (textStyle.contentMaxWidthPx && textStyle.contentMaxWidthPx > 0) {
+  if (typeof textStyle.contentMaxWidthPx === 'number' && Number.isFinite(textStyle.contentMaxWidthPx) && textStyle.contentMaxWidthPx > 0) {
+    const safeMaxW = Math.min(1800, Math.max(200, Math.round(textStyle.contentMaxWidthPx)));
     const align = textStyle.horizontalAlign;
     const mx =
       align === 'center'
@@ -112,19 +136,19 @@ export function buildHeroTextCss(scopeSelector: string, textStyle?: PageHeroText
         ? 'margin-left: auto !important; margin-right: 0 !important;'
         : 'margin-left: 0 !important; margin-right: auto !important;';
     chunks.push(
-      `${scopeSelector} [data-hero-line="subtitle"], ${scopeSelector} h1 + p, ${scopeSelector} [data-hero-line="heading"], ${scopeSelector} h1 { max-width: ${textStyle.contentMaxWidthPx}px !important; ${mx} }`
+      `${safeScope} [data-hero-line="subtitle"], ${safeScope} h1 + p, ${safeScope} [data-hero-line="heading"], ${safeScope} h1 { max-width: ${safeMaxW}px !important; ${mx} }`
     );
   } else if (textStyle.horizontalAlign === 'center') {
     chunks.push(
-      `${scopeSelector} [data-hero-line="subtitle"], ${scopeSelector} h1 + p { margin-left: auto !important; margin-right: auto !important; }`
+      `${safeScope} [data-hero-line="subtitle"], ${safeScope} h1 + p { margin-left: auto !important; margin-right: auto !important; }`
     );
   } else if (textStyle.horizontalAlign === 'right') {
     chunks.push(
-      `${scopeSelector} [data-hero-line="subtitle"], ${scopeSelector} h1 + p { margin-left: auto !important; margin-right: 0 !important; }`
+      `${safeScope} [data-hero-line="subtitle"], ${safeScope} h1 + p { margin-left: auto !important; margin-right: 0 !important; }`
     );
   }
 
-  return chunks.join('\n');
+  return sanitizeSafeStyleText(chunks.join('\n'));
 }
 
 export function PageHeroBanner({
@@ -198,7 +222,7 @@ export function PageHeroBanner({
         borderRadius: styleCfg.borderRadiusPx > 0 ? `${styleCfg.borderRadiusPx}px` : undefined,
       }}
     >
-      {customTextCss && <style>{customTextCss}</style>}
+      {customTextCss && <SafeStyleTag id={`page-hero-style-${pageKey}`} css={customTextCss} />}
       {hasBgImage && (
         <img
           src={styleCfg.bgImageUrl}

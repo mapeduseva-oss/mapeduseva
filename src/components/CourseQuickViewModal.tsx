@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
+import { sanitizeSafeDocHref } from '../utils/safeUrl';
 import { useSettings } from '../contexts/SettingsContext';
 import { formatINR } from '../services/paymentService';
 import {
@@ -406,9 +407,9 @@ export function CourseQuickViewModal({
                   {cfg.fullPageLinkLabel}
                 </Link>
               )}
-              {cfg.showSyllabusPdfLink && course.brochureUrl && (
+              {cfg.showSyllabusPdfLink && sanitizeSafeDocHref(course.brochureUrl) && (
                 <a
-                  href={course.brochureUrl}
+                  href={sanitizeSafeDocHref(course.brochureUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:underline"

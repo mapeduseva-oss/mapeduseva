@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { saveWebsiteSettings, writeAuditLog } from '../services/firestoreService';
 import { buildShowcaseCss, syncHeroFieldsFromShowcase } from '../utils/showcaseUtils';
+import { SafeStyleTag } from './SafeStyleTag';
 import type { SectionDesignStyle, WebsiteSegmentKey } from '../types/academy';
 
 export const ALLOWED_DESIGN_FONTS = [
@@ -343,7 +344,7 @@ export function DesignStyleInjector() {
 
   return (
     <>
-      {cssText && <style id="academy-design-overrides">{cssText}</style>}
+      {cssText && <SafeStyleTag id="academy-design-overrides" css={cssText} />}
 
       {isPreviewMode && !isOnDesignStudio && (
         <div

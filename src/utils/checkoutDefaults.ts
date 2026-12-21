@@ -371,10 +371,10 @@ export function getCheckoutShadowCss(shadow: Required<CheckoutPageConfig>['cardS
 
 export function isSafeBgImageUrl(url?: string): boolean {
   if (!url) return false;
-  const trimmed = url.trim();
+  const trimmed = url.replace(/[\u0000-\u001F\u007F]/g, '').trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith('/')) return true;
-  if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(trimmed)) return true;
+  if (trimmed.startsWith('/')) return !trimmed.startsWith('//') && !trimmed.includes('\\');
+  if (/^data:image\/(?:png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) return true;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';

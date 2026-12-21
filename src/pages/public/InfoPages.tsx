@@ -8,6 +8,7 @@ import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEFAULT_WEBSITE_SETTINGS } from '../../data/demoSeedData';
 import { getCertificateById } from '../../services/firestoreService';
+import { sanitizeSafeDocHref, sanitizeSafeNavigationTarget } from '../../utils/safeUrl';
 import type { Certificate } from '../../types/academy';
 
 export function FaqPage() {
@@ -326,9 +327,9 @@ export function LegalPolicyPage({
             <p className="text-xs text-slate-400">
               Last Updated: <span className="text-slate-200 font-medium">{updatedLabel}</span>
             </p>
-            {type === 'agreements' && settings.courseAgreementUrl && (
+            {type === 'agreements' && sanitizeSafeDocHref(settings.courseAgreementUrl) && (
               <a
-                href={settings.courseAgreementUrl}
+                href={sanitizeSafeDocHref(settings.courseAgreementUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-[#0B1F3A] hover:bg-amber-300 transition-colors"
@@ -392,27 +393,31 @@ export function LegalPolicyPage({
                       {assistPhone}
                     </p>
                   )}
-                  {assistCtaLabel && assistCtaUrl && (
-                    <div className="pt-1">
-                      {/^https?:\/\//i.test(assistCtaUrl) ? (
-                        <a
-                          href={assistCtaUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center w-full px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors"
-                        >
-                          {assistCtaLabel}
-                        </a>
-                      ) : (
-                        <Link
-                          to={assistCtaUrl}
-                          className="inline-flex items-center justify-center w-full px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors"
-                        >
-                          {assistCtaLabel}
-                        </Link>
-                      )}
-                    </div>
-                  )}
+                  {assistCtaLabel && assistCtaUrl && (() => {
+                    const navTarget = sanitizeSafeNavigationTarget(assistCtaUrl, '');
+                    if (!navTarget.href) return null;
+                    return (
+                      <div className="pt-1">
+                        {navTarget.isExternal ? (
+                          <a
+                            href={navTarget.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center w-full px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors"
+                          >
+                            {assistCtaLabel}
+                          </a>
+                        ) : (
+                          <Link
+                            to={navTarget.href}
+                            className="inline-flex items-center justify-center w-full px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors"
+                          >
+                            {assistCtaLabel}
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </aside>

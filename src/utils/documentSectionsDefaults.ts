@@ -1,4 +1,5 @@
 import { GENERATED_ASSETS } from '../data/demoSeedData';
+import { isSafeDocumentUrl, sanitizeSafeDocHref, sanitizeSafeImageSrc } from './safeUrl';
 import type {
   ContactPageLayoutConfig,
   DocumentCardItem,
@@ -16,39 +17,11 @@ export function sanitizeDocColor(raw: unknown, fallback: string): string {
 }
 
 export function isSafeDocUrl(raw?: string | null): boolean {
-  if (!raw || typeof raw !== 'string') return false;
-  const v = raw.trim();
-  if (!v) return false;
-  if (v.startsWith('/')) return !v.startsWith('//');
-  if (
-    v.startsWith('data:application/pdf;') ||
-    v.startsWith('data:image/') ||
-    v.startsWith('data:text/') ||
-    v.startsWith('data:application/msword') ||
-    v.startsWith('data:application/vnd.')
-  ) {
-    return true;
-  }
-  try {
-    const parsed = new URL(v);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return isSafeDocumentUrl(raw);
 }
 
 export function isSafeBgImageUrl(raw?: string | null): boolean {
-  if (!raw || typeof raw !== 'string') return false;
-  const v = raw.trim();
-  if (!v) return false;
-  if (v.startsWith('/')) return !v.startsWith('//');
-  if (v.startsWith('data:image/')) return true;
-  try {
-    const parsed = new URL(v);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return Boolean(sanitizeSafeImageSrc(raw));
 }
 
 export function makeDocId(prefix = 'doc'): string {
@@ -66,7 +39,8 @@ export function inferFileType(fileNameOrUrl?: string): string {
 }
 
 export function triggerDocumentDownload(item: DocumentCardItem): void {
-  if (!isSafeDocUrl(item.fileUrl)) return;
+  const safeUrl = sanitizeSafeDocHref(item.fileUrl);
+  if (!safeUrl) return;
   const ext = (item.fileType || 'pdf').toLowerCase();
   const baseName = (item.fileName || item.title || 'document')
     .trim()
@@ -74,9 +48,9 @@ export function triggerDocumentDownload(item: DocumentCardItem): void {
   const fileName = baseName.includes('.') ? baseName : `${baseName}.${ext === 'img' ? 'png' : ext}`;
 
   const a = document.createElement('a');
-  a.href = item.fileUrl.trim();
+  a.href = safeUrl;
   a.download = fileName;
-  if (/^https?:\/\//i.test(item.fileUrl.trim())) {
+  if (/^https?:\/\//i.test(safeUrl)) {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
   }

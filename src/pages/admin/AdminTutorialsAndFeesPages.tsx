@@ -21,6 +21,7 @@ import {
   uploadDocumentOrMediaWithFallback,
 } from '../../services/storageService';
 import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
+import { sanitizeSafeExternalHttpUrl, sanitizeSafeMediaSrc } from '../../utils/safeUrl';
 import { formatCompactNumber } from '../../utils/numberFormat';
 import { TutorialPageEditor } from '../../components/admin/TutorialPageEditor';
 import { DocumentSectionsEditor } from '../../components/admin/DocumentSectionsEditor';
@@ -592,9 +593,9 @@ export function AdminTutorialsPage() {
                     <Eye className="w-3.5 h-3.5 text-[#1D4ED8]" />
                     {showVideoPreview ? 'Hide Preview' : 'Preview Video'}
                   </button>
-                  {normalizedPreviewUrl && (
+                  {sanitizeSafeExternalHttpUrl(normalizedPreviewUrl) && (
                     <a
-                      href={normalizedPreviewUrl}
+                      href={sanitizeSafeExternalHttpUrl(normalizedPreviewUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center gap-1 font-semibold hover:border-[#1D4ED8]"
@@ -616,15 +617,15 @@ export function AdminTutorialsPage() {
                         allowFullScreen
                         className="w-full h-full border-0"
                       />
-                    ) : (
+                    ) : sanitizeSafeMediaSrc(normalizedPreviewUrl) ? (
                       <video
-                        src={normalizedPreviewUrl}
+                        src={sanitizeSafeMediaSrc(normalizedPreviewUrl)}
                         poster={thumbnailUrl}
                         controls
                         playsInline
                         className="w-full h-full object-contain"
                       />
-                    )}
+                    ) : null}
                   </div>
                 )}
               </div>
@@ -843,15 +844,19 @@ export function AdminTutorialsPage() {
                       </td>
                       <td className="px-4 py-3">{t.category}</td>
                       <td className="px-4 py-3 text-slate-500">
-                        <a
-                          href={normalizeVideoInputUrl(t.videoUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
-                        >
-                          {src.label}
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
+                        {sanitizeSafeExternalHttpUrl(normalizeVideoInputUrl(t.videoUrl)) ? (
+                          <a
+                            href={sanitizeSafeExternalHttpUrl(normalizeVideoInputUrl(t.videoUrl))}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
+                          >
+                            {src.label}
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : (
+                          <span>{src.label}</span>
+                        )}
                       </td>
                       <td className="px-4 py-3">{t.mentorName}</td>
                       <td className="px-4 py-3 tabular-nums text-slate-600 dark:text-slate-300">

@@ -21,6 +21,7 @@ import {
   makeId,
 } from '../../services/firestoreService';
 import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
+import { sanitizeSafeDocHref } from '../../utils/safeUrl';
 import type { Assignment, StudyMaterial, Submission } from '../../types/academy';
 
 export function StudentStudyMaterialsPage() {
@@ -102,11 +103,13 @@ export function StudentStudyMaterialsPage() {
                   </p>
                 </div>
 
-                {m.downloadable ? (
+                {!sanitizeSafeDocHref(m.fileURL) ? (
+                  <span className="text-xs text-slate-400">Resource link unavailable</span>
+                ) : m.downloadable ? (
                   <a
-                    href={m.fileURL}
+                    href={sanitizeSafeDocHref(m.fileURL)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8]"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -114,9 +117,9 @@ export function StudentStudyMaterialsPage() {
                   </a>
                 ) : (
                   <a
-                    href={m.fileURL}
+                    href={sanitizeSafeDocHref(m.fileURL)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />

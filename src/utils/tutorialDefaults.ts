@@ -300,9 +300,9 @@ export function toHexInputColor(value: string | undefined, fallback: string): st
 
 export function isSafeHttpUrl(url: string | undefined): boolean {
   if (!url) return false;
-  const trimmed = url.trim();
+  const trimmed = url.replace(/[\u0000-\u001F\u007F]/g, '').trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith('/')) return true;
+  if (trimmed.startsWith('/')) return !trimmed.startsWith('//') && !trimmed.includes('\\');
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';

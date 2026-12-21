@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sanitizeHexColor } from './DesignStyleInjector';
+import { SafeStyleTag } from './SafeStyleTag';
 import type { HeroShowcaseCardConfig, HeroShowcaseSlide } from '../types/academy';
 
 interface HeroShowcaseCarouselProps {
@@ -231,7 +232,7 @@ export function HeroShowcaseCarousel({
       aria-roledescription={totalSlides > 1 ? 'carousel' : undefined}
       aria-label={totalSlides > 1 ? 'Featured showcase slides' : undefined}
     >
-      <style>{dynamicCss}</style>
+      <SafeStyleTag id={`style-${safeId}`} css={dynamicCss} />
 
       {transitionStyle === 'slide' ? (
         <div

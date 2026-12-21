@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useSettings } from '../contexts/SettingsContext';
 import { BRAND_LOGO_PATH, BRAND_PARENT_UNIT } from '../data/demoSeedData';
+import { safeJsonLdStringify, sanitizeSafeExternalHttpUrl, sanitizeSafeHref } from '../utils/safeUrl';
 import type { Course } from '../types/academy';
 
 export interface SeoHeadProps {
@@ -40,10 +41,15 @@ function upsertLinkTag(rel: string, href: string) {
 export function resolveAbsoluteUrl(pathOrUrl: string | undefined, fallbackPath: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const candidate = (pathOrUrl || '').trim() || fallbackPath;
-  if (/^https?:\/\//i.test(candidate)) return candidate;
-  if (!origin) return candidate;
+  const external = sanitizeSafeExternalHttpUrl(candidate);
+  if (external) return external;
+  const safeRelative = sanitizeSafeHref(candidate, { allowRelative: true });
+  const chosen = safeRelative || fallbackPath;
+  if (!origin) return chosen;
   try {
-    return new URL(candidate.startsWith('/') ? candidate : `/${candidate}`, origin).toString();
+    const resolved = new URL(chosen.startsWith('/') ? chosen : `/${chosen}`, origin);
+    if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') return `${origin}${fallbackPath.startsWith('/') ? fallbackPath : `/${fallbackPath}`}`;
+    return resolved.toString();
   } catch {
     return `${origin}${fallbackPath.startsWith('/') ? fallbackPath : `/${fallbackPath}`}`;
   }
@@ -114,8 +120,11 @@ export function SeoHead({
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const path = canonicalPath || (typeof window !== 'undefined' ? window.location.pathname : location.pathname);
-  const canonicalUrl = origin ? `${origin}${path.startsWith('/') ? path : `/${path}`}` : path;
-  const serializedJsonLd = structuredData ? JSON.stringify(structuredData) : '';
+  const safePath = sanitizeSafeHref(path, { allowRelative: true }) || '/';
+  const canonicalUrl = origin
+    ? `${origin}${safePath.startsWith('/') ? safePath : `/${safePath}`}`
+    : safePath;
+  const serializedJsonLd = structuredData ? safeJsonLdStringify(structuredData) : '';
 
   useEffect(() => {
     document.title = finalTitle;

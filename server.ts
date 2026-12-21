@@ -208,6 +208,18 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeHttpUrlForEmail(rawUrl: string): string {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
 function getMailConfig() {
   const host = process.env.SMTP_HOST || 'smtp.gmail.com';
   const port = Number(process.env.SMTP_PORT) || 465;
@@ -315,16 +327,18 @@ function resolveSafeResetContinueUrl(rawContinueUrl: unknown, req: Request): str
   if (appUrl) {
     return `${appUrl}/reset-password`;
   }
-  const hostHeader = req.get('x-forwarded-host') || req.get('host');
-  const protoHeader = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
-  if (hostHeader) {
-    return `${protoHeader}://${hostHeader}/reset-password`;
+  const rawHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  const rawProto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim().toLowerCase();
+  const safeProto = rawProto === 'http' ? 'http' : 'https';
+  if (rawHost && /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost)) {
+    return `${safeProto}://${rawHost}/reset-password`;
   }
   return 'https://mapeduseva-oss.github.io/mapeduseva/#/reset-password';
 }
 
 function buildPasswordResetHtml(recipientEmail: string, resetLink: string): string {
-  const safeResetUrl = escapeHtml(resetLink);
+  const validatedLink = sanitizeHttpUrlForEmail(resetLink) || 'https://mapeduseva-oss.github.io/mapeduseva/#/reset-password';
+  const safeResetUrl = escapeHtml(validatedLink);
   const safeEmail = escapeHtml(recipientEmail);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -598,7 +612,7 @@ app.post('/api/auth/welcome-email', requireFirebaseAuth, async (req: Authenticat
     });
 
     const appUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
-    const dashboardLink = appUrl ? `${appUrl}/student/dashboard` : '';
+    const dashboardLink = appUrl ? sanitizeHttpUrlForEmail(`${appUrl}/student/dashboard`) : '';
 
     const safeName = escapeHtml(fullName);
     const safeCustomBody = escapeHtml(customBody).replace(/\n/g, '<br />');

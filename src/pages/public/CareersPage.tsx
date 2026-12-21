@@ -16,6 +16,7 @@ import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
 import { makeId, submitJobApplication } from '../../services/firestoreService';
+import { sanitizeSafeExternalHttpUrl } from '../../utils/safeUrl';
 import type { CareerOpening } from '../../types/academy';
 
 export function CareersPage() {
@@ -287,9 +288,9 @@ export function CareersPage() {
                       <Send className="w-3.5 h-3.5" />
                       Apply Now
                     </button>
-                    {job.applyUrl && (
+                    {sanitizeSafeExternalHttpUrl(job.applyUrl) && (
                       <a
-                        href={job.applyUrl}
+                        href={sanitizeSafeExternalHttpUrl(job.applyUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline"

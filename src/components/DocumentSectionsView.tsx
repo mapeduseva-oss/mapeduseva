@@ -7,10 +7,10 @@ import {
   List,
 } from 'lucide-react';
 import {
-  isSafeDocUrl,
   resolveDocumentSections,
   triggerDocumentDownload,
 } from '../utils/documentSectionsDefaults';
+import { sanitizeSafeDocHref } from '../utils/safeUrl';
 import type { DocumentSectionConfig } from '../types/academy';
 
 interface DocumentSectionsViewProps {
@@ -137,7 +137,8 @@ function SingleDocumentSection({ section }: { section: DocumentSectionConfig }) 
       {viewMode === 'grid' ? (
         <div className={`grid ${gridColsClass} gap-5`}>
           {filteredItems.map((item) => {
-            const hasUrl = isSafeDocUrl(item.fileUrl);
+            const safeFileUrl = sanitizeSafeDocHref(item.fileUrl);
+            const hasUrl = Boolean(safeFileUrl);
             const metaLine =
               item.subtitle || (item.fileType ? item.fileType.toUpperCase() : 'PDF');
             return (
@@ -179,7 +180,7 @@ function SingleDocumentSection({ section }: { section: DocumentSectionConfig }) 
                   <div className="flex flex-wrap items-center gap-4 pt-4 mt-auto">
                     {section.showOpenButton !== false && (
                       <a
-                        href={item.fileUrl.trim()}
+                        href={safeFileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
@@ -208,7 +209,8 @@ function SingleDocumentSection({ section }: { section: DocumentSectionConfig }) 
       ) : (
         <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
           {filteredItems.map((item) => {
-            const hasUrl = isSafeDocUrl(item.fileUrl);
+            const safeFileUrl = sanitizeSafeDocHref(item.fileUrl);
+            const hasUrl = Boolean(safeFileUrl);
             const metaLine =
               item.subtitle || (item.fileType ? item.fileType.toUpperCase() : 'PDF');
             return (
@@ -245,7 +247,7 @@ function SingleDocumentSection({ section }: { section: DocumentSectionConfig }) 
                   <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
                     {section.showOpenButton !== false && (
                       <a
-                        href={item.fileUrl.trim()}
+                        href={safeFileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"

@@ -22,6 +22,7 @@ import {
   upsertStudyMaterial,
 } from '../../services/firestoreService';
 import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
+import { sanitizeSafeDocHref } from '../../utils/safeUrl';
 import { generateCertificatePdf } from '../../services/pdfService';
 import type {
   Assignment,
@@ -574,11 +575,11 @@ export function AdminAssignmentsAndExamsPage({ mode }: { mode: 'assignments' | '
                           <span className="capitalize font-mono">{sub.status}</span>
                         </div>
                         {sub.notes && <p className="text-slate-600 dark:text-slate-300">{sub.notes}</p>}
-                        {sub.fileURL && (
+                        {sanitizeSafeDocHref(sub.fileURL) && (
                           <a
-                            href={sub.fileURL}
+                            href={sanitizeSafeDocHref(sub.fileURL)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="text-[#1D4ED8] underline block"
                           >
                             View Attached Submission File

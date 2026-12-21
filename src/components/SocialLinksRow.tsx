@@ -11,23 +11,23 @@ import {
   Share2,
   Youtube,
 } from 'lucide-react';
+import { sanitizeSafeExternalHttpUrl, stripControlChars } from '../utils/safeUrl';
 import type { SocialPlatformItem, SocialPlatformType } from '../types/academy';
 
 export function sanitizeSocialUrl(raw: string): string | null {
-  const trimmed = (raw || '').trim();
+  const trimmed = stripControlChars(raw || '').trim();
   if (!trimmed) return null;
-  const lower = trimmed.toLowerCase();
-  if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+  const compactLower = trimmed.replace(/\s+/g, '').toLowerCase();
+  if (
+    compactLower.startsWith('javascript:') ||
+    compactLower.startsWith('data:') ||
+    compactLower.startsWith('vbscript:')
+  ) {
     return null;
   }
   const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  try {
-    const parsed = new URL(withProto);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    return parsed.toString();
-  } catch {
-    return null;
-  }
+  const safe = sanitizeSafeExternalHttpUrl(withProto);
+  return safe || null;
 }
 
 export function SocialPlatformIcon({

@@ -23,6 +23,7 @@ import {
   writeAuditLog,
 } from '../../services/firestoreService';
 import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
+import { sanitizeSafeDocHref } from '../../utils/safeUrl';
 import type { CourseDocumentItem } from '../../types/academy';
 
 export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: boolean }) {
@@ -239,9 +240,9 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
                   Attach an Agreement PDF and/or edit the readable Course Enrollment Agreement shown on every course page &amp; /agreements.
                 </p>
               </div>
-              {agreementUrl && (
+              {sanitizeSafeDocHref(agreementUrl) && (
                 <a
-                  href={agreementUrl}
+                  href={sanitizeSafeDocHref(agreementUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline"
@@ -320,9 +321,9 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
                         {agreementTitle.trim() || 'Student Enrollment & Course Learning Agreement'}
                       </span>
                     </div>
-                    {agreementUrl.trim() && (
+                    {sanitizeSafeDocHref(agreementUrl) && (
                       <a
-                        href={agreementUrl}
+                        href={sanitizeSafeDocHref(agreementUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/40"
@@ -583,9 +584,9 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
                                 {item.accessType === 'enrolled' ? 'Enrolled Only' : 'Public Download'}
                               </p>
                             </div>
-                            {item.fileUrl.trim() && (
+                            {sanitizeSafeDocHref(item.fileUrl) && (
                               <a
-                                href={item.fileUrl}
+                                href={sanitizeSafeDocHref(item.fileUrl)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="shrink-0 p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[#1D4ED8] hover:bg-blue-50 dark:hover:bg-blue-950/30"

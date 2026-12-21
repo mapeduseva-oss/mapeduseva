@@ -1,4 +1,5 @@
 import { GENERATED_ASSETS } from '../data/demoSeedData';
+import { sanitizeSafeHref, sanitizeSafeImageSrc } from './safeUrl';
 import type {
   AboutFeatureIconKey,
   AboutPricingPlan,
@@ -32,31 +33,18 @@ export function sanitizeHexOrColor(raw: unknown, fallback: string): string {
 }
 
 export function isSafeMediaUrl(raw?: string | null): boolean {
-  if (!raw || typeof raw !== 'string') return false;
-  const v = raw.trim();
-  if (!v) return false;
-  if (v.startsWith('/')) return !v.startsWith('//');
-  if (v.startsWith('data:image/')) return true;
-  try {
-    const parsed = new URL(v);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return Boolean(sanitizeSafeImageSrc(raw));
 }
 
 export function isSafeHref(raw?: string | null): boolean {
-  if (!raw || typeof raw !== 'string') return false;
-  const v = raw.trim();
-  if (!v) return false;
-  if (v.startsWith('/')) return !v.startsWith('//');
-  if (v.startsWith('#') || v.startsWith('mailto:') || v.startsWith('tel:')) return true;
-  try {
-    const parsed = new URL(v);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return Boolean(
+    sanitizeSafeHref(raw, {
+      allowRelative: true,
+      allowHash: true,
+      allowMailto: true,
+      allowTel: true,
+    })
+  );
 }
 
 export function makeAboutRowId(prefix = 'ab'): string {

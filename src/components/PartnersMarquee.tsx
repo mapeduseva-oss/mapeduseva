@@ -1,5 +1,7 @@
 import React, { useId, useMemo, useState } from 'react';
 import { Building2, ExternalLink } from 'lucide-react';
+import { SafeStyleTag } from './SafeStyleTag';
+import { sanitizeSafeExternalHttpUrl, sanitizeSafeImageSrc } from '../utils/safeUrl';
 import type { PartnerItem, PartnersSectionConfig } from '../types/academy';
 
 const DEFAULT_CONFIG: Required<PartnersSectionConfig> = {
@@ -29,10 +31,12 @@ function PartnerLogo({
   const [imgFailed, setImgFailed] = useState(false);
   const sizeClass = compact ? 'w-10 h-10 rounded-lg p-1' : 'w-14 h-14 rounded-xl p-1.5';
 
-  if (partner.logoUrl && !imgFailed) {
+  const safeLogoUrl = sanitizeSafeImageSrc(partner.logoUrl);
+
+  if (safeLogoUrl && !imgFailed) {
     return (
       <img
-        src={partner.logoUrl}
+        src={safeLogoUrl}
         alt={partner.name || 'Partner logo'}
         referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
@@ -61,10 +65,10 @@ function PartnerCard({
   isClone?: boolean;
   fullWidth?: boolean;
 }) {
-  const hasValidWebsite =
-    config.showWebsiteLink &&
-    typeof partner.website === 'string' &&
-    /^https?:\/\//i.test(partner.website.trim());
+  const safeWebsiteUrl = config.showWebsiteLink
+    ? sanitizeSafeExternalHttpUrl(partner.website)
+    : '';
+  const hasValidWebsite = Boolean(safeWebsiteUrl);
 
   const compact = config.cardStyle === 'compact';
   const minimal = config.cardStyle === 'minimal';
@@ -103,7 +107,7 @@ function PartnerCard({
         )}
         {hasValidWebsite && (
           <a
-            href={partner.website!.trim()}
+            href={safeWebsiteUrl}
             target="_blank"
             rel="noopener noreferrer"
             tabIndex={isClone ? -1 : undefined}
@@ -226,7 +230,7 @@ export function PartnersMarquee({
       resolved.direction === 'right' ? 'partners-glide-right' : 'partners-glide-left';
     return (
       <div className={`relative partners-marquee-viewport py-1 ${hoverClass}`}>
-        <style>{`#${trackId} { animation-duration: ${durationSec}s; }`}</style>
+        <SafeStyleTag id={`style-${trackId}`} css={`#${trackId} { animation-duration: ${durationSec}s; }`} />
         <div
           id={trackId}
           key={`${validPartners.length}-${resolved.direction}-${durationSec}`}
@@ -250,7 +254,7 @@ export function PartnersMarquee({
 
   return (
     <div className={`relative partners-marquee-viewport py-1 ${hoverClass}`}>
-      <style>{`#${trackId} { animation-duration: ${durationSec}s; }`}</style>
+      <SafeStyleTag id={`style-${trackId}`} css={`#${trackId} { animation-duration: ${durationSec}s; }`} />
       <div
         id={trackId}
         key={`${validPartners.length}-${resolved.direction}-${durationSec}-${resolved.repeatToFill}`}

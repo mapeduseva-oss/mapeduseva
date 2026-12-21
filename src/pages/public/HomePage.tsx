@@ -21,6 +21,7 @@ import { PartnersMarquee, resolvePartnersSectionConfig } from '../../components/
 import { HeroShowcaseCarousel } from '../../components/HeroShowcaseCarousel';
 import { SeoHead } from '../../components/SeoHead';
 import { sanitizeHexColor } from '../../components/DesignStyleInjector';
+import { SafeStyleTag } from '../../components/SafeStyleTag';
 import { getActiveSocialPlatforms } from '../../components/SocialLinksRow';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
@@ -343,7 +344,7 @@ export function HomePage() {
 
   return (
     <PublicLayout>
-      <style>{heroDynamicCss}</style>
+      <SafeStyleTag id="home-hero-dynamic-style" css={heroDynamicCss} />
       <SeoHead
         title={settings.seoTitle || `${settings.siteName} — ${BRAND_PARENT_UNIT}`}
         description={

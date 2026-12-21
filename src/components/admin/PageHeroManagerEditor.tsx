@@ -15,6 +15,7 @@ import { saveWebsiteSettings } from '../../services/firestoreService';
 import { uploadCmsImageWithFallback } from '../../services/storageService';
 import { ALLOWED_DESIGN_FONTS } from '../DesignStyleInjector';
 import { buildHeroTextCss, hexToRgba } from '../PageHeroBanner';
+import { SafeStyleTag } from '../SafeStyleTag';
 import {
   computeEffectivePageHeroStyle,
   DEFAULT_PAGE_HERO_STYLE,
@@ -385,7 +386,7 @@ export function PageHeroManagerEditor() {
                 borderRadius: `${effectivePreview.borderRadiusPx}px`,
               }}
             >
-              {previewCss && <style>{previewCss}</style>}
+              {previewCss && <SafeStyleTag id="page-hero-manager-preview-style" css={previewCss} />}
               {hasPreviewBg && (
                 <img
                   src={effectivePreview.bgImageUrl}

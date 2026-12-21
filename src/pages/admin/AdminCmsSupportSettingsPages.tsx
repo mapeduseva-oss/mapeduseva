@@ -33,6 +33,7 @@ import {
   PolicySupportCardsEditor,
 } from '../../components/admin/CmsContentEditors';
 import { AboutSectionsEditor } from '../../components/admin/AboutSectionsEditor';
+import { sanitizeSafeDocHref } from '../../utils/safeUrl';
 import { resolveAboutSections } from '../../utils/aboutSectionsDefaults';
 import { ContactLayoutEditor } from '../../components/admin/ContactLayoutEditor';
 import { DocumentSectionsEditor } from '../../components/admin/DocumentSectionsEditor';
@@ -2347,15 +2348,20 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                             {app.fullName} — <span className="text-[#1D4ED8]">{app.jobTitle}</span>
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            {app.email} · {app.phone} ·{' '}
-                            <a
-                              href={app.resumeUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[#1D4ED8] underline"
-                            >
-                              Resume Link
-                            </a>
+                            {app.email} · {app.phone}
+                            {sanitizeSafeDocHref(app.resumeUrl) && (
+                              <>
+                                {' · '}
+                                <a
+                                  href={sanitizeSafeDocHref(app.resumeUrl)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#1D4ED8] underline"
+                                >
+                                  Resume Link
+                                </a>
+                              </>
+                            )}
                           </p>
                           <p className="text-slate-600 dark:text-slate-300">{app.coverLetter}</p>
                         </div>

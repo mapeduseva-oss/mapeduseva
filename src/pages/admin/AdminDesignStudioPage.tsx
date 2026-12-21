@@ -21,7 +21,18 @@ import { AdminShell } from '../../components/AdminShell';
 import { HeaderBrandEditor } from '../../components/admin/HeaderBrandEditor';
 import { PageHeroManagerEditor } from '../../components/admin/PageHeroManagerEditor';
 import { CoursePopupSettingsEditor } from '../../components/admin/CoursePopupSettingsEditor';
-import { ALLOWED_DESIGN_FONTS, sanitizeHexColor } from '../../components/DesignStyleInjector';
+import {
+  ALLOWED_DESIGN_FONTS,
+  sanitizeAlign,
+  sanitizeFontFamily,
+  sanitizeFontSize,
+  sanitizeFontStyle,
+  sanitizeHexColor,
+  sanitizeRadius,
+  sanitizeTextTransform,
+  sanitizeWeight,
+} from '../../components/DesignStyleInjector';
+import { SafeStyleTag } from '../../components/SafeStyleTag';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { saveWebsiteSettings, writeAuditLog } from '../../services/firestoreService';
@@ -227,15 +238,16 @@ export function AdminDesignStudioPage() {
     const seg = draftDesign.segments[selectedSegment] || {};
     const globalSeg = draftDesign.segments.global || {};
     const isEyebrow = selectedSegment === 'heroEyebrow';
-    const ff = seg.fontFamily || globalSeg.fontFamily || 'Plus Jakarta Sans';
-    const hfs = seg.headingFontSizePx || globalSeg.headingFontSizePx;
+    const ff = sanitizeFontFamily(seg.fontFamily) || sanitizeFontFamily(globalSeg.fontFamily) || 'Plus Jakarta Sans';
+    const hfs = sanitizeFontSize(seg.headingFontSizePx, 12, 76) || sanitizeFontSize(globalSeg.headingFontSizePx, 12, 76);
     const fs = isEyebrow
-      ? seg.fontSizePx || seg.headingFontSizePx || 20
-      : seg.fontSizePx || globalSeg.fontSizePx || 15;
-    const fw = seg.fontWeight || (isEyebrow ? '800' : globalSeg.fontWeight || '500');
-    const fst = seg.fontStyle || globalSeg.fontStyle || 'normal';
-    const tt = seg.textTransform || (isEyebrow ? 'uppercase' : globalSeg.textTransform || 'none');
-    const ta = seg.textAlign || globalSeg.textAlign || 'left';
+      ? sanitizeFontSize(seg.fontSizePx, 10, 64) || sanitizeFontSize(seg.headingFontSizePx, 10, 64) || 20
+      : sanitizeFontSize(seg.fontSizePx, 10, 48) || sanitizeFontSize(globalSeg.fontSizePx, 10, 48) || 15;
+    const fw = sanitizeWeight(seg.fontWeight) || (isEyebrow ? '800' : sanitizeWeight(globalSeg.fontWeight) || '500');
+    const headingFw = sanitizeWeight(seg.fontWeight) || '700';
+    const fst = sanitizeFontStyle(seg.fontStyle) || sanitizeFontStyle(globalSeg.fontStyle) || 'normal';
+    const tt = sanitizeTextTransform(seg.textTransform) || (isEyebrow ? 'uppercase' : sanitizeTextTransform(globalSeg.textTransform) || 'none');
+    const ta = sanitizeAlign(seg.textAlign) || sanitizeAlign(globalSeg.textAlign) || 'left';
     const tc =
       sanitizeHexColor(seg.textColor) ||
       (isEyebrow ? '#FBBF24' : sanitizeHexColor(globalSeg.textColor) || '');
@@ -245,7 +257,7 @@ export function AdminDesignStudioPage() {
       sanitizeHexColor(seg.backgroundColor) ||
       (isEyebrow ? '#0B1120' : sanitizeHexColor(globalSeg.backgroundColor) || '');
     const accent = sanitizeHexColor(draftDesign.accentColor) || '#1D4ED8';
-    const rad = draftDesign.borderRadiusPx ?? 12;
+    const rad = sanitizeRadius(draftDesign.borderRadiusPx) ?? 12;
 
     return `
       #design-studio-preview-box {
@@ -271,7 +283,7 @@ export function AdminDesignStudioPage() {
       #design-studio-preview-box .preview-heading {
         font-family: "${ff}", system-ui, sans-serif;
         ${!isEyebrow && hfs ? `font-size: ${hfs}px; line-height: 1.15;` : ''}
-        font-weight: ${seg.fontWeight || '700'};
+        font-weight: ${headingFw};
         font-style: ${fst};
         text-transform: ${isEyebrow ? 'none' : tt};
         text-align: ${ta};
@@ -294,7 +306,7 @@ export function AdminDesignStudioPage() {
 
   return (
     <AdminShell title="Design, Typography & Number Formatting">
-      <style>{previewCss}</style>
+      <SafeStyleTag id="admin-design-studio-preview" css={previewCss} />
       <div className="space-y-6">
         {/* Top Action Bar */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">

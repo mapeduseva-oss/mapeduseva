@@ -157,9 +157,7 @@ export async function compressImageToDataUrl(
   const maxHeight = options.maxHeight ?? 1200;
 
   if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) {
-    const svgUrl = await readFileAsDataUrl(file);
-    if (svgUrl.length <= maxChars) return svgUrl;
-    throw new Error('SVG file is too large to embed cleanly. Please use a smaller SVG or PNG/WEBP.');
+    throw new Error('SVG files are not permitted for security reasons. Please upload a PNG, JPG, or WEBP image.');
   }
 
   const objectUrl = URL.createObjectURL(file);
