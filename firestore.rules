@@ -175,7 +175,7 @@ service cloud.firestore {
 
     function isValidCourse(data) {
       return data.keys().hasAll(['courseId', 'title', 'slug', 'shortDescription', 'description', 'categoryId', 'instructorId', 'price', 'discountedPrice', 'level', 'duration', 'language', 'featured', 'published', 'certificateEnabled', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'agreementTitle', 'agreementUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'startDate', 'endDate', 'enrollmentOpenDate', 'enrollmentCloseDate', 'rescheduleNote', 'isRescheduled', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'agreementTitle', 'agreementUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'startDate', 'endDate', 'enrollmentOpenDate', 'enrollmentCloseDate', 'rescheduleNote', 'isRescheduled', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'topicsCovered', 'popupSections', 'courseStyle', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
         && isValidId(data.courseId)
         && isValidString(data.title, 3, 180)
         && isValidOptionalString(data, 'subtitle', 200)
@@ -213,6 +213,9 @@ service cloud.firestore {
         && isValidBoundedList(data, 'requirements', 30)
         && isValidBoundedList(data, 'targetAudience', 20)
         && isValidBoundedList(data, 'whatsIncluded', 20)
+        && isValidBoundedList(data, 'topicsCovered', 40)
+        && isValidBoundedList(data, 'popupSections', 20)
+        && (!('courseStyle' in data) || data.courseStyle == null || isValidCourseStyleConfig(data.courseStyle))
         && isValidBoundedList(data, 'tags', 15)
         && isValidBoundedList(data, 'faqs', 30)
         && data.featured is bool
@@ -226,6 +229,13 @@ service cloud.firestore {
         && (!( 'isDemo' in data) || data.isDemo is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidCourseStyleConfig(cfg) {
+      return cfg is map
+        && cfg.size() <= 20
+        && (!('sections' in cfg) || cfg.sections == null || (cfg.sections is map && cfg.sections.size() <= 12))
+        && (!('customHighlights' in cfg) || cfg.customHighlights == null || (cfg.customHighlights is list && cfg.customHighlights.size() <= 12));
     }
 
     function isValidCourseBundle(data) {
@@ -559,6 +569,9 @@ service cloud.firestore {
         && isValidBoundedList(data, 'contactDocumentSections', 12)
         && (!('tutorialsPageLayout' in data) || data.tutorialsPageLayout == null || isValidTutorialsPageLayout(data.tutorialsPageLayout))
         && isValidBoundedList(data, 'tutorialDocumentSections', 12)
+        && (!('headerBrandConfig' in data) || data.headerBrandConfig == null || isValidHeaderBrandConfig(data.headerBrandConfig))
+        && (!('pageHeroConfig' in data) || data.pageHeroConfig == null || isValidPageHeroConfig(data.pageHeroConfig))
+        && (!('courseQuickViewConfig' in data) || data.courseQuickViewConfig == null || isValidCourseQuickViewConfig(data.courseQuickViewConfig))
         && isValidOptionalString(data, 'courseAgreementTitle', 180)
         && isValidOptionalString(data, 'courseAgreementUrl', 400000)
         && isValidOptionalString(data, 'courseAgreementBody', 12000)
@@ -621,6 +634,23 @@ service cloud.firestore {
         && isValidOptionalString(cfg, 'heroBgImageUrl', 400000);
     }
 
+    function isValidHeaderBrandConfig(cfg) {
+      return cfg is map
+        && cfg.size() <= 16;
+    }
+
+    function isValidPageHeroConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasOnly(['global', 'pages'])
+        && (!('global' in cfg) || cfg.global == null || (cfg.global is map && cfg.global.size() <= 18))
+        && (!('pages' in cfg) || cfg.pages == null || (cfg.pages is map && cfg.pages.size() <= 15));
+    }
+
+    function isValidCourseQuickViewConfig(cfg) {
+      return cfg is map
+        && cfg.size() <= 35;
+    }
+
     function isValidWebsiteSettingsFields(data, keys) {
       return (!('siteName' in keys) || (data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 120))
         && (!('tagline' in keys) || (data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200))
@@ -655,6 +685,9 @@ service cloud.firestore {
         && (!('contactDocumentSections' in keys) || isValidBoundedList(data, 'contactDocumentSections', 12))
         && (!('tutorialsPageLayout' in keys) || !('tutorialsPageLayout' in data) || data.tutorialsPageLayout == null || isValidTutorialsPageLayout(data.tutorialsPageLayout))
         && (!('tutorialDocumentSections' in keys) || isValidBoundedList(data, 'tutorialDocumentSections', 12))
+        && (!('headerBrandConfig' in keys) || !('headerBrandConfig' in data) || data.headerBrandConfig == null || isValidHeaderBrandConfig(data.headerBrandConfig))
+        && (!('pageHeroConfig' in keys) || !('pageHeroConfig' in data) || data.pageHeroConfig == null || isValidPageHeroConfig(data.pageHeroConfig))
+        && (!('courseQuickViewConfig' in keys) || !('courseQuickViewConfig' in data) || data.courseQuickViewConfig == null || isValidCourseQuickViewConfig(data.courseQuickViewConfig))
         && (!('courseAgreementTitle' in keys) || isValidOptionalString(data, 'courseAgreementTitle', 180))
         && (!('courseAgreementUrl' in keys) || isValidOptionalString(data, 'courseAgreementUrl', 400000))
         && (!('courseAgreementBody' in keys) || isValidOptionalString(data, 'courseAgreementBody', 12000))

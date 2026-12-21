@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
 import { LearnerOutcomesEditor } from '../../components/admin/LearnerOutcomesEditor';
+import { HeaderBrandEditor } from '../../components/admin/HeaderBrandEditor';
 import { PartnersEditor } from '../../components/admin/PartnersEditor';
 import { resolvePartnersSectionConfig } from '../../components/PartnersMarquee';
 import { PaymentGatewaysManager } from '../../components/admin/PaymentGatewaysManager';
@@ -3637,6 +3638,9 @@ export function AdminSettingsPage() {
                 </button>
               </div>
             )}
+            <div className="pt-2">
+              <HeaderBrandEditor logoUrlOverride={logo} />
+            </div>
           </div>
 
           <div>

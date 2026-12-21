@@ -6,6 +6,7 @@ import { CourseCard } from '../../components/CourseCard';
 import { BundleCard } from '../../components/BundleCard';
 import { CourseDocumentsSection } from '../../components/CourseDocumentsSection';
 import { SeoHead } from '../../components/SeoHead';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { formatCompactNumber } from '../../utils/numberFormat';
@@ -142,29 +143,31 @@ export function CoursesPage() {
         description={`Browse mentor-led courses across competitive exams, engineering, banking, finance, and AI at ${settings.siteName} (${BRAND_PARENT_UNIT}).`}
         canonicalPath="/courses"
       />
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-2">
-            <div>
-              <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-                Professional&apos;s Academy
-              </p>
-              <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold font-display">
-              Course Marketplace
-            </h1>
-            <p className="text-sm text-slate-300 max-w-2xl">
-              {isDemoPreview
-                ? 'Showing sample demonstration catalog until live courses are published.'
-                : `Browse ${formatCompactNumber(courses.length)} published programs across technical, academic, and competitive tracks.`}
+      <PageHeroBanner
+        pageKey="courses"
+        fallbackPaddingY={40}
+        innerClassName="flex flex-col md:flex-row md:items-end justify-between gap-4"
+      >
+        <div className="space-y-2">
+          <div>
+            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
+              {settings.siteName}
             </p>
+            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
           </div>
-          <div className="text-xs font-semibold text-amber-300 tabular-nums">
-            Showing {formatCompactNumber(filtered.length)} {filtered.length === 1 ? 'course' : 'courses'}
-          </div>
+          <h1 className="text-3xl sm:text-4xl font-bold font-display">
+            Course Marketplace
+          </h1>
+          <p className="text-sm text-slate-200 max-w-2xl">
+            {isDemoPreview
+              ? 'Showing sample demonstration catalog until live courses are published.'
+              : `Browse ${formatCompactNumber(courses.length)} published programs across technical, academic, and competitive tracks.`}
+          </p>
         </div>
-      </section>
+        <div className="text-xs font-semibold text-amber-300 tabular-nums">
+          Showing {formatCompactNumber(filtered.length)} {filtered.length === 1 ? 'course' : 'courses'}
+        </div>
+      </PageHeroBanner>
 
       <div data-design-section="courses" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
         {/* Frosted Filter Console */}

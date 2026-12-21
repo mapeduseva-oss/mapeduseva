@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, FileText, Lock, Search } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAuthModal } from '../../contexts/AuthModalContext';
@@ -79,22 +80,20 @@ export function StudyMaterialsPage() {
         description={`Download curated study notes, formula handbooks, worksheets, and sample papers at ${settings.siteName} (${BRAND_PARENT_UNIT}).`}
         canonicalPath="/study-materials"
       />
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-2">
-          <div>
-            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-              Professional&apos;s Academy
-            </p>
-            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-display">
-            Study Materials &amp; Learning Resources
-          </h1>
-          <p className="text-sm text-slate-300 max-w-2xl">
-            Access open study notes, formula handbooks, worksheets, and sample papers. Course-exclusive materials unlock automatically upon enrollment.
+      <PageHeroBanner pageKey="studyMaterials" fallbackPaddingY={40} innerClassName="space-y-2">
+        <div>
+          <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
+            {settings.siteName}
           </p>
+          <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
         </div>
-      </section>
+        <h1 className="text-3xl sm:text-4xl font-bold font-display">
+          Study Materials &amp; Learning Resources
+        </h1>
+        <p className="text-sm text-slate-200 max-w-2xl">
+          Access open study notes, formula handbooks, worksheets, and sample papers. Course-exclusive materials unlock automatically upon enrollment.
+        </p>
+      </PageHeroBanner>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
         <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center bg-slate-50/85 dark:bg-slate-900/75 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800">

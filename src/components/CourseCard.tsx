@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Award, BookOpen, Calendar, Clock, Eye, ShoppingCart, Star } from 'lucide-react';
+import { Award, BookOpen, Calendar, Check, Clock, ShoppingCart, Star } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
+import { useSettings } from '../contexts/SettingsContext';
 import { formatINR } from '../services/paymentService';
 import { formatCompactNumber } from '../utils/numberFormat';
 import { formatCourseDate, getEffectiveEnrollmentCloseDate } from '../utils/courseDates';
+import { resolveCourseQuickViewConfig } from '../utils/coursePopupDefaults';
 import { CourseQuickViewModal } from './CourseQuickViewModal';
 import type { Course } from '../types/academy';
 
@@ -14,10 +16,19 @@ interface CourseCardProps {
 }
 
 export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false }) => {
-  const { addToCart } = useCart();
+  const { items, addToCart } = useCart();
+  const { settings } = useSettings();
   const navigate = useNavigate();
   const [imgError, setImgError] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
+
+  const popupCfg = resolveCourseQuickViewConfig(settings.courseQuickViewConfig);
+  const cs = course.courseStyle;
+  const isInCart = items.some((i) => i.courseId === course.courseId);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [course.thumbnail]);
 
   const hasDiscount = course.price > 0 && course.discountedPrice < course.price;
   const discountPct = hasDiscount
@@ -33,10 +44,22 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
     await addToCart(course);
   };
 
+  const handleViewDetails = (e: React.MouseEvent) => {
+    if (popupCfg.viewDetailsOpensPopup) {
+      e.preventDefault();
+      setQuickViewOpen(true);
+    }
+  };
+
   return (
     <>
       <article
         data-showcase-card="courses"
+        style={{
+          ...(cs?.cardBgColor ? { backgroundColor: cs.cardBgColor } : {}),
+          ...(cs?.cardBorderColor ? { borderColor: cs.cardBorderColor } : {}),
+          ...(cs?.bodyFontFamily ? { fontFamily: `"${cs.bodyFontFamily}", system-ui, sans-serif` } : {}),
+        }}
         className="group flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg"
       >
         <Link
@@ -89,12 +112,22 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
           </div>
 
           <Link to={`/courses/${course.slug}`} className="block">
-            <h3 className="text-base font-bold text-[#0B1F3A] dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#1D4ED8] dark:group-hover:text-blue-400 transition-colors font-display">
+            <h3
+              style={{
+                ...(cs?.titleFontFamily ? { fontFamily: `"${cs.titleFontFamily}", system-ui, sans-serif` } : {}),
+                ...(cs?.titleColor ? { color: cs.titleColor } : {}),
+                ...(cs?.titleWeight ? { fontWeight: cs.titleWeight } : {}),
+              }}
+              className="text-base font-bold text-[#0B1F3A] dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#1D4ED8] dark:group-hover:text-blue-400 transition-colors font-display"
+            >
               {course.title}
             </h3>
           </Link>
 
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
+          <p
+            style={cs?.shortDescColor ? { color: cs.shortDescColor } : undefined}
+            className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed"
+          >
             {course.shortDescription}
           </p>
 
@@ -133,10 +166,13 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
             </span>
           </div>
 
-          {/* Warm Amber Price + Clean Two-Button Footer matching reference */}
+          {/* Warm Amber Price + Clean Two-Button Footer matching reference video */}
           <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
             <div className="flex items-baseline gap-2 tabular-nums">
-              <span className="text-lg font-extrabold text-[#B45309] dark:text-amber-400">
+              <span
+                style={cs?.priceColor ? { color: cs.priceColor } : undefined}
+                className="text-lg font-extrabold text-[#B45309] dark:text-amber-400"
+              >
                 {formatINR(course.discountedPrice)}
               </span>
               {hasDiscount && (
@@ -144,7 +180,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
                   <span className="text-xs text-slate-400 line-through">
                     {formatINR(course.price)}
                   </span>
-                  <span className="text-[11px] font-bold text-[#DC2626] dark:text-rose-400">
+                  <span
+                    style={cs?.discountBadgeColor ? { color: cs.discountBadgeColor } : undefined}
+                    className="text-[11px] font-bold text-[#DC2626] dark:text-rose-400"
+                  >
                     {discountPct}% OFF
                   </span>
                 </>
@@ -152,32 +191,58 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
             </div>
 
             <div className="flex items-center gap-2">
-              <Link
-                to={`/courses/${course.slug}`}
-                className="flex-1 text-center py-2 px-3 rounded-lg text-xs font-semibold border border-[#DC2626]/35 dark:border-amber-500/35 text-[#DC2626] dark:text-amber-300 hover:bg-red-50/70 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-              >
-                View Details
-              </Link>
+              {popupCfg.viewDetailsOpensPopup ? (
+                <button
+                  type="button"
+                  onClick={handleViewDetails}
+                  className="flex-1 text-center py-2 px-3 rounded-lg text-xs font-semibold border transition-colors hover:bg-red-50/70 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                  style={{
+                    borderColor: `${popupCfg.viewDetailsColor}66`,
+                    color: popupCfg.viewDetailsColor,
+                  }}
+                >
+                  {popupCfg.viewDetailsLabel}
+                </button>
+              ) : (
+                <Link
+                  to={`/courses/${course.slug}`}
+                  className="flex-1 text-center py-2 px-3 rounded-lg text-xs font-semibold border transition-colors hover:bg-red-50/70 dark:hover:bg-slate-800 whitespace-nowrap"
+                  style={{
+                    borderColor: `${popupCfg.viewDetailsColor}66`,
+                    color: popupCfg.viewDetailsColor,
+                  }}
+                >
+                  {popupCfg.viewDetailsLabel}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handlePrimaryAction}
-                className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5 shadow-xs ${
+                className="flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-opacity hover:opacity-90 whitespace-nowrap inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                style={
                   enrolled
-                    ? 'bg-[#0B1F3A] text-white hover:bg-[#1D4ED8]'
-                    : 'bg-amber-400 hover:bg-amber-300 text-[#0B1120]'
-                }`}
+                    ? { backgroundColor: '#0B1F3A', color: '#FFFFFF' }
+                    : isInCart
+                    ? { backgroundColor: popupCfg.addedBg, color: popupCfg.addedText }
+                    : {
+                        backgroundColor: cs?.primaryBtnBg || popupCfg.addToCartBg,
+                        color: cs?.primaryBtnText || popupCfg.addToCartText,
+                      }
+                }
               >
-                {!enrolled && <ShoppingCart className="w-3.5 h-3.5" />}
-                {enrolled ? 'Continue' : 'Add to Cart'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setQuickViewOpen(true)}
-                aria-label={`Quick view ${course.title}`}
-                title="Quick View"
-                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors shrink-0"
-              >
-                <Eye className="w-3.5 h-3.5" />
+                {enrolled ? (
+                  'Continue'
+                ) : isInCart ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    Added
+                  </>
+                ) : (
+                  <>
+                    <ShoppingCart className="w-3.5 h-3.5" />
+                    {cs?.primaryBtnLabel || popupCfg.addToCartLabel}
+                  </>
+                )}
               </button>
             </div>
           </div>

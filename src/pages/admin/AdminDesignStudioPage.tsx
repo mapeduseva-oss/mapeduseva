@@ -9,13 +9,18 @@ import {
   ExternalLink,
   Eye,
   Hash,
+  Image as ImageIcon,
   Palette,
+  PanelTop,
   RotateCcw,
   Save,
   Sparkles,
   Type,
 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
+import { HeaderBrandEditor } from '../../components/admin/HeaderBrandEditor';
+import { PageHeroManagerEditor } from '../../components/admin/PageHeroManagerEditor';
+import { CoursePopupSettingsEditor } from '../../components/admin/CoursePopupSettingsEditor';
 import { ALLOWED_DESIGN_FONTS, sanitizeHexColor } from '../../components/DesignStyleInjector';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -96,7 +101,7 @@ export function AdminDesignStudioPage() {
   } = useSettings();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState<'design' | 'numbers'>('design');
+  const [activeTab, setActiveTab] = useState<'design' | 'numbers' | 'header' | 'banners' | 'popup'>('design');
   const [selectedSegment, setSelectedSegment] = useState<WebsiteSegmentKey>('global');
 
   const [draftDesign, setDraftDesign] = useState<WebsiteDesignSettings>(() => ({
@@ -314,32 +319,36 @@ export function AdminDesignStudioPage() {
                 Showcase &amp; Image Manager
               </Link>
             )}
-            <button
-              type="button"
-              onClick={handlePreviewOnLiveSite}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#1D4ED8] text-[#1D4ED8] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              Preview on Live Website
-              <ExternalLink className="w-3 h-3" />
-            </button>
-            <button
-              type="button"
-              onClick={handleResetAllDesign}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Defaults
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handlePublish}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] disabled:opacity-60 transition-colors"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {saving ? 'Publishing...' : 'Publish Changes'}
-            </button>
+            {(activeTab === 'design' || activeTab === 'numbers') && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePreviewOnLiveSite}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#1D4ED8] text-[#1D4ED8] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Preview on Live Website
+                  <ExternalLink className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetAllDesign}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Defaults
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handlePublish}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] disabled:opacity-60 transition-colors"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {saving ? 'Publishing...' : 'Publish Changes'}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -376,8 +385,49 @@ export function AdminDesignStudioPage() {
             <Hash className="w-4 h-4" />
             Dynamic Number Formatting (1K / 10K / 1M)
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('header')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === 'header'
+                ? 'bg-[#0B1F3A] text-white shadow-xs'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <PanelTop className="w-4 h-4" />
+            Header &amp; Logo Size
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('banners')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === 'banners'
+                ? 'bg-[#0B1F3A] text-white shadow-xs'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <ImageIcon className="w-4 h-4" />
+            Page Hero Banners
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('popup')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === 'popup'
+                ? 'bg-[#0B1F3A] text-white shadow-xs'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <Eye className="w-4 h-4" />
+            Course Details Popup
+          </button>
         </div>
 
+        {activeTab === 'header' && <HeaderBrandEditor />}
+        {activeTab === 'banners' && <PageHeroManagerEditor />}
+        {activeTab === 'popup' && <CoursePopupSettingsEditor />}
+
+        {(activeTab === 'design' || activeTab === 'numbers') && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Left Editor Panel */}
           <div className="xl:col-span-7 space-y-6">
@@ -1139,6 +1189,7 @@ export function AdminDesignStudioPage() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </AdminShell>
   );

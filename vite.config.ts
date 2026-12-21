@@ -31,15 +31,15 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const resolvedOutDir = path.resolve(__dirname, outDir);
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const resolvedOutDir = path.resolve(import.meta.dirname, outDir);
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const outAssets = path.resolve(resolvedOutDir, 'src/assets');
           if (fs.existsSync(resolvedOutDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, outAssets, {recursive: true, force: true});
           }
           if (fs.existsSync(resolvedOutDir)) {
             fs.writeFileSync(path.join(resolvedOutDir, '.nojekyll'), '');
-            const rootCname = path.resolve(__dirname, 'CNAME');
+            const rootCname = path.resolve(import.meta.dirname, 'CNAME');
             if (fs.existsSync(rootCname)) {
               fs.copyFileSync(rootCname, path.join(resolvedOutDir, 'CNAME'));
             }
@@ -54,7 +54,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

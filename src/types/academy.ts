@@ -129,6 +129,9 @@ export interface Course {
   requirements?: string[];
   targetAudience?: string[];
   whatsIncluded?: string[];
+  topicsCovered?: string[];
+  popupSections?: CoursePopupSection[];
+  courseStyle?: CourseStyleConfig;
   tags?: string[];
   faqs?: CourseFaq[];
   featured: boolean;
@@ -1221,8 +1224,216 @@ export interface WebsiteSettings {
   contactDocumentSections?: DocumentSectionConfig[];
   tutorialsPageLayout?: TutorialsPageLayoutConfig;
   tutorialDocumentSections?: DocumentSectionConfig[];
+  headerBrandConfig?: HeaderBrandConfig;
+  pageHeroConfig?: PageHeroManagerConfig;
+  courseQuickViewConfig?: CourseQuickViewConfig;
   maintenanceMode: boolean;
   updatedAt: any;
+}
+
+export interface HeaderBrandConfig {
+  headerHeightPx?: number;
+  logoHeightPx?: number;
+  logoMaxWidthPx?: number;
+  logoFit?: 'contain' | 'cover';
+  logoPaddingPx?: number;
+  showLogoFrame?: boolean;
+  showBrandText?: boolean;
+  titleFontSizePx?: number;
+  subtitleFontSizePx?: number;
+  gapPx?: number;
+  applyToFooter?: boolean;
+}
+
+export type PageHeroKey =
+  | 'tutorials'
+  | 'courses'
+  | 'categories'
+  | 'about'
+  | 'contact'
+  | 'studyMaterials'
+  | 'schoolFees'
+  | 'blog'
+  | 'careers'
+  | 'faq'
+  | 'policies';
+
+export interface PageHeroLineStyle {
+  fontFamily?: string;
+  fontSizePx?: number;
+  fontWeight?: '400' | '500' | '600' | '700' | '800' | '';
+  color?: string;
+  lineHeight?: number;
+  letterSpacingPx?: number;
+  visible?: boolean;
+}
+
+export interface PageHeroTextStyleConfig {
+  verticalAlign?: 'top' | 'center' | 'bottom';
+  horizontalAlign?: 'left' | 'center' | 'right';
+  contentMaxWidthPx?: number;
+  paddingLeftPx?: number;
+  paddingRightPx?: number;
+  lineGapPx?: number;
+  eyebrow?: PageHeroLineStyle;
+  heading?: PageHeroLineStyle;
+  subtitle?: PageHeroLineStyle;
+}
+
+export interface PageHeroStyleConfig {
+  bgImageUrl?: string;
+  bgColor?: string;
+  overlayColor?: string;
+  overlayOpacity?: number;
+  imageFit?: 'cover' | 'contain' | 'fill';
+  imagePosition?: 'center' | 'top' | 'bottom';
+  boxMode?: 'full' | 'boxed';
+  maxWidthPx?: number;
+  minHeightPx?: number;
+  paddingY?: number;
+  marginY?: number;
+  borderRadiusPx?: number;
+  textAlign?: 'left' | 'center' | 'right' | '';
+  textStyle?: PageHeroTextStyleConfig;
+}
+
+export interface PageHeroManagerConfig {
+  global?: PageHeroStyleConfig;
+  pages?: Partial<Record<PageHeroKey, PageHeroStyleConfig>>;
+}
+
+export type CoursePopupSectionStyle =
+  | 'paragraph'
+  | 'check_green'
+  | 'chevron_accent'
+  | 'check_amber'
+  | 'bullet'
+  | 'numbered'
+  | 'square'
+  | 'dash'
+  | 'star'
+  | 'diamond'
+  | 'arrow';
+
+export type CoursePopupSectionIcon =
+  | 'book'
+  | 'graduation'
+  | 'list'
+  | 'gift'
+  | 'award'
+  | 'sparkles'
+  | 'shield'
+  | 'target'
+  | 'check'
+  | 'file';
+
+export type CourseSectionFontWeight = '400' | '500' | '600' | '700' | '800';
+
+export interface CoursePopupSection {
+  id: string;
+  heading: string;
+  icon?: CoursePopupSectionIcon;
+  style: CoursePopupSectionStyle;
+  body?: string;
+  items?: string[];
+  enabled?: boolean;
+  placement?: 'both' | 'popup' | 'page';
+  accentColor?: string;
+  fontFamily?: string;
+  fontWeight?: CourseSectionFontWeight;
+  headingSizePx?: number;
+  bodySizePx?: number;
+  headingColor?: string;
+  textColor?: string;
+  bgColor?: string;
+  borderColor?: string;
+  borderRadiusPx?: number;
+}
+
+export interface CourseSectionStyle {
+  heading?: string;
+  visible?: boolean;
+  bulletStyle?: CoursePopupSectionStyle;
+  icon?: CoursePopupSectionIcon;
+  fontFamily?: string;
+  fontWeight?: CourseSectionFontWeight;
+  headingSizePx?: number;
+  bodySizePx?: number;
+  headingColor?: string;
+  textColor?: string;
+  bulletColor?: string;
+  bgColor?: string;
+  borderColor?: string;
+}
+
+export interface CourseHighlightItem {
+  id: string;
+  label: string;
+  value: string;
+  color?: string;
+}
+
+export type CourseBuiltInSectionKey =
+  | 'description'
+  | 'objectives'
+  | 'requirements'
+  | 'audience'
+  | 'included'
+  | 'topics'
+  | 'faqs';
+
+export interface CourseStyleConfig {
+  titleFontFamily?: string;
+  titleColor?: string;
+  titleSizePx?: number;
+  titleWeight?: CourseSectionFontWeight;
+  subtitleColor?: string;
+  shortDescColor?: string;
+  bodyFontFamily?: string;
+  bodyColor?: string;
+  priceColor?: string;
+  discountBadgeColor?: string;
+  primaryBtnBg?: string;
+  primaryBtnText?: string;
+  primaryBtnLabel?: string;
+  cardBgColor?: string;
+  cardBorderColor?: string;
+  heroBgColor?: string;
+  sections?: Partial<Record<CourseBuiltInSectionKey, CourseSectionStyle>>;
+  customHighlights?: CourseHighlightItem[];
+}
+
+export interface CourseQuickViewConfig {
+  viewDetailsOpensPopup?: boolean;
+  viewDetailsLabel?: string;
+  addToCartLabel?: string;
+  addedLabel?: string;
+  modalMaxWidthPx?: number;
+  headerHeightPx?: number;
+  accentColor?: string;
+  viewDetailsColor?: string;
+  addToCartBg?: string;
+  addToCartText?: string;
+  addedBg?: string;
+  addedText?: string;
+  checkGreenColor?: string;
+  checkAmberColor?: string;
+  showLevelBadge?: boolean;
+  showCertificateBadge?: boolean;
+  showRating?: boolean;
+  showDuration?: boolean;
+  showInstructor?: boolean;
+  showFullPageLink?: boolean;
+  fullPageLinkLabel?: string;
+  showSyllabusPdfLink?: boolean;
+  defaultAboutHeading?: string;
+  defaultLearnHeading?: string;
+  defaultTopicsHeading?: string;
+  defaultIncludedHeading?: string;
+  showAboutSection?: boolean;
+  showLearnSection?: boolean;
+  showTopicsSection?: boolean;
+  showIncludedSection?: boolean;
 }
 
 export interface DocumentCardItem {

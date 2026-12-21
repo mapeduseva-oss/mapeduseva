@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { SeoHead } from '../../components/SeoHead';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEMO_CATEGORIES } from '../../data/demoSeedData';
@@ -27,22 +28,20 @@ export function CategoriesPage() {
         description={`Explore structured learning tracks by exam domain and career specialization at ${settings.siteName} (${BRAND_PARENT_UNIT}).`}
         canonicalPath="/categories"
       />
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-2">
-          <div>
-            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-              Professional&apos;s Academy
-            </p>
-            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-display">
-            Course Categories
-          </h1>
-          <p className="text-sm text-slate-300 max-w-2xl">
-            Explore structured tracks organized by examination domain and career specialization.
+      <PageHeroBanner pageKey="categories" fallbackPaddingY={40} innerClassName="space-y-2">
+        <div>
+          <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
+            {settings.siteName}
           </p>
+          <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
         </div>
-      </section>
+        <h1 className="text-3xl sm:text-4xl font-bold font-display">
+          Course Categories
+        </h1>
+        <p className="text-sm text-slate-200 max-w-2xl">
+          Explore structured tracks organized by examination domain and career specialization.
+        </p>
+      </PageHeroBanner>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {loading ? (

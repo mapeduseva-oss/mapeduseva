@@ -24,6 +24,15 @@ import {
   resolveDocumentSections,
   resolveTutorialsPageLayout,
 } from '../utils/documentSectionsDefaults';
+import {
+  resolveHeaderBrandConfig,
+  resolvePageHeroManagerConfig,
+} from '../utils/headerAndHeroDefaults';
+import {
+  resolveCourseQuickViewConfig,
+  sanitizeCourseStyleConfig,
+  sanitizePopupSections,
+} from '../utils/coursePopupDefaults';
 import type {
   ActivityLogItem,
   AdminUser,
@@ -170,6 +179,24 @@ export async function saveWebsiteSettings(settings: Partial<WebsiteSettings>): P
     if (Array.isArray(payload.tutorialDocumentSections)) {
       payload.tutorialDocumentSections = stripUndefinedDeep(
         resolveDocumentSections(payload.tutorialDocumentSections)
+      );
+    }
+
+    if (payload.headerBrandConfig && typeof payload.headerBrandConfig === 'object') {
+      payload.headerBrandConfig = stripUndefinedDeep(
+        resolveHeaderBrandConfig(payload.headerBrandConfig)
+      );
+    }
+
+    if (payload.pageHeroConfig && typeof payload.pageHeroConfig === 'object') {
+      payload.pageHeroConfig = stripUndefinedDeep(
+        resolvePageHeroManagerConfig(payload.pageHeroConfig)
+      );
+    }
+
+    if (payload.courseQuickViewConfig && typeof payload.courseQuickViewConfig === 'object') {
+      payload.courseQuickViewConfig = stripUndefinedDeep(
+        resolveCourseQuickViewConfig(payload.courseQuickViewConfig)
       );
     }
 
@@ -499,15 +526,36 @@ export async function upsertCourse(
   isNew: boolean
 ): Promise<void> {
   try {
+    const cleanCourse: Record<string, any> = { ...course };
+    if (Array.isArray(cleanCourse.popupSections)) {
+      cleanCourse.popupSections = stripUndefinedDeep(
+        sanitizePopupSections(cleanCourse.popupSections)
+      );
+    }
+    if (Array.isArray(cleanCourse.topicsCovered)) {
+      cleanCourse.topicsCovered = cleanCourse.topicsCovered
+        .filter((x: unknown): x is string => typeof x === 'string')
+        .map((x: string) => x.trim().slice(0, 300))
+        .filter(Boolean)
+        .slice(0, 40);
+    }
+    if (cleanCourse.courseStyle && typeof cleanCourse.courseStyle === 'object') {
+      const sanitizedStyle = sanitizeCourseStyleConfig(cleanCourse.courseStyle);
+      if (sanitizedStyle) {
+        cleanCourse.courseStyle = stripUndefinedDeep(sanitizedStyle);
+      } else {
+        delete cleanCourse.courseStyle;
+      }
+    }
     if (isNew) {
       await setDoc(doc(db, 'courses', course.courseId), {
-        ...course,
+        ...cleanCourse,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
       await updateDoc(doc(db, 'courses', course.courseId), {
-        ...course,
+        ...cleanCourse,
         updatedAt: serverTimestamp(),
       });
     }

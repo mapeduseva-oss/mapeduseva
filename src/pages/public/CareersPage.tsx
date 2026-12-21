@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { SeoHead } from '../../components/SeoHead';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
 import { makeId, submitJobApplication } from '../../services/firestoreService';
@@ -115,22 +116,24 @@ export function CareersPage() {
         canonicalPath="/careers"
       />
 
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-3">
-          <div>
-            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-              {settings.siteName}
-            </p>
-            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-display text-balance">
-            {settings.careersHeadline || `Careers at ${settings.siteName}`}
-          </h1>
-          <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
-            {settings.careersSubtitle}
+      <PageHeroBanner
+        pageKey="careers"
+        fallbackPaddingY={48}
+        innerClassName="space-y-3"
+      >
+        <div>
+          <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
+            {settings.siteName}
           </p>
+          <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
         </div>
-      </section>
+        <h1 className="text-3xl sm:text-4xl font-bold font-display text-balance">
+          {settings.careersHeadline || `Careers at ${settings.siteName}`}
+        </h1>
+        <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
+          {settings.careersSubtitle}
+        </p>
+      </PageHeroBanner>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

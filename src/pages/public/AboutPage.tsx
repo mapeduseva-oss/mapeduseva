@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { SeoHead } from '../../components/SeoHead';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { BrandLockup } from '../../components/BrandLockup';
 import { PartnersMarquee, resolvePartnersSectionConfig } from '../../components/PartnersMarquee';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -154,55 +155,58 @@ export function AboutPage() {
 
       <div className="min-h-[60vh] bg-white dark:bg-slate-950">
         {/* Institutional Navy Hero */}
-        <section className="bg-[#0B1F3A] text-white border-b-4 border-amber-500">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-14 space-y-5">
-            <nav
-              aria-label="Breadcrumb"
-              className="flex items-center gap-1.5 text-xs text-slate-300"
-            >
-              <Link to="/" className="hover:text-white transition-colors">
-                Home
-              </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
-              <span className="text-amber-300 font-medium">About Us</span>
-            </nav>
+        <PageHeroBanner
+          pageKey="about"
+          borderClassName="border-b-4 border-amber-500"
+          fallbackPaddingY={52}
+          innerClassName="space-y-5"
+        >
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-1.5 text-xs text-slate-300"
+          >
+            <Link to="/" className="hover:text-white transition-colors">
+              Home
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+            <span className="text-amber-300 font-medium">About Us</span>
+          </nav>
 
-            <BrandLockup size="lg" tone="dark" />
+          <BrandLockup size="lg" tone="dark" />
 
-            <div className="space-y-2.5 max-w-3xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
-                Learn Today, Lead Tomorrow · {BRAND_PARENT_UNIT}
+          <div className="space-y-2.5 max-w-3xl">
+            <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+              Learn Today, Lead Tomorrow · {BRAND_PARENT_UNIT}
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight">
+              About {settings.siteName}
+            </h1>
+            {settings.aboutStory && (
+              <p className="text-sm sm:text-base text-slate-200 leading-relaxed whitespace-pre-line">
+                {settings.aboutStory}
               </p>
-              <h1 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight">
-                About {settings.siteName}
-              </h1>
-              {settings.aboutStory && (
-                <p className="text-sm sm:text-base text-slate-200 leading-relaxed whitespace-pre-line">
-                  {settings.aboutStory}
-                </p>
-              )}
-            </div>
-
-            <nav
-              aria-label="Institutional & Policy pages"
-              className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10"
-            >
-              {POLICY_NAV.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={
-                    item.active
-                      ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-[#0B1F3A]'
-                      : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-slate-200 hover:bg-white/20 transition-colors'
-                  }
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+            )}
           </div>
-        </section>
+
+          <nav
+            aria-label="Institutional & Policy pages"
+            className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10"
+          >
+            {POLICY_NAV.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={
+                  item.active
+                    ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-[#0B1F3A]'
+                    : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-slate-200 hover:bg-white/20 transition-colors'
+                }
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        </PageHeroBanner>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
           {/* Achievements / Impact Stats */}

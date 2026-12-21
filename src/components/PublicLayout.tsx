@@ -10,6 +10,7 @@ import { BRAND_PARENT_UNIT } from '../data/demoSeedData';
 import { BrandLockup } from './BrandLockup';
 import { CartDrawer } from './CartDrawer';
 import { SocialLinksRow } from './SocialLinksRow';
+import { resolveHeaderBrandConfig } from '../utils/headerAndHeroDefaults';
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
   const { firebaseUser, profile, isStaff, isInstructor, role } = useAuth();
@@ -33,6 +34,8 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         : 'text-slate-600 dark:text-slate-300 border-transparent hover:text-[#0B1F3A] dark:hover:text-white hover:border-[#1D4ED8]/50'
     }`;
 
+  const headerBrand = resolveHeaderBrandConfig(settings.headerBrandConfig);
+
   return (
     <div className="min-h-screen flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {settings.promoBanner && (
@@ -43,11 +46,15 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
 
       {/* Top Bar Contract: Zone 1 (Brand Lockup) — Zone 2 (5 concise links) — Zone 3 (Transparent hover auth triggers + utility) */}
       <header data-design-section="header" className="sticky top-0 z-40 bg-white/85 dark:bg-slate-950/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-6">
+        <div
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-6"
+          style={{ minHeight: `${headerBrand.headerHeightPx}px` }}
+        >
           {/* Zone 1: Emblem + Professional's Academy + A Unit of M.A.P. Enterprises */}
           <Link to="/" className="shrink-0 group">
             <BrandLockup
               size="sm"
+              useHeaderConfig
               className="transition-transform duration-200 group-hover:scale-[1.01]"
             />
           </Link>
@@ -209,7 +216,11 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
       <footer data-design-section="footer" className="bg-[#0B1F3A] text-slate-200 border-t-2 border-amber-500/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div className="space-y-4">
-            <BrandLockup size="md" tone="dark" />
+            <BrandLockup
+              size="md"
+              tone="dark"
+              useHeaderConfig={headerBrand.applyToFooter}
+            />
             <p className="text-sm text-slate-300 leading-relaxed">
               Structured courses, curated study materials, mock tests, and QR-verified certification for learners and working professionals.
             </p>

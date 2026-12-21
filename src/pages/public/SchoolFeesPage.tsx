@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -157,22 +158,20 @@ export function SchoolFeesPage() {
         canonicalPath="/school-fees"
       />
 
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-2">
-          <div>
-            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-              {settings.siteName}
-            </p>
-            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-display">
-            School Fee Payment Portal
-          </h1>
-          <p className="text-sm text-slate-300 max-w-2xl">
-            Verify term tuition &amp; activity dues for partner schools and generate an instant digital fee receipt.
+      <PageHeroBanner pageKey="schoolFees" fallbackPaddingY={48} innerClassName="space-y-2">
+        <div>
+          <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
+            {settings.siteName}
           </p>
+          <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
         </div>
-      </section>
+        <h1 className="text-3xl sm:text-4xl font-bold font-display">
+          School Fee Payment Portal
+        </h1>
+        <p className="text-sm text-slate-200 max-w-2xl">
+          Verify term tuition &amp; activity dues for partner schools and generate an instant digital fee receipt.
+        </p>
+      </PageHeroBanner>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
         {receipt ? (

@@ -5,6 +5,7 @@ import { PublicLayout } from '../../components/PublicLayout';
 import { SeoHead } from '../../components/SeoHead';
 import { TutorialCard } from '../../components/TutorialCard';
 import { DocumentSectionsView } from '../../components/DocumentSectionsView';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEMO_TUTORIALS } from '../../data/demoSeedData';
 import {
@@ -12,10 +13,7 @@ import {
   submitContactMessage,
   subscribePublishedTutorials,
 } from '../../services/firestoreService';
-import {
-  isSafeBgImageUrl,
-  resolveTutorialsPageLayout,
-} from '../../utils/documentSectionsDefaults';
+import { resolveTutorialsPageLayout } from '../../utils/documentSectionsDefaults';
 import type { TutorialItem } from '../../types/academy';
 
 export function TutorialsPage() {
@@ -26,7 +24,6 @@ export function TutorialsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [search, setSearch] = useState('');
-  const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   // Newsletter state
   const [nlEmail, setNlEmail] = useState('');
@@ -35,10 +32,6 @@ export function TutorialsPage() {
   const [nlFeedback, setNlFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
-
-  useEffect(() => {
-    setHeroImgFailed(false);
-  }, [layout.heroBgImageUrl]);
 
   useEffect(() => {
     setLoading(true);
@@ -114,8 +107,6 @@ export function TutorialsPage() {
     }
   };
 
-  const hasHeroBg = isSafeBgImageUrl(layout.heroBgImageUrl) && !heroImgFailed;
-  const overlayAlpha = Math.min(0.95, Math.max(0, layout.heroOverlayOpacity / 100));
   const accent = layout.accentColor || '#1D4ED8';
   const gridColsClass =
     layout.gridColumns === 2
@@ -136,54 +127,38 @@ export function TutorialsPage() {
         canonicalPath="/tutorials"
       />
 
-      {/* Customizable Hero Banner */}
-      <section
-        className="relative overflow-hidden text-white border-b border-amber-500/30"
-        style={{ backgroundColor: layout.heroBgColor || '#0B1F3A' }}
+      {/* Customizable Hero Banner (Global + Tutorials overrides) */}
+      <PageHeroBanner
+        pageKey="tutorials"
+        fallbackBgImageUrl={layout.heroBgImageUrl}
+        fallbackBgColor={layout.heroBgColor || '#0B1F3A'}
+        fallbackOverlayColor="#0B1F3A"
+        fallbackOverlayOpacity={layout.heroOverlayOpacity}
+        fallbackTextAlign={layout.heroTextAlign}
+        fallbackPaddingY={56}
+        innerClassName="space-y-2.5"
       >
-        {hasHeroBg && (
-          <img
-            src={layout.heroBgImageUrl}
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            onError={() => setHeroImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-        )}
-        {hasHeroBg && (
-          <div
-            className="absolute inset-0"
-            style={{ backgroundColor: `rgba(11, 31, 58, ${overlayAlpha})` }}
-          />
-        )}
-        <div
-          className={`relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-2.5 ${
-            layout.heroTextAlign === 'center' ? 'text-center' : 'text-left'
-          }`}
-        >
-          {layout.heroShowBrandLockup && (
-            <div>
-              <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-                {settings.siteName}
-              </p>
-              <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-            </div>
-          )}
-          <h1 className="text-3xl sm:text-4xl font-bold font-display tracking-tight">
-            {layout.heroHeading || 'Tutor Material & Video Tutorials'}
-          </h1>
-          {layout.heroSubtitle && (
-            <p
-              className={`text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed ${
-                layout.heroTextAlign === 'center' ? 'mx-auto' : ''
-              }`}
-            >
-              {layout.heroSubtitle}
+        {layout.heroShowBrandLockup && (
+          <div>
+            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
+              {settings.siteName}
             </p>
-          )}
-        </div>
-      </section>
+            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
+          </div>
+        )}
+        <h1 className="text-3xl sm:text-4xl font-bold font-display tracking-tight">
+          {layout.heroHeading || 'Tutor Material & Video Tutorials'}
+        </h1>
+        {layout.heroSubtitle && (
+          <p
+            className={`text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed ${
+              layout.heroTextAlign === 'center' ? 'mx-auto' : ''
+            }`}
+          >
+            {layout.heroSubtitle}
+          </p>
+        )}
+      </PageHeroBanner>
 
       {/* Main Content Area — intentionally NOT tagged with data-design-section="tutorials"
           so the dark homepage tutorials band style never overrides this page's normal color. */}

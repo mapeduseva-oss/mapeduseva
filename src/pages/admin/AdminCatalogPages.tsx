@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Edit2, Eye, EyeOff, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
+import { CourseQuickViewModal } from '../../components/CourseQuickViewModal';
 import { AllCoursesDocsManager } from '../../components/admin/AllCoursesDocsManager';
 import { CourseFormStudio } from '../../components/admin/CourseFormStudio';
 import { useAuth } from '../../contexts/AuthContext';
@@ -36,6 +37,7 @@ export function AdminCoursesPage() {
   const [instructors, setInstructors] = useState<Instructor[]>([]);
   const [editing, setEditing] = useState<Course | null>(null);
   const [prefillFrom, setPrefillFrom] = useState<Course | null>(null);
+  const [previewCourse, setPreviewCourse] = useState<Course | null>(null);
   const [showForm, setShowForm] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -318,6 +320,15 @@ export function AdminCoursesPage() {
                       <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                         <button
                           type="button"
+                          onClick={() => setPreviewCourse(c)}
+                          title="Preview course popup"
+                          className="p-1.5 rounded hover:bg-blue-50 dark:hover:bg-blue-950/30 text-[#1D4ED8] dark:text-blue-400"
+                          aria-label="Preview course"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openDuplicate(c)}
                           title="Duplicate course"
                           className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
@@ -352,6 +363,11 @@ export function AdminCoursesPage() {
           </div>
         </div>
       </div>
+
+      <CourseQuickViewModal
+        course={previewCourse}
+        onClose={() => setPreviewCourse(null)}
+      />
     </AdminShell>
   );
 }

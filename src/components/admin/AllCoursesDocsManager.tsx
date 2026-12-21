@@ -3,7 +3,9 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
   ExternalLink,
+  Eye,
   FileCheck2,
   FileText,
   Plus,
@@ -43,6 +45,8 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showAgreementPreview, setShowAgreementPreview] = useState(true);
+  const [showDocsPreview, setShowDocsPreview] = useState(true);
 
   useEffect(() => {
     setAgreementTitle(
@@ -117,6 +121,7 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
       setErrorMsg(err instanceof Error ? err.message : 'Unable to upload document.');
     } finally {
       setUploadingKey(null);
+      e.target.value = '';
     }
   };
 
@@ -295,6 +300,49 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
                 />
               </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowAgreementPreview((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1D4ED8] hover:underline"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                {showAgreementPreview ? 'Hide Agreement Live Preview' : 'Show Agreement Live Preview'}
+              </button>
+              {showAgreementPreview && (
+                <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/50 bg-white dark:bg-slate-900 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FileCheck2 className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {agreementTitle.trim() || 'Student Enrollment & Course Learning Agreement'}
+                      </span>
+                    </div>
+                    {agreementUrl.trim() && (
+                      <a
+                        href={agreementUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/40"
+                      >
+                        <Download className="w-3 h-3" />
+                        Agreement PDF
+                      </a>
+                    )}
+                  </div>
+                  {agreementBody.trim() ? (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 whitespace-pre-line line-clamp-4 leading-relaxed">
+                      {agreementBody}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-400 italic">
+                      Add agreement clauses above to preview how students will read them.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -491,6 +539,66 @@ export function AllCoursesDocsManager({ defaultOpen = false }: { defaultOpen?: b
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {docs.length > 0 && (
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDocsPreview((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  {showDocsPreview ? 'Hide Student Cards Live Preview' : 'Show Student Cards Live Preview'}
+                </button>
+                {showDocsPreview && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {docs.filter((d) => d.enabled !== false).length === 0 ? (
+                      <p className="text-[11px] text-slate-400 italic">
+                        No visible documents enabled right now.
+                      </p>
+                    ) : (
+                      docs
+                        .filter((d) => d.enabled !== false)
+                        .map((item) => (
+                          <div
+                            key={`prev-${item.id}`}
+                            className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-start justify-between gap-2.5"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <FileText className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                                <p className="font-semibold text-slate-900 dark:text-white truncate">
+                                  {item.title.trim() || 'Untitled Document'}
+                                </p>
+                              </div>
+                              {item.description && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                                  {item.description}
+                                </p>
+                              )}
+                              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">
+                                {(item.fileType || 'PDF').toUpperCase()} ·{' '}
+                                {item.accessType === 'enrolled' ? 'Enrolled Only' : 'Public Download'}
+                              </p>
+                            </div>
+                            {item.fileUrl.trim() && (
+                              <a
+                                href={item.fileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="shrink-0 p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[#1D4ED8] hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                                title="Open file"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
+                        ))
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

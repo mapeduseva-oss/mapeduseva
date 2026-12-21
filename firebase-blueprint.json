@@ -143,6 +143,9 @@
         "requirements": { "type": "array" },
         "targetAudience": { "type": "array" },
         "whatsIncluded": { "type": "array" },
+        "topicsCovered": { "type": "array" },
+        "popupSections": { "type": "array" },
+        "courseStyle": { "type": "object" },
         "tags": { "type": "array" },
         "faqs": { "type": "array" },
         "featured": { "type": "boolean" },
@@ -727,6 +730,32 @@
         "tutorialDocumentSections": {
           "type": "array",
           "maxItems": 12
+        },
+        "headerBrandConfig": {
+          "type": "object",
+          "properties": {
+            "headerHeightPx": { "type": "number" },
+            "logoHeightPx": { "type": "number" },
+            "logoMaxWidthPx": { "type": "number" },
+            "titleFontSizePx": { "type": "number" },
+            "subtitleFontSizePx": { "type": "number" }
+          }
+        },
+        "pageHeroConfig": {
+          "type": "object",
+          "properties": {
+            "global": { "type": "object" },
+            "pages": { "type": "object" }
+          }
+        },
+        "courseQuickViewConfig": {
+          "type": "object",
+          "properties": {
+            "viewDetailsOpensPopup": { "type": "boolean" },
+            "viewDetailsLabel": { "type": "string", "maxLength": 40 },
+            "addToCartLabel": { "type": "string", "maxLength": 40 },
+            "addedLabel": { "type": "string", "maxLength": 40 }
+          }
         },
         "heroCard": {
           "type": "object",

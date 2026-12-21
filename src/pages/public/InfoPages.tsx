@@ -4,6 +4,7 @@ import { Award, Building2, CheckCircle2, ChevronDown, Clock, Download, Mail, Map
 import { PublicLayout } from '../../components/PublicLayout';
 import { BrandLockup } from '../../components/BrandLockup';
 import { SeoHead } from '../../components/SeoHead';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEFAULT_WEBSITE_SETTINGS } from '../../data/demoSeedData';
 import { getCertificateById } from '../../services/firestoreService';
@@ -37,18 +38,21 @@ export function FaqPage() {
             : null
         }
       />
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-2">
-          <div>
-            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-              {settings.siteName}
-            </p>
-            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-display">{faqHeading}</h1>
-          <p className="text-sm text-slate-300">{faqSub}</p>
+      <PageHeroBanner
+        pageKey="faq"
+        contentMaxWidthClassName="max-w-4xl"
+        fallbackPaddingY={40}
+        innerClassName="space-y-2"
+      >
+        <div>
+          <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
+            {settings.siteName}
+          </p>
+          <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
         </div>
-      </section>
+        <h1 className="text-3xl sm:text-4xl font-bold font-display">{faqHeading}</h1>
+        <p className="text-sm text-slate-300">{faqSub}</p>
+      </PageHeroBanner>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
         {settings.faqs.length === 0 ? (
@@ -295,64 +299,67 @@ export function LegalPolicyPage({
       />
 
       {/* Institutional Reference Header */}
-      <section className="bg-[#0B1F3A] text-white border-b-2 border-amber-500/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-            <Link to="/" className="hover:text-amber-300 transition-colors">
-              Home
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="text-amber-300 font-semibold">{meta.title}</span>
-          </div>
-
-          <div className="max-w-3xl space-y-2.5">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              {settings.siteName} · {BRAND_PARENT_UNIT}
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-bold font-display text-balance">
-              {meta.title}
-            </h1>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">{meta.subtitle}</p>
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <p className="text-xs text-slate-400">
-                Last Updated: <span className="text-slate-200 font-medium">{updatedLabel}</span>
-              </p>
-              {type === 'agreements' && settings.courseAgreementUrl && (
-                <a
-                  href={settings.courseAgreementUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-[#0B1F3A] hover:bg-amber-300 transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download Official Agreement Copy PDF
-                </a>
-              )}
-            </div>
-          </div>
-
-          {/* Quick Institutional Page Switcher */}
-          <nav
-            aria-label="Institutional & Policy pages"
-            className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10"
-          >
-            {policyNav.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  item.active
-                    ? 'bg-amber-500 text-[#0B1F3A]'
-                    : 'bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+      <PageHeroBanner
+        pageKey="policies"
+        borderClassName="border-b-2 border-amber-500/40"
+        fallbackPaddingY={48}
+        innerClassName="space-y-5"
+      >
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+          <Link to="/" className="hover:text-amber-300 transition-colors">
+            Home
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span className="text-amber-300 font-semibold">{meta.title}</span>
         </div>
-      </section>
+
+        <div className="max-w-3xl space-y-2.5">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            {settings.siteName} · {BRAND_PARENT_UNIT}
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-bold font-display text-balance">
+            {meta.title}
+          </h1>
+          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">{meta.subtitle}</p>
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <p className="text-xs text-slate-400">
+              Last Updated: <span className="text-slate-200 font-medium">{updatedLabel}</span>
+            </p>
+            {type === 'agreements' && settings.courseAgreementUrl && (
+              <a
+                href={settings.courseAgreementUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-[#0B1F3A] hover:bg-amber-300 transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download Official Agreement Copy PDF
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Quick Institutional Page Switcher */}
+        <nav
+          aria-label="Institutional & Policy pages"
+          className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10"
+        >
+          {policyNav.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                item.active
+                  ? 'bg-amber-500 text-[#0B1F3A]'
+                  : 'bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white'
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      </PageHeroBanner>
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">

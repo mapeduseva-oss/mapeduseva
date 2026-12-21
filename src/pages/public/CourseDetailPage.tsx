@@ -4,7 +4,6 @@ import {
   Award,
   BookOpen,
   Calendar,
-  Check,
   CheckCircle2,
   Clock,
   Download,
@@ -21,6 +20,7 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { CourseDocumentsSection } from '../../components/CourseDocumentsSection';
+import { CourseBulletGlyph, PopupSectionRenderer } from '../../components/CourseQuickViewModal';
 import {
   SeoHead,
   buildCourseSeoDescription,
@@ -58,8 +58,20 @@ import {
   toggleWishlistItem,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
+import {
+  resolveCourseQuickViewConfig,
+  resolveEffectivePopupSections,
+} from '../../utils/coursePopupDefaults';
 import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl';
-import type { Chapter, Course, Instructor, Lesson, Review, StudyMaterial } from '../../types/academy';
+import type {
+  Chapter,
+  Course,
+  CourseSectionStyle,
+  Instructor,
+  Lesson,
+  Review,
+  StudyMaterial,
+} from '../../types/academy';
 
 export function CourseDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -280,6 +292,41 @@ export function CourseDetailPage() {
       ? Math.round(((course.price - course.discountedPrice) / course.price) * 100)
       : 0;
 
+  const cs = course.courseStyle;
+  const popupCfg = resolveCourseQuickViewConfig(settings.courseQuickViewConfig);
+  const customPageSections =
+    Array.isArray(course.popupSections) && course.popupSections.length > 0
+      ? resolveEffectivePopupSections(course, popupCfg, 'page')
+      : [];
+
+  const getSec = (key: 'description' | 'objectives' | 'requirements' | 'audience' | 'included' | 'faqs') =>
+    cs?.sections?.[key];
+  const secBoxStyle = (sec?: CourseSectionStyle): React.CSSProperties => ({
+    ...(sec?.fontFamily ? { fontFamily: `"${sec.fontFamily}", system-ui, sans-serif` } : {}),
+    ...(sec?.bgColor ? { backgroundColor: sec.bgColor } : {}),
+    ...(sec?.borderColor
+      ? { borderColor: sec.borderColor, borderWidth: '1px', borderStyle: 'solid' }
+      : {}),
+  });
+  const secHeadingStyle = (sec?: CourseSectionStyle): React.CSSProperties => ({
+    ...(sec?.headingColor ? { color: sec.headingColor } : {}),
+    ...(sec?.headingSizePx ? { fontSize: `${sec.headingSizePx}px`, lineHeight: 1.25 } : {}),
+    ...(sec?.fontWeight ? { fontWeight: sec.fontWeight } : {}),
+    ...(sec?.fontFamily ? { fontFamily: `"${sec.fontFamily}", system-ui, sans-serif` } : {}),
+  });
+  const secBodyStyle = (sec?: CourseSectionStyle): React.CSSProperties => ({
+    ...(sec?.textColor ? { color: sec.textColor } : {}),
+    ...(sec?.bodySizePx ? { fontSize: `${sec.bodySizePx}px`, lineHeight: 1.55 } : {}),
+    ...(sec?.fontFamily ? { fontFamily: `"${sec.fontFamily}", system-ui, sans-serif` } : {}),
+  });
+
+  const descSec = getSec('description');
+  const objSec = getSec('objectives');
+  const reqSec = getSec('requirements');
+  const audSec = getSec('audience');
+  const incSec = getSec('included');
+  const faqSec = getSec('faqs');
+
   return (
     <PublicLayout>
       <SeoHead
@@ -292,7 +339,13 @@ export function CourseDetailPage() {
         structuredData={courseStructuredData}
       />
       {/* Course Header Banner */}
-      <section className="bg-[#0B1F3A] text-white border-b border-slate-800">
+      <section
+        style={{
+          ...(cs?.heroBgColor ? { backgroundColor: cs.heroBgColor } : {}),
+          ...(cs?.bodyFontFamily ? { fontFamily: `"${cs.bodyFontFamily}", system-ui, sans-serif` } : {}),
+        }}
+        className="bg-[#0B1F3A] text-white border-b border-slate-800"
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-8 space-y-5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-amber-300 font-medium">
@@ -316,19 +369,52 @@ export function CourseDetailPage() {
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-3xl sm:text-4xl font-bold leading-tight font-display text-balance">
+              <h1
+                style={{
+                  ...(cs?.titleFontFamily ? { fontFamily: `"${cs.titleFontFamily}", system-ui, sans-serif` } : {}),
+                  ...(cs?.titleSizePx ? { fontSize: `${cs.titleSizePx}px`, lineHeight: 1.15 } : {}),
+                  ...(cs?.titleWeight ? { fontWeight: cs.titleWeight } : {}),
+                  ...(cs?.titleColor ? { color: cs.titleColor } : {}),
+                }}
+                className="text-3xl sm:text-4xl font-bold leading-tight font-display text-balance"
+              >
                 {course.title}
               </h1>
               {course.subtitle && (
-                <p className="text-sm sm:text-base font-semibold text-amber-300">
+                <p
+                  style={cs?.subtitleColor ? { color: cs.subtitleColor } : undefined}
+                  className="text-sm sm:text-base font-semibold text-amber-300"
+                >
                   {course.subtitle}
                 </p>
               )}
             </div>
 
-            <p className="text-base text-slate-300 leading-relaxed max-w-3xl">
+            <p
+              style={cs?.shortDescColor ? { color: cs.shortDescColor } : undefined}
+              className="text-base text-slate-300 leading-relaxed max-w-3xl"
+            >
               {course.shortDescription}
             </p>
+
+            {cs?.customHighlights && cs.customHighlights.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {cs.customHighlights.map((hl) => (
+                  <span
+                    key={hl.id}
+                    style={{
+                      backgroundColor: `${hl.color || '#F59E0B'}24`,
+                      borderColor: `${hl.color || '#F59E0B'}66`,
+                      color: hl.color || '#FCD34D',
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold"
+                  >
+                    <span className="opacity-80">{hl.label}:</span>
+                    <span className="text-white">{hl.value}</span>
+                  </span>
+                ))}
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 pt-2 tabular-nums">
               <span className="inline-flex items-center gap-1.5">
@@ -461,7 +547,10 @@ export function CourseDetailPage() {
             </div>
             <div className="p-6 space-y-5">
               <div className="flex items-baseline gap-3 tabular-nums">
-                <span className="text-3xl font-extrabold text-[#0B1F3A] dark:text-white">
+                <span
+                  style={cs?.priceColor ? { color: cs.priceColor } : undefined}
+                  className="text-3xl font-extrabold text-[#0B1F3A] dark:text-white"
+                >
                   {course.discountedPrice > 0 ? formatINR(course.discountedPrice) : 'Fee Pending'}
                 </span>
                 {course.discountedPrice > 0 && discountPct > 0 && (
@@ -469,7 +558,10 @@ export function CourseDetailPage() {
                     <span className="text-sm text-slate-400 line-through">
                       {formatINR(course.price)}
                     </span>
-                    <span className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                    <span
+                      style={cs?.discountBadgeColor ? { color: cs.discountBadgeColor } : undefined}
+                      className="text-xs font-bold text-amber-700 dark:text-amber-400"
+                    >
                       {discountPct}% OFF
                     </span>
                   </>
@@ -488,13 +580,21 @@ export function CourseDetailPage() {
                   type="button"
                   disabled={!isEnrolled && course.discountedPrice <= 0}
                   onClick={handleBuyOrEnroll}
+                  style={
+                    !isEnrolled && course.discountedPrice > 0 && (cs?.primaryBtnBg || cs?.primaryBtnText)
+                      ? {
+                          ...(cs?.primaryBtnBg ? { backgroundColor: cs.primaryBtnBg } : {}),
+                          ...(cs?.primaryBtnText ? { color: cs.primaryBtnText } : {}),
+                        }
+                      : undefined
+                  }
                   className="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isEnrolled
                     ? 'Go to Course Player'
                     : course.discountedPrice <= 0
                     ? 'Contact Admin for Fee'
-                    : 'Buy Now'}
+                    : cs?.primaryBtnLabel || 'Buy Now'}
                 </button>
 
                 {!isEnrolled && course.discountedPrice > 0 && (
@@ -518,15 +618,30 @@ export function CourseDetailPage() {
                 </button>
               </div>
 
-              {course.whatsIncluded && course.whatsIncluded.length > 0 && (
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Program Includes
+              {incSec?.visible !== false && course.whatsIncluded && course.whatsIncluded.length > 0 && (
+                <div
+                  style={secBoxStyle(incSec)}
+                  className={`pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2 ${
+                    incSec?.bgColor || incSec?.borderColor ? 'p-3.5 rounded-xl mt-2' : ''
+                  }`}
+                >
+                  <p
+                    style={secHeadingStyle(incSec)}
+                    className="text-[11px] font-bold uppercase tracking-wider text-slate-500"
+                  >
+                    {incSec?.heading || 'Program Includes'}
                   </p>
                   <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                     {course.whatsIncluded.map((perk, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <Check className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0 mt-0.5" />
+                      <li key={idx} style={secBodyStyle(incSec)} className="flex items-start gap-2">
+                        <CourseBulletGlyph
+                          styleType={incSec?.bulletStyle || 'check_amber'}
+                          index={idx}
+                          color={incSec?.bulletColor}
+                          accentColor="#1D4ED8"
+                          checkGreenColor={popupCfg.checkGreenColor}
+                          checkAmberColor={incSec?.bulletColor || '#1D4ED8'}
+                        />
                         <span>{perk}</span>
                       </li>
                     ))}
@@ -539,31 +654,79 @@ export function CourseDetailPage() {
       </section>
 
       {/* Main Details Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 lg:grid-cols-12 gap-12">
+      <div
+        style={{
+          ...(cs?.bodyFontFamily ? { fontFamily: `"${cs.bodyFontFamily}", system-ui, sans-serif` } : {}),
+          ...(cs?.bodyColor ? { color: cs.bodyColor } : {}),
+        }}
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 lg:grid-cols-12 gap-12"
+      >
         <div className="lg:col-span-8 space-y-10">
-          <section className="space-y-3">
-            <h2 className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display">
-              About This Course
-            </h2>
-            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-              {course.description}
-            </p>
-          </section>
+          {descSec?.visible !== false && (
+            <section
+              style={secBoxStyle(descSec)}
+              className={`space-y-3 ${descSec?.bgColor || descSec?.borderColor ? 'p-6 rounded-xl' : ''}`}
+            >
+              <h2
+                style={secHeadingStyle(descSec)}
+                className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display"
+              >
+                {descSec?.heading || 'About This Course'}
+              </h2>
+              <p
+                style={secBodyStyle(descSec)}
+                className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line"
+              >
+                {course.description}
+              </p>
+            </section>
+          )}
 
-          {course.learningObjectives && course.learningObjectives.length > 0 && (
-            <section className="p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 space-y-4">
-              <h2 className="text-lg font-bold text-[#0B1F3A] dark:text-white font-display">
-                Learning Objectives
+          {objSec?.visible !== false && course.learningObjectives && course.learningObjectives.length > 0 && (
+            <section
+              style={secBoxStyle(objSec)}
+              className="p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 space-y-4"
+            >
+              <h2
+                style={secHeadingStyle(objSec)}
+                className="text-lg font-bold text-[#0B1F3A] dark:text-white font-display"
+              >
+                {objSec?.heading || 'Learning Objectives'}
               </h2>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {course.learningObjectives.map((obj, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-                    <Check className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
+                  <li
+                    key={idx}
+                    style={secBodyStyle(objSec)}
+                    className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300"
+                  >
+                    <CourseBulletGlyph
+                      styleType={objSec?.bulletStyle || 'check_green'}
+                      index={idx}
+                      color={objSec?.bulletColor}
+                      accentColor="#1D4ED8"
+                      checkGreenColor={objSec?.bulletColor || '#1D4ED8'}
+                      checkAmberColor={popupCfg.checkAmberColor}
+                    />
                     <span>{obj}</span>
                   </li>
                 ))}
               </ul>
             </section>
+          )}
+
+          {customPageSections.length > 0 && (
+            <div className="space-y-6">
+              {customPageSections.map((sec) => (
+                <PopupSectionRenderer
+                  key={sec.id}
+                  section={sec}
+                  accentColor={popupCfg.accentColor}
+                  checkGreenColor={popupCfg.checkGreenColor}
+                  checkAmberColor={popupCfg.checkAmberColor}
+                />
+              ))}
+            </div>
           )}
 
           {/* Curriculum */}
@@ -635,27 +798,59 @@ export function CourseDetailPage() {
           />
 
           {/* Requirements & Target Audience */}
-          {course.requirements && course.requirements.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display">
-                Prerequisites &amp; Requirements
+          {reqSec?.visible !== false && course.requirements && course.requirements.length > 0 && (
+            <section
+              style={secBoxStyle(reqSec)}
+              className={`space-y-3 ${reqSec?.bgColor || reqSec?.borderColor ? 'p-6 rounded-xl' : ''}`}
+            >
+              <h2
+                style={secHeadingStyle(reqSec)}
+                className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display"
+              >
+                {reqSec?.heading || 'Prerequisites & Requirements'}
               </h2>
-              <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
+              <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
                 {course.requirements.map((req, idx) => (
-                  <li key={idx}>{req}</li>
+                  <li key={idx} style={secBodyStyle(reqSec)} className="flex items-start gap-2.5">
+                    <CourseBulletGlyph
+                      styleType={reqSec?.bulletStyle || 'bullet'}
+                      index={idx}
+                      color={reqSec?.bulletColor}
+                      accentColor={reqSec?.bulletColor || '#1D4ED8'}
+                      checkGreenColor={popupCfg.checkGreenColor}
+                      checkAmberColor={popupCfg.checkAmberColor}
+                    />
+                    <span>{req}</span>
+                  </li>
                 ))}
               </ul>
             </section>
           )}
 
-          {course.targetAudience && course.targetAudience.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display">
-                Who This Course Is For
+          {audSec?.visible !== false && course.targetAudience && course.targetAudience.length > 0 && (
+            <section
+              style={secBoxStyle(audSec)}
+              className={`space-y-3 ${audSec?.bgColor || audSec?.borderColor ? 'p-6 rounded-xl' : ''}`}
+            >
+              <h2
+                style={secHeadingStyle(audSec)}
+                className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display"
+              >
+                {audSec?.heading || 'Who This Course Is For'}
               </h2>
-              <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
+              <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
                 {course.targetAudience.map((aud, idx) => (
-                  <li key={idx}>{aud}</li>
+                  <li key={idx} style={secBodyStyle(audSec)} className="flex items-start gap-2.5">
+                    <CourseBulletGlyph
+                      styleType={audSec?.bulletStyle || 'bullet'}
+                      index={idx}
+                      color={audSec?.bulletColor}
+                      accentColor={audSec?.bulletColor || '#1D4ED8'}
+                      checkGreenColor={popupCfg.checkGreenColor}
+                      checkAmberColor={popupCfg.checkAmberColor}
+                    />
+                    <span>{aud}</span>
+                  </li>
                 ))}
               </ul>
             </section>
@@ -768,18 +963,30 @@ export function CourseDetailPage() {
             </p>
           </div>
 
-          {course.faqs && course.faqs.length > 0 && (
-            <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
-              <h3 className="text-base font-bold text-[#0B1F3A] dark:text-white font-display">
-                Course FAQs
+          {faqSec?.visible !== false && course.faqs && course.faqs.length > 0 && (
+            <div
+              style={secBoxStyle(faqSec)}
+              className="p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4"
+            >
+              <h3
+                style={secHeadingStyle(faqSec)}
+                className="text-base font-bold text-[#0B1F3A] dark:text-white font-display"
+              >
+                {faqSec?.heading || 'Course FAQs'}
               </h3>
               <div className="space-y-4">
                 {course.faqs.map((faq, idx) => (
                   <div key={idx} className="space-y-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <p
+                      style={secBodyStyle(faqSec)}
+                      className="text-sm font-semibold text-slate-900 dark:text-slate-100"
+                    >
                       {faq.question}
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p
+                      style={secBodyStyle(faqSec)}
+                      className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed"
+                    >
                       {faq.answer}
                     </p>
                   </div>

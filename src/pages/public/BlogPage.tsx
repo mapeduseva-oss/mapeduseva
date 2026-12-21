@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { SeoHead } from '../../components/SeoHead';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
 import { makeId, submitContactMessage } from '../../services/firestoreService';
@@ -110,37 +111,40 @@ export function BlogPage() {
           }}
         />
 
-        <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
-            <Link
-              to="/blog"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              All Articles
-            </Link>
-            <p className="text-xs font-semibold text-amber-300">
-              {activePost.category} · {settings.siteName}
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-bold font-display leading-tight text-balance">
-              {activePost.title}
-            </h1>
-            <div className="flex flex-wrap items-center gap-5 text-xs text-slate-300 pt-1">
-              <span className="inline-flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-amber-300" />
-                {activePost.author}
-              </span>
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <Calendar className="w-3.5 h-3.5 text-blue-300" />
-                {activePost.publishedDate}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-blue-300" />
-                {activePost.readTime}
-              </span>
-            </div>
+        <PageHeroBanner
+          pageKey="blog"
+          contentMaxWidthClassName="max-w-4xl"
+          fallbackPaddingY={48}
+          innerClassName="space-y-4"
+        >
+          <Link
+            to="/blog"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            All Articles
+          </Link>
+          <p className="text-xs font-semibold text-amber-300">
+            {activePost.category} · {settings.siteName}
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-bold font-display leading-tight text-balance">
+            {activePost.title}
+          </h1>
+          <div className="flex flex-wrap items-center gap-5 text-xs text-slate-300 pt-1">
+            <span className="inline-flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-amber-300" />
+              {activePost.author}
+            </span>
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <Calendar className="w-3.5 h-3.5 text-blue-300" />
+              {activePost.publishedDate}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-blue-300" />
+              {activePost.readTime}
+            </span>
           </div>
-        </section>
+        </PageHeroBanner>
 
         <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
           {activePost.coverImage && (
@@ -235,22 +239,24 @@ export function BlogPage() {
         canonicalPath="/blog"
       />
 
-      <section className="bg-[#0B1F3A] text-white border-b border-amber-500/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-2">
-          <div>
-            <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
-              {settings.siteName}
-            </p>
-            <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-display">
-            {settings.blogHeadline || 'Academic Insights & Career Journal'}
-          </h1>
-          <p className="text-sm text-slate-300 max-w-2xl">
-            {settings.blogSubtitle}
+      <PageHeroBanner
+        pageKey="blog"
+        fallbackPaddingY={48}
+        innerClassName="space-y-2"
+      >
+        <div>
+          <p className="text-sm sm:text-base font-extrabold text-white tracking-tight font-display">
+            {settings.siteName}
           </p>
+          <p className="text-xs font-semibold text-amber-300">{BRAND_PARENT_UNIT}</p>
         </div>
-      </section>
+        <h1 className="text-3xl sm:text-4xl font-bold font-display">
+          {settings.blogHeadline || 'Academic Insights & Career Journal'}
+        </h1>
+        <p className="text-sm text-slate-300 max-w-2xl">
+          {settings.blogSubtitle}
+        </p>
+      </PageHeroBanner>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
         <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center bg-slate-50/85 dark:bg-slate-900/75 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">

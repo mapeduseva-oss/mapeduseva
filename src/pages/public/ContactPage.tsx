@@ -10,6 +10,7 @@ import {
 import { PublicLayout } from '../../components/PublicLayout';
 import { AcademyCampusMap } from '../../components/AcademyCampusMap';
 import { DocumentSectionsView } from '../../components/DocumentSectionsView';
+import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { SeoHead } from '../../components/SeoHead';
 import { SocialLinksRow, getActiveSocialPlatforms } from '../../components/SocialLinksRow';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -17,7 +18,6 @@ import { BRAND_PARENT_UNIT } from '../../data/demoSeedData';
 import { makeId, submitContactMessage } from '../../services/firestoreService';
 import {
   COUNTRY_OPTIONS,
-  isSafeBgImageUrl,
   resolveContactPageLayout,
 } from '../../utils/documentSectionsDefaults';
 
@@ -129,8 +129,6 @@ export function ContactPage() {
 
   const whatsappHref = `https://wa.me/${(settings.whatsappNumber || '').replace(/\D/g, '')}`;
   const accent = layout.accentColor || '#3B51A3';
-  const hasHeroBg = isSafeBgImageUrl(layout.heroBgImageUrl);
-  const overlayAlpha = Math.min(0.95, Math.max(0, layout.heroOverlayOpacity / 100));
 
   return (
     <PublicLayout>
@@ -143,34 +141,28 @@ export function ContactPage() {
         canonicalPath="/contact"
       />
 
-      {/* Hero Banner matching reference screenshot */}
-      <section className="relative overflow-hidden bg-slate-950 text-white">
-        {hasHeroBg && (
-          <img
-            src={layout.heroBgImageUrl}
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover"
-          />
+      {/* Hero Banner matching reference screenshot (supports Global + Contact overrides) */}
+      <PageHeroBanner
+        pageKey="contact"
+        fallbackBgImageUrl={layout.heroBgImageUrl}
+        fallbackBgColor="#0F172A"
+        fallbackOverlayColor="#0F172A"
+        fallbackOverlayOpacity={layout.heroOverlayOpacity}
+        fallbackTextAlign="center"
+        fallbackPaddingY={72}
+        borderClassName="border-b border-slate-800/40"
+        contentMaxWidthClassName="max-w-4xl"
+        innerClassName="space-y-3"
+      >
+        <h1 className="text-3xl sm:text-5xl font-extrabold font-display tracking-tight">
+          {layout.heroHeading || 'Contact Us'}
+        </h1>
+        {layout.heroSubtitle && (
+          <p className="text-sm sm:text-base text-slate-200 max-w-2xl mx-auto leading-relaxed">
+            {layout.heroSubtitle}
+          </p>
         )}
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundColor: `rgba(15, 23, 42, ${overlayAlpha})`,
-          }}
-        />
-        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 text-center space-y-3">
-          <h1 className="text-3xl sm:text-5xl font-extrabold font-display tracking-tight">
-            {layout.heroHeading || 'Contact Us'}
-          </h1>
-          {layout.heroSubtitle && (
-            <p className="text-sm sm:text-base text-slate-200 max-w-2xl mx-auto leading-relaxed">
-              {layout.heroSubtitle}
-            </p>
-          )}
-        </div>
-      </section>
+      </PageHeroBanner>
 
       {/* Main 2-Column White Elevated Cards */}
       <div className="bg-slate-50/70 dark:bg-slate-950 py-14 sm:py-16">

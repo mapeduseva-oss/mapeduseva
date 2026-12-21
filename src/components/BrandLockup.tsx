@@ -2,21 +2,32 @@ import React, { useEffect, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
 import { BRAND_LOGO_PATH, BRAND_PARENT_UNIT } from '../data/demoSeedData';
+import { resolveHeaderBrandConfig } from '../utils/headerAndHeroDefaults';
+import type { HeaderBrandConfig } from '../types/academy';
 
 interface BrandLockupProps {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   tone?: 'auto' | 'light' | 'dark';
   className?: string;
+  /** Apply admin-configured Header & Logo sizing from settings (or customOverride). */
+  useHeaderConfig?: boolean;
+  /** Optional unsaved preview config (e.g. inside Admin live preview). */
+  customConfig?: HeaderBrandConfig | null;
+  /** Optional unsaved preview logo URL. */
+  logoUrlOverride?: string;
 }
 
 export function BrandLockup({
   size = 'md',
   tone = 'auto',
   className = '',
+  useHeaderConfig = false,
+  customConfig = null,
+  logoUrlOverride,
 }: BrandLockupProps) {
   const { settings } = useSettings();
   const [imgFailed, setImgFailed] = useState(false);
-  const logoSrc = settings.logo?.trim() || BRAND_LOGO_PATH;
+  const logoSrc = (logoUrlOverride ?? settings.logo)?.trim() || BRAND_LOGO_PATH;
 
   useEffect(() => {
     setImgFailed(false);
@@ -66,6 +77,71 @@ export function BrandLockup({
       : tone === 'light'
       ? 'text-amber-700'
       : 'text-amber-700 dark:text-amber-400';
+
+  const shouldApplyCustom = Boolean(customConfig || useHeaderConfig);
+  const cfg = shouldApplyCustom
+    ? resolveHeaderBrandConfig(customConfig || settings.headerBrandConfig)
+    : null;
+
+  if (cfg) {
+    return (
+      <span
+        className={`inline-flex items-center min-w-0 max-w-full ${className}`}
+        style={{ gap: `${cfg.gapPx}px` }}
+      >
+        {!imgFailed && logoSrc ? (
+          <span
+            className={
+              cfg.showLogoFrame
+                ? 'shrink-0 rounded-lg bg-white/95 ring-1 ring-amber-500/30 shadow-xs flex items-center justify-center'
+                : 'shrink-0 flex items-center justify-center'
+            }
+            style={{ padding: `${cfg.logoPaddingPx}px` }}
+          >
+            <img
+              src={logoSrc}
+              alt={`${settings.siteName} — ${BRAND_PARENT_UNIT}`}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="rounded-md"
+              style={{
+                height: `${cfg.logoHeightPx}px`,
+                maxWidth: `${cfg.logoMaxWidthPx}px`,
+                width: 'auto',
+                objectFit: cfg.logoFit,
+              }}
+            />
+          </span>
+        ) : (
+          <span
+            className="rounded-lg bg-[#0B1F3A] text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/40"
+            style={{
+              height: `${cfg.logoHeightPx}px`,
+              width: `${cfg.logoHeightPx}px`,
+            }}
+          >
+            <GraduationCap className="w-1/2 h-1/2" />
+          </span>
+        )}
+        {cfg.showBrandText && (
+          <span className="flex flex-col min-w-0">
+            <span
+              className={`font-display font-extrabold tracking-tight truncate leading-tight ${titleTone}`}
+              style={{ fontSize: `${cfg.titleFontSizePx}px` }}
+            >
+              {settings.siteName}
+            </span>
+            <span
+              className={`font-semibold tracking-wide truncate leading-tight ${unitTone}`}
+              style={{ fontSize: `${cfg.subtitleFontSizePx}px` }}
+            >
+              {BRAND_PARENT_UNIT}
+            </span>
+          </span>
+        )}
+      </span>
+    );
+  }
 
   return (
     <span className={`inline-flex items-center ${sizeMap.gap} min-w-0 max-w-full ${className}`}>
