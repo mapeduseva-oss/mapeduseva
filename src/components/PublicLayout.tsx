@@ -10,7 +10,7 @@ import { BRAND_PARENT_UNIT } from '../data/demoSeedData';
 import { BrandLockup } from './BrandLockup';
 import { CartDrawer } from './CartDrawer';
 import { SocialLinksRow } from './SocialLinksRow';
-import { resolveHeaderBrandConfig } from '../utils/headerAndHeroDefaults';
+import { HEADER_NAV_ITEMS, resolveHeaderBrandConfig } from '../utils/headerAndHeroDefaults';
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
   const { firebaseUser, profile, isStaff, isInstructor, role } = useAuth();
@@ -28,7 +28,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
     : '/student/dashboard';
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `text-sm font-medium whitespace-nowrap shrink-0 transition-colors pb-1 border-b-2 ${
+    `whitespace-nowrap shrink-0 transition-colors pb-1 border-b-2 ${
       isActive
         ? 'text-[#0B1F3A] dark:text-white border-amber-500'
         : 'text-slate-600 dark:text-slate-300 border-transparent hover:text-[#0B1F3A] dark:hover:text-white hover:border-[#1D4ED8]/50'
@@ -60,22 +60,20 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           </Link>
 
           {/* Zone 2: Concise single-line navigation links */}
-          <nav className="hidden lg:flex items-center gap-5" aria-label="Primary">
-            <NavLink to="/courses" className={navLinkClass}>
-              All Courses
-            </NavLink>
-            <NavLink to="/tutorials" className={navLinkClass}>
-              Tutorials
-            </NavLink>
-            <NavLink to="/categories" className={navLinkClass}>
-              Categories
-            </NavLink>
-            <NavLink to="/about" className={navLinkClass}>
-              About Us
-            </NavLink>
-            <NavLink to="/contact" className={navLinkClass}>
-              Contact Us
-            </NavLink>
+          <nav className="hidden lg:flex items-center" data-header-nav-list="true" aria-label="Primary">
+            {HEADER_NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.key}
+                to={item.to}
+                data-header-nav-link="true"
+                data-nav-item={item.key}
+                className={navLinkClass}
+              >
+                {({ isActive }) => (
+                  <span data-active={isActive ? 'true' : 'false'}>{item.label}</span>
+                )}
+              </NavLink>
+            ))}
           </nav>
 
           {/* Zone 3: Transparent hover auth pop-up triggers & essential utility */}
@@ -130,13 +128,6 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
                 >
                   Login
                 </button>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal('register')}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0B1F3A]/90 backdrop-blur-md text-white border border-amber-400/40 hover:bg-[#1D4ED8] hover:border-amber-300 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 whitespace-nowrap shrink-0"
-                >
-                  Register
-                </button>
               </div>
             )}
 
@@ -154,22 +145,30 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         {/* Mobile navigation drawer */}
         {mobileOpen && (
           <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl px-4 py-4 space-y-2">
-            {[
-              { to: '/', label: 'Home' },
-              { to: '/courses', label: 'All Courses' },
-              { to: '/tutorials', label: 'Tutorials' },
-              { to: '/categories', label: 'Categories' },
-              { to: '/about', label: 'About Us' },
-              { to: '/contact', label: 'Contact Us' },
-            ].map((item) => (
-              <Link
+            <Link
+              to="/"
+              onClick={() => setMobileOpen(false)}
+              className="block py-2 px-3 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900"
+            >
+              Home
+            </Link>
+            {HEADER_NAV_ITEMS.map((item) => (
+              <NavLink
                 key={item.to}
                 to={item.to}
+                data-header-nav-link="true"
+                data-nav-item={item.key}
                 onClick={() => setMobileOpen(false)}
-                className="block py-2 px-3 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900"
+                className={({ isActive }) =>
+                  `block py-2 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 ${
+                    isActive
+                      ? 'text-[#0B1F3A] dark:text-white bg-slate-100/70 dark:bg-slate-900/70'
+                      : 'text-slate-700 dark:text-slate-200'
+                  }`
+                }
               >
                 {item.label}
-              </Link>
+              </NavLink>
             ))}
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
               {firebaseUser ? (
@@ -181,37 +180,23 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
                   Open Dashboard
                 </Link>
               ) : (
-                <div className="w-full space-y-2">
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileOpen(false);
-                        openAuthModal('login');
-                      }}
-                      className="flex-1 text-center py-2.5 rounded-xl text-sm font-semibold bg-white/40 dark:bg-slate-900/40 backdrop-blur-md border border-slate-300 dark:border-slate-700 hover:border-[#1D4ED8] transition-colors"
-                    >
-                      Login
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileOpen(false);
-                        openAuthModal('register');
-                      }}
-                      className="flex-1 text-center py-2.5 rounded-xl text-sm font-semibold bg-[#0B1F3A] text-white border border-amber-400/30 hover:bg-[#1D4ED8] transition-colors"
-                    >
-                      Register
-                    </button>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    openAuthModal('login');
+                  }}
+                  className="w-full text-center py-2.5 rounded-xl text-sm font-semibold bg-[#0B1F3A] text-white hover:bg-[#1D4ED8] transition-colors"
+                >
+                  Login
+                </button>
               )}
             </div>
           </div>
         )}
       </header>
 
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 relative z-0">{children}</main>
 
       <footer data-design-section="footer" className="bg-[#0B1F3A] text-slate-200 border-t-2 border-amber-500/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">

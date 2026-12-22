@@ -212,10 +212,14 @@ export function PageHeroBanner({
   const padLeft = styleCfg.textStyle?.paddingLeftPx || 0;
   const padRight = styleCfg.textStyle?.paddingRightPx || 0;
 
+  const isAutoFit = hasBgImage && styleCfg.imageFit === 'auto';
+
   const bannerElement = (
     <section
       data-page-hero={pageKey}
-      className={`relative w-full box-border overflow-hidden text-white flex ${vAlignClass} ${borderClassName}`}
+      className={`relative z-0 w-full box-border overflow-hidden text-white ${
+        isAutoFit ? 'grid' : `flex ${vAlignClass}`
+      } ${borderClassName}`}
       style={{
         backgroundColor: styleCfg.bgColor || '#0B1F3A',
         minHeight: styleCfg.minHeightPx > 0 ? `${styleCfg.minHeightPx}px` : undefined,
@@ -230,16 +234,28 @@ export function PageHeroBanner({
           aria-hidden="true"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="absolute inset-0 w-full h-full max-w-none max-h-none block pointer-events-none"
-          style={{
-            objectFit: styleCfg.imageFit,
-            objectPosition,
-          }}
+          className={
+            isAutoFit
+              ? 'col-start-1 row-start-1 w-full h-auto block pointer-events-none select-none self-center'
+              : 'absolute inset-0 w-full h-full max-w-none max-h-none block pointer-events-none'
+          }
+          style={
+            isAutoFit
+              ? { objectPosition }
+              : {
+                  objectFit: styleCfg.imageFit as React.CSSProperties['objectFit'],
+                  objectPosition,
+                }
+          }
         />
       )}
       {hasBgImage && overlayAlpha > 0 && (
         <div
-          className="absolute inset-0 pointer-events-none"
+          className={
+            isAutoFit
+              ? 'col-start-1 row-start-1 w-full h-full pointer-events-none'
+              : 'absolute inset-0 pointer-events-none'
+          }
           style={{
             backgroundColor: styleCfg.overlayColor.startsWith('#')
               ? hexToRgba(styleCfg.overlayColor, overlayAlpha)
@@ -249,15 +265,23 @@ export function PageHeroBanner({
       )}
 
       <div
-        className={`relative z-10 w-full ${contentMaxWidthClassName} mx-auto px-4 sm:px-6 lg:px-8 ${alignClass} ${innerClassName}`}
-        style={{
-          paddingTop: `${styleCfg.paddingY}px`,
-          paddingBottom: `${styleCfg.paddingY}px`,
-          paddingLeft: padLeft > 0 ? `${padLeft}px` : undefined,
-          paddingRight: padRight > 0 ? `${padRight}px` : undefined,
-        }}
+        className={
+          isAutoFit
+            ? `col-start-1 row-start-1 relative z-10 w-full h-full flex ${vAlignClass}`
+            : 'relative z-10 w-full'
+        }
       >
-        {children}
+        <div
+          className={`w-full ${contentMaxWidthClassName} mx-auto px-4 sm:px-6 lg:px-8 ${alignClass} ${innerClassName}`}
+          style={{
+            paddingTop: `${styleCfg.paddingY}px`,
+            paddingBottom: `${styleCfg.paddingY}px`,
+            paddingLeft: padLeft > 0 ? `${padLeft}px` : undefined,
+            paddingRight: padRight > 0 ? `${padRight}px` : undefined,
+          }}
+        >
+          {children}
+        </div>
       </div>
     </section>
   );

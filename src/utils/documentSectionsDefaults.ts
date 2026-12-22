@@ -38,14 +38,126 @@ export function inferFileType(fileNameOrUrl?: string): string {
   return 'PDF';
 }
 
-export function triggerDocumentDownload(item: DocumentCardItem): void {
-  const safeUrl = sanitizeSafeDocHref(item.fileUrl);
-  if (!safeUrl) return;
+export function getDocumentDownloadFilename(item: DocumentCardItem): string {
   const ext = (item.fileType || 'pdf').toLowerCase();
+  const safeExt = ext === 'img' ? 'png' : ext.replace(/[^a-z0-9]/g, '') || 'pdf';
   const baseName = (item.fileName || item.title || 'document')
     .trim()
-    .replace(/[^a-zA-Z0-9._-]+/g, '_');
-  const fileName = baseName.includes('.') ? baseName : `${baseName}.${ext === 'img' ? 'png' : ext}`;
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'document';
+  return baseName.includes('.') ? baseName : `${baseName}.${safeExt}`;
+}
+
+export function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx < 0) return null;
+    const header = dataUrl.slice(0, commaIdx);
+    const body = dataUrl.slice(commaIdx + 1);
+    const mimeMatch = /^data:([^;,]+)/i.exec(header);
+    const mime = mimeMatch?.[1] || 'application/octet-stream';
+    const isBase64 = /;base64/i.test(header);
+    if (isBase64) {
+      const binary = atob(body.replace(/\s+/g, ''));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mime });
+    }
+    return new Blob([decodeURIComponent(body)], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+function triggerBlobSave(blob: Blob, fileName: string): void {
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = fileName;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+}
+
+export function formatFileSize(bytes?: number): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function formatDocUploadDate(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export function isItemDownloadable(item?: Pick<DocumentCardItem, 'downloadable' | 'accessMode'> | null): boolean {
+  if (!item) return false;
+  if (item.accessMode === 'view_only') return false;
+  if (item.downloadable === false) return false;
+  return true;
+}
+
+export function isServerProtectedPdfUrl(url?: string | null): boolean {
+  if (!url) return false;
+  return url.startsWith('/api/pdfs/') || /^https?:\/\/[^/]+\/api\/pdfs\//i.test(url);
+}
+
+export async function triggerDocumentDownload(item: DocumentCardItem): Promise<boolean> {
+  if (!isItemDownloadable(item)) return false;
+  const safeUrl = sanitizeSafeDocHref(item.fileUrl);
+  if (!safeUrl) return false;
+  const fileName = getDocumentDownloadFilename(item);
+
+  // 0) Server-hosted PDF endpoint -> enforce Content-Disposition: attachment download
+  if (isServerProtectedPdfUrl(safeUrl)) {
+    const sep = safeUrl.includes('?') ? '&' : '?';
+    const dlUrl = `${safeUrl}${sep}download=1`;
+    try {
+      const res = await fetch(dlUrl);
+      if (res.ok) {
+        const blob = await res.blob();
+        if (blob && blob.size > 0) {
+          triggerBlobSave(blob, fileName);
+          return true;
+        }
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  // 1) Inline data: URL -> convert to Blob so browser reliably saves attachment with proper filename
+  if (safeUrl.toLowerCase().startsWith('data:')) {
+    const blob = dataUrlToBlob(safeUrl);
+    if (blob) {
+      triggerBlobSave(blob, fileName);
+      return true;
+    }
+  }
+
+  // 2) Same-origin or CORS-enabled remote URL (e.g. Firebase Storage) -> fetch Blob for true attachment download
+  if (/^https?:\/\//i.test(safeUrl) || safeUrl.startsWith('/')) {
+    try {
+      const res = await fetch(safeUrl, { mode: 'cors' });
+      if (res.ok) {
+        const blob = await res.blob();
+        if (blob && blob.size > 0) {
+          triggerBlobSave(blob, fileName);
+          return true;
+        }
+      }
+    } catch {
+      // Cross-origin host blocked CORS fetch — fall back to direct anchor download/open below
+    }
+  }
 
   const a = document.createElement('a');
   a.href = safeUrl;
@@ -54,9 +166,11 @@ export function triggerDocumentDownload(item: DocumentCardItem): void {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
   }
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+  return true;
 }
 
 export const COUNTRY_OPTIONS = [
@@ -312,19 +426,37 @@ export function resolveDocumentSections(
         ? sec.items
             .filter((it): it is DocumentCardItem => Boolean(it && typeof it === 'object'))
             .slice(0, 40)
-            .map((it, iIdx) => ({
-              id: clampStr(it.id, `doc_${sIdx}_${iIdx}`, 64) || `doc_${sIdx}_${iIdx}`,
-              title: clampStr(it.title, 'Untitled Document', 180).trim() || 'Untitled Document',
-              category: clampStr(it.category, '', 60).trim(),
-              subtitle: clampStr(it.subtitle, '', 140).trim(),
-              description: clampStr(it.description, '', 400).trim(),
-              fileUrl: clampStr(it.fileUrl, '', 400000).trim(),
-              fileName: clampStr(it.fileName, '', 180).trim(),
-              fileType: clampStr(it.fileType, inferFileType(it.fileName || it.fileUrl), 16)
-                .trim()
-                .toUpperCase(),
-              enabled: it.enabled !== false,
-            }))
+            .map((it, iIdx) => {
+              const mode: 'view_only' | 'view_download' =
+                it.accessMode === 'view_only' || it.downloadable === false
+                  ? 'view_only'
+                  : 'view_download';
+              const sizeNum = Number(it.fileSizeBytes);
+              return {
+                id: clampStr(it.id, `doc_${sIdx}_${iIdx}`, 64) || `doc_${sIdx}_${iIdx}`,
+                title: clampStr(it.title, 'Untitled Document', 180).trim() || 'Untitled Document',
+                category: clampStr(it.category, '', 60).trim(),
+                subtitle: clampStr(it.subtitle, '', 140).trim(),
+                description: clampStr(it.description, '', 400).trim(),
+                fileUrl: clampStr(it.fileUrl, '', 400000).trim(),
+                fileName: clampStr(it.fileName, '', 180).trim(),
+                fileType: clampStr(it.fileType, inferFileType(it.fileName || it.fileUrl), 16)
+                  .trim()
+                  .toUpperCase(),
+                ...(Number.isFinite(sizeNum) && sizeNum > 0
+                  ? { fileSizeBytes: Math.round(sizeNum) }
+                  : {}),
+                ...(typeof it.uploadedAt === 'string' && it.uploadedAt.trim()
+                  ? { uploadedAt: it.uploadedAt.trim().slice(0, 64) }
+                  : {}),
+                ...(typeof it.storagePath === 'string' && it.storagePath.trim()
+                  ? { storagePath: it.storagePath.trim().slice(0, 300) }
+                  : {}),
+                accessMode: mode,
+                downloadable: mode === 'view_download',
+                enabled: it.enabled !== false,
+              };
+            })
         : [];
       return {
         id: clampStr(sec.id, `dsec_${sIdx}`, 64) || `dsec_${sIdx}`,
@@ -340,9 +472,111 @@ export function resolveDocumentSections(
         showCategoryFilter: Boolean(sec.showCategoryFilter),
         showOpenButton: sec.showOpenButton !== false,
         showDownloadButton: sec.showDownloadButton !== false,
-        openButtonLabel: clampStr(sec.openButtonLabel, 'Open', 40) || 'Open',
+        openButtonLabel: clampStr(sec.openButtonLabel, 'View', 40) || 'View',
         downloadButtonLabel: clampStr(sec.downloadButtonLabel, 'Download', 40) || 'Download',
         items,
       };
     });
+}
+
+export function getLegacyDocumentSectionsFromSettings(
+  settings?: Partial<
+    Pick<
+      WebsiteSettings,
+      | 'contactDocumentSections'
+      | 'tutorialDocumentSections'
+      | 'allCoursesDocuments'
+      | 'courseAgreementTitle'
+      | 'courseAgreementUrl'
+    >
+  > | null
+): DocumentSectionConfig[] {
+  if (!settings) return [];
+  const merged: DocumentSectionConfig[] = [];
+  const contactSecs = resolveDocumentSections(settings.contactDocumentSections, []);
+  const tutorialSecs = resolveDocumentSections(settings.tutorialDocumentSections, []);
+
+  for (const sec of [...contactSecs, ...tutorialSecs]) {
+    if ((sec.items || []).length > 0) {
+      merged.push(sec);
+    }
+  }
+
+  const courseItems: DocumentCardItem[] = [];
+  if (settings.courseAgreementUrl && settings.courseAgreementUrl.trim()) {
+    courseItems.push({
+      id: 'legacy_course_agreement',
+      title: settings.courseAgreementTitle?.trim() || 'Official Agreement Copy',
+      category: 'AGREEMENTS',
+      subtitle: 'Agreement · PDF',
+      description: 'Standard student enrollment and academy agreement copy.',
+      fileUrl: settings.courseAgreementUrl.trim(),
+      fileType: inferFileType(settings.courseAgreementUrl),
+      downloadable: true,
+      enabled: true,
+    });
+  }
+  for (const d of settings.allCoursesDocuments || []) {
+    if (d && d.enabled !== false && d.fileUrl?.trim()) {
+      courseItems.push({
+        id: d.id || makeDocId('doc'),
+        title: d.title || 'Document',
+        category:
+          d.docType === 'agreement'
+            ? 'AGREEMENTS'
+            : d.docType === 'study_material'
+            ? 'STUDY MATERIALS'
+            : 'DOCUMENTS',
+        subtitle: d.fileType ? d.fileType.toUpperCase() : 'PDF',
+        description: d.description || '',
+        fileUrl: d.fileUrl.trim(),
+        fileType: d.fileType || inferFileType(d.fileUrl),
+        downloadable: true,
+        enabled: true,
+      });
+    }
+  }
+
+  if (courseItems.length > 0) {
+    merged.push({
+      id: 'legacy_agreements_materials',
+      heading: 'Study Materials & Agreements',
+      subtitle: 'Official PDFs, agreements, and shared learning documents.',
+      enabled: true,
+      defaultView: 'grid',
+      columns: 4,
+      accentColor: '#D4AF37',
+      iconBgColor: '#FEE2E2',
+      iconColor: '#B91C1C',
+      categoryColor: '#B8860B',
+      showCategoryFilter: true,
+      showOpenButton: true,
+      showDownloadButton: true,
+      openButtonLabel: 'View',
+      downloadButtonLabel: 'Download',
+      items: courseItems,
+    });
+  }
+
+  return merged;
+}
+
+export function getEffectiveCategoriesDocumentSections(
+  settings?: Partial<
+    Pick<
+      WebsiteSettings,
+      | 'categoriesDocumentSections'
+      | 'contactDocumentSections'
+      | 'tutorialDocumentSections'
+      | 'allCoursesDocuments'
+      | 'courseAgreementTitle'
+      | 'courseAgreementUrl'
+    >
+  > | null
+): DocumentSectionConfig[] {
+  if (!settings) return [];
+  if (Array.isArray(settings.categoriesDocumentSections)) {
+    return resolveDocumentSections(settings.categoriesDocumentSections, []);
+  }
+  return getLegacyDocumentSectionsFromSettings(settings);
 }

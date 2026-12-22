@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { saveWebsiteSettings, writeAuditLog } from '../services/firestoreService';
 import { buildShowcaseCss, syncHeroFieldsFromShowcase } from '../utils/showcaseUtils';
+import { buildHeaderNavCss } from '../utils/headerAndHeroDefaults';
 import { SafeStyleTag } from './SafeStyleTag';
 import type { SectionDesignStyle, WebsiteSegmentKey } from '../types/academy';
 
@@ -298,8 +299,11 @@ export function DesignStyleInjector() {
     const showcaseCss = buildShowcaseCss(effectiveShowcaseConfig);
     if (showcaseCss) chunks.push(showcaseCss);
 
+    const headerNavCss = buildHeaderNavCss(settings.headerNavConfig, 'header[data-design-section="header"]');
+    if (headerNavCss) chunks.push(headerNavCss);
+
     return chunks.join('\n');
-  }, [effectiveDesignSettings, effectiveShowcaseConfig]);
+  }, [effectiveDesignSettings, effectiveShowcaseConfig, settings.headerNavConfig]);
 
   const handlePublishFromBanner = async () => {
     if (!isAdmin || !firebaseUser) return;

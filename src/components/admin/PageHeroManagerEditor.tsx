@@ -374,67 +374,99 @@ export function PageHeroManagerEditor() {
               maxWidth: isBoxed ? `${effectivePreview.maxWidthPx}px` : undefined,
             }}
           >
-            <div
-              id="hero-banner-live-preview"
-              className={`relative w-full box-border overflow-hidden text-white flex ${previewVAlignClass}`}
-              style={{
-                backgroundColor: effectivePreview.bgColor || '#0B1F3A',
-                minHeight:
-                  effectivePreview.minHeightPx > 0
-                    ? `${effectivePreview.minHeightPx}px`
-                    : undefined,
-                borderRadius: `${effectivePreview.borderRadiusPx}px`,
-              }}
-            >
-              {previewCss && <SafeStyleTag id="page-hero-manager-preview-style" css={previewCss} />}
-              {hasPreviewBg && (
-                <img
-                  src={effectivePreview.bgImageUrl}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  onError={() => setPreviewImgFailed(true)}
-                  className="absolute inset-0 w-full h-full max-w-none max-h-none block pointer-events-none"
-                  style={{
-                    objectFit: effectivePreview.imageFit,
-                    objectPosition,
-                  }}
-                />
-              )}
-              {hasPreviewBg && overlayAlpha > 0 && (
+            {(() => {
+              const isAutoFit = hasPreviewBg && effectivePreview.imageFit === 'auto';
+              return (
                 <div
-                  className="absolute inset-0 pointer-events-none"
+                  id="hero-banner-live-preview"
+                  className={`relative w-full box-border overflow-hidden text-white ${
+                    isAutoFit ? 'grid' : `flex ${previewVAlignClass}`
+                  }`}
                   style={{
-                    backgroundColor: effectivePreview.overlayColor.startsWith('#')
-                      ? hexToRgba(effectivePreview.overlayColor, overlayAlpha)
-                      : effectivePreview.overlayColor,
+                    backgroundColor: effectivePreview.bgColor || '#0B1F3A',
+                    minHeight:
+                      effectivePreview.minHeightPx > 0
+                        ? `${effectivePreview.minHeightPx}px`
+                        : undefined,
+                    borderRadius: `${effectivePreview.borderRadiusPx}px`,
                   }}
-                />
-              )}
-              <div
-                className={`relative z-10 w-full px-6 ${previewHAlignClass}`}
-                style={{
-                  paddingTop: `${effectivePreview.paddingY}px`,
-                  paddingBottom: `${effectivePreview.paddingY}px`,
-                  paddingLeft: effectiveTextStyle.paddingLeftPx
-                    ? `${effectiveTextStyle.paddingLeftPx}px`
-                    : undefined,
-                  paddingRight: effectiveTextStyle.paddingRightPx
-                    ? `${effectiveTextStyle.paddingRightPx}px`
-                    : undefined,
-                }}
-              >
-                <p data-hero-line="eyebrow" className="text-xs font-bold text-amber-300">
-                  {settings.siteName}
-                </p>
-                <h1 data-hero-line="heading" className="text-3xl font-extrabold font-display tracking-tight mt-1">
-                  {activePageMeta ? activePageMeta.label : 'Page Banner Heading'}
-                </h1>
-                <p data-hero-line="subtitle" className="text-sm text-slate-200 mt-2">
-                  Sample subtitle showing how text and image fit inside this exact banner box.
-                </p>
-              </div>
-            </div>
+                >
+                  {previewCss && (
+                    <SafeStyleTag id="page-hero-manager-preview-style" css={previewCss} />
+                  )}
+                  {hasPreviewBg && (
+                    <img
+                      src={effectivePreview.bgImageUrl}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      onError={() => setPreviewImgFailed(true)}
+                      className={
+                        isAutoFit
+                          ? 'col-start-1 row-start-1 w-full h-auto block pointer-events-none select-none self-center'
+                          : 'absolute inset-0 w-full h-full max-w-none max-h-none block pointer-events-none'
+                      }
+                      style={
+                        isAutoFit
+                          ? { objectPosition }
+                          : {
+                              objectFit: effectivePreview.imageFit as React.CSSProperties['objectFit'],
+                              objectPosition,
+                            }
+                      }
+                    />
+                  )}
+                  {hasPreviewBg && overlayAlpha > 0 && (
+                    <div
+                      className={
+                        isAutoFit
+                          ? 'col-start-1 row-start-1 w-full h-full pointer-events-none'
+                          : 'absolute inset-0 pointer-events-none'
+                      }
+                      style={{
+                        backgroundColor: effectivePreview.overlayColor.startsWith('#')
+                          ? hexToRgba(effectivePreview.overlayColor, overlayAlpha)
+                          : effectivePreview.overlayColor,
+                      }}
+                    />
+                  )}
+                  <div
+                    className={
+                      isAutoFit
+                        ? `col-start-1 row-start-1 relative z-10 w-full h-full flex ${previewVAlignClass}`
+                        : 'relative z-10 w-full'
+                    }
+                  >
+                    <div
+                      className={`w-full px-6 ${previewHAlignClass}`}
+                      style={{
+                        paddingTop: `${effectivePreview.paddingY}px`,
+                        paddingBottom: `${effectivePreview.paddingY}px`,
+                        paddingLeft: effectiveTextStyle.paddingLeftPx
+                          ? `${effectiveTextStyle.paddingLeftPx}px`
+                          : undefined,
+                        paddingRight: effectiveTextStyle.paddingRightPx
+                          ? `${effectiveTextStyle.paddingRightPx}px`
+                          : undefined,
+                      }}
+                    >
+                      <p data-hero-line="eyebrow" className="text-xs font-bold text-amber-300">
+                        {settings.siteName}
+                      </p>
+                      <h1
+                        data-hero-line="heading"
+                        className="text-3xl font-extrabold font-display tracking-tight mt-1"
+                      >
+                        {activePageMeta ? activePageMeta.label : 'Page Banner Heading'}
+                      </h1>
+                      <p data-hero-line="subtitle" className="text-sm text-slate-200 mt-2">
+                        Sample subtitle showing how text and image fit inside this exact banner box.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -847,13 +879,17 @@ export function PageHeroManagerEditor() {
               onChange={(e) => {
                 const v = e.target.value;
                 patchCurrent({
-                  imageFit: v === 'contain' ? 'contain' : v === 'fill' ? 'fill' : 'cover',
+                  imageFit:
+                    v === 'auto' || v === 'contain' || v === 'fill' || v === 'cover'
+                      ? v
+                      : 'auto',
                 });
               }}
               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             >
-              <option value="cover">Cover (Fill &amp; Keep Ratio)</option>
-              <option value="contain">Contain (No Crop)</option>
+              <option value="auto">Full Banner (No Crop · Auto Height)</option>
+              <option value="contain">Contain (Fit Inside Box)</option>
+              <option value="cover">Cover (Fill &amp; Crop)</option>
               <option value="fill">Fill (Stretch Exact Box)</option>
             </select>
           </div>

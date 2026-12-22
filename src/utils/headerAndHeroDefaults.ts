@@ -1,5 +1,8 @@
 import type {
   HeaderBrandConfig,
+  HeaderNavBreakpointSizes,
+  HeaderNavConfig,
+  HeaderNavItemKey,
   PageHeroKey,
   PageHeroLineStyle,
   PageHeroManagerConfig,
@@ -86,12 +89,159 @@ export function resolveHeaderBrandConfig(
   };
 }
 
+export const HEADER_NAV_ITEMS: Array<{ key: HeaderNavItemKey; label: string; to: string }> = [
+  { key: 'courses', label: 'All Courses', to: '/courses' },
+  { key: 'tutorials', label: 'Tutorials', to: '/tutorials' },
+  { key: 'categories', label: 'Categories', to: '/categories' },
+  { key: 'about', label: 'About Us', to: '/about' },
+  { key: 'contact', label: 'Contact Us', to: '/contact' },
+];
+
+export const DEFAULT_HEADER_NAV_CONFIG: Required<
+  Pick<
+    HeaderNavConfig,
+    'fontFamily' | 'fontWeight' | 'color' | 'hoverColor' | 'activeColor' | 'letterSpacingPx' | 'itemGapPx'
+  >
+> & {
+  commonFontSize: Required<HeaderNavBreakpointSizes>;
+  itemFontSizes: Partial<Record<HeaderNavItemKey, HeaderNavBreakpointSizes>>;
+} = {
+  fontFamily: '',
+  fontWeight: '500',
+  color: '',
+  hoverColor: '',
+  activeColor: '',
+  letterSpacingPx: 0,
+  itemGapPx: 20,
+  commonFontSize: {
+    desktop: 14,
+    tablet: 14,
+    mobile: 14,
+  },
+  itemFontSizes: {},
+};
+
+function sanitizeOptionalBreakpointSizes(
+  raw?: HeaderNavBreakpointSizes | null
+): HeaderNavBreakpointSizes {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: HeaderNavBreakpointSizes = {};
+  if (raw.desktop !== undefined && raw.desktop !== null && String(raw.desktop) !== '') {
+    out.desktop = clampNum(raw.desktop, 14, 10, 32);
+  }
+  if (raw.tablet !== undefined && raw.tablet !== null && String(raw.tablet) !== '') {
+    out.tablet = clampNum(raw.tablet, 14, 10, 30);
+  }
+  if (raw.mobile !== undefined && raw.mobile !== null && String(raw.mobile) !== '') {
+    out.mobile = clampNum(raw.mobile, 14, 10, 28);
+  }
+  return out;
+}
+
+export function resolveHeaderNavConfig(raw?: HeaderNavConfig | null): typeof DEFAULT_HEADER_NAV_CONFIG {
+  const s = raw || {};
+  const d = DEFAULT_HEADER_NAV_CONFIG;
+  const rawCommon = s.commonFontSize || {};
+  const fontFamily =
+    typeof s.fontFamily === 'string' && ALLOWED_HERO_FONT_SET.has(s.fontFamily.trim())
+      ? s.fontFamily.trim()
+      : '';
+  const fontWeight =
+    typeof s.fontWeight === 'string' && ALLOWED_HERO_WEIGHT_SET.has(s.fontWeight.trim())
+      ? (s.fontWeight.trim() as NonNullable<HeaderNavConfig['fontWeight']>)
+      : d.fontWeight;
+  const letterSpacingRaw = Number(s.letterSpacingPx);
+  const letterSpacingPx = Number.isFinite(letterSpacingRaw)
+    ? Math.min(8, Math.max(-2, Math.round(letterSpacingRaw * 10) / 10))
+    : d.letterSpacingPx;
+
+  const itemFontSizes: Partial<Record<HeaderNavItemKey, HeaderNavBreakpointSizes>> = {};
+  if (s.itemFontSizes && typeof s.itemFontSizes === 'object') {
+    for (const item of HEADER_NAV_ITEMS) {
+      const cleaned = sanitizeOptionalBreakpointSizes(s.itemFontSizes[item.key]);
+      if (Object.keys(cleaned).length > 0) {
+        itemFontSizes[item.key] = cleaned;
+      }
+    }
+  }
+
+  return {
+    fontFamily,
+    fontWeight,
+    color: sanitizeOptionalColor(s.color),
+    hoverColor: sanitizeOptionalColor(s.hoverColor),
+    activeColor: sanitizeOptionalColor(s.activeColor),
+    letterSpacingPx,
+    itemGapPx: clampNum(s.itemGapPx, d.itemGapPx, 4, 64),
+    commonFontSize: {
+      desktop: clampNum(rawCommon.desktop, d.commonFontSize.desktop, 10, 32),
+      tablet: clampNum(rawCommon.tablet, d.commonFontSize.tablet, 10, 30),
+      mobile: clampNum(rawCommon.mobile, d.commonFontSize.mobile, 10, 28),
+    },
+    itemFontSizes,
+  };
+}
+
+export function buildHeaderNavCss(raw?: HeaderNavConfig | null, scopeSelector = ''): string {
+  const cfg = resolveHeaderNavConfig(raw);
+  const prefix = scopeSelector ? `${scopeSelector} ` : '';
+  const baseSel = `${prefix}[data-header-nav-link]`;
+  const navWrapSel = `${prefix}[data-header-nav-list]`;
+  const lines: string[] = [];
+
+  lines.push(`${navWrapSel} { gap: ${cfg.itemGapPx}px !important; }`);
+
+  const baseDecls: string[] = [];
+  if (cfg.fontFamily) baseDecls.push(`font-family: "${cfg.fontFamily}", system-ui, sans-serif !important;`);
+  if (cfg.fontWeight) baseDecls.push(`font-weight: ${cfg.fontWeight} !important;`);
+  if (cfg.color) baseDecls.push(`color: ${cfg.color} !important;`);
+  baseDecls.push(`letter-spacing: ${cfg.letterSpacingPx}px !important;`);
+  baseDecls.push(`font-size: ${cfg.commonFontSize.mobile}px !important;`);
+  lines.push(`${baseSel} { ${baseDecls.join(' ')} }`);
+
+  if (cfg.hoverColor) {
+    lines.push(`${baseSel}:hover { color: ${cfg.hoverColor} !important; }`);
+  }
+  if (cfg.activeColor) {
+    lines.push(`${prefix}[data-header-nav-link][aria-current="page"] { color: ${cfg.activeColor} !important; border-bottom-color: ${cfg.activeColor} !important; }`);
+  }
+
+  for (const item of HEADER_NAV_ITEMS) {
+    const ov = cfg.itemFontSizes[item.key];
+    if (ov?.mobile) {
+      lines.push(`${prefix}[data-nav-item="${item.key}"] { font-size: ${ov.mobile}px !important; }`);
+    }
+  }
+
+  // Tablet breakpoint (640px - 1023px)
+  const tabletRules: string[] = [`${baseSel} { font-size: ${cfg.commonFontSize.tablet}px !important; }`];
+  for (const item of HEADER_NAV_ITEMS) {
+    const ov = cfg.itemFontSizes[item.key];
+    if (ov?.tablet) {
+      tabletRules.push(`${prefix}[data-nav-item="${item.key}"] { font-size: ${ov.tablet}px !important; }`);
+    }
+  }
+  lines.push(`@media (min-width: 640px) { ${tabletRules.join(' ')} }`);
+
+  // Desktop breakpoint (>= 1024px)
+  const desktopRules: string[] = [`${baseSel} { font-size: ${cfg.commonFontSize.desktop}px !important; }`];
+  for (const item of HEADER_NAV_ITEMS) {
+    const ov = cfg.itemFontSizes[item.key];
+    if (ov?.desktop) {
+      desktopRules.push(`${prefix}[data-nav-item="${item.key}"] { font-size: ${ov.desktop}px !important; }`);
+    }
+  }
+  lines.push(`@media (min-width: 1024px) { ${desktopRules.join(' ')} }`);
+
+  return lines.join('\n');
+}
+
 export const DEFAULT_PAGE_HERO_STYLE: Required<PageHeroStyleConfig> = {
   bgImageUrl: '',
   bgColor: '',
   overlayColor: '#0B1F3A',
   overlayOpacity: 65,
-  imageFit: 'cover',
+  imageFit: 'auto',
   imagePosition: 'center',
   boxMode: 'full',
   maxWidthPx: 1280,
@@ -227,7 +377,12 @@ export function sanitizePageHeroStyle(raw?: PageHeroStyleConfig | null): PageHer
   if (raw.overlayOpacity !== undefined) {
     out.overlayOpacity = clampNum(raw.overlayOpacity, 65, 0, 95);
   }
-  if (raw.imageFit === 'contain' || raw.imageFit === 'cover' || raw.imageFit === 'fill') {
+  if (
+    raw.imageFit === 'auto' ||
+    raw.imageFit === 'contain' ||
+    raw.imageFit === 'cover' ||
+    raw.imageFit === 'fill'
+  ) {
     out.imageFit = raw.imageFit;
   }
   if (raw.imagePosition === 'top' || raw.imagePosition === 'center' || raw.imagePosition === 'bottom') {
@@ -319,7 +474,7 @@ export function computeEffectivePageHeroStyle(
     overlayColor: pickStr(p.overlayColor, g.overlayColor, fallbacks?.overlayColor || '#0B1F3A'),
     overlayOpacity:
       p.overlayOpacity ?? g.overlayOpacity ?? fallbacks?.overlayOpacity ?? 65,
-    imageFit: p.imageFit ?? g.imageFit ?? 'cover',
+    imageFit: p.imageFit ?? g.imageFit ?? 'auto',
     imagePosition: p.imagePosition ?? g.imagePosition ?? 'center',
     boxMode: p.boxMode ?? g.boxMode ?? 'full',
     maxWidthPx: p.maxWidthPx ?? g.maxWidthPx ?? 1280,

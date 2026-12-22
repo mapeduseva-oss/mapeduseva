@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Award, BookOpen, Calendar, Check, Clock, ShoppingCart, Star } from 'lucide-react';
+import { Award, BookOpen, Calendar, Check, Clock, ShoppingCart } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { formatINR } from '../services/paymentService';
@@ -8,6 +8,7 @@ import { formatCompactNumber } from '../utils/numberFormat';
 import { formatCourseDate, getEffectiveEnrollmentCloseDate } from '../utils/courseDates';
 import { resolveCourseQuickViewConfig } from '../utils/coursePopupDefaults';
 import { CourseQuickViewModal } from './CourseQuickViewModal';
+import { StarRating, isCourseRatingVisible } from './StarRating';
 import type { Course } from '../types/academy';
 
 interface CourseCardProps {
@@ -157,13 +158,18 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, enrolled = false
             <span className="truncate font-medium text-slate-700 dark:text-slate-300">
               {course.instructorName || 'Faculty Instructor'}
             </span>
-            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold shrink-0 tabular-nums">
-              <Star className="w-3.5 h-3.5 fill-current" />
-              {(course.rating ?? 4.8).toFixed(1)}
-              {(course.reviewCount ?? 0) > 0 && (
-                <span className="text-slate-400">({formatCompactNumber(course.reviewCount ?? 0)})</span>
-              )}
-            </span>
+            {isCourseRatingVisible(course) && typeof course.rating === 'number' && (
+              <StarRating
+                value={course.rating}
+                sizeClass="w-3.5 h-3.5"
+                valueClassName="text-amber-600 dark:text-amber-400 font-semibold"
+                suffix={
+                  (course.reviewCount ?? 0) > 0 ? (
+                    <span className="text-slate-400">({formatCompactNumber(course.reviewCount ?? 0)})</span>
+                  ) : undefined
+                }
+              />
+            )}
           </div>
 
           {/* Warm Amber Price + Clean Two-Button Footer matching reference video */}

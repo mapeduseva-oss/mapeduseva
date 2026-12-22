@@ -109,9 +109,6 @@ export function HeaderBrandEditor({ logoUrlOverride }: HeaderBrandEditorProps) {
             <span className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200">
               Login
             </span>
-            <span className="px-3 py-1.5 rounded-lg bg-[#0B1F3A] text-white text-[10px] font-semibold">
-              Register
-            </span>
           </div>
         </div>
       </div>

@@ -6,8 +6,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Download,
-  FileCheck2,
   Globe,
   Heart,
   Lock,
@@ -19,8 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
-import { CourseDocumentsSection } from '../../components/CourseDocumentsSection';
 import { CourseBulletGlyph, PopupSectionRenderer } from '../../components/CourseQuickViewModal';
+import { StarRating, isCourseRatingVisible } from '../../components/StarRating';
 import {
   SeoHead,
   buildCourseSeoDescription,
@@ -31,7 +29,7 @@ import { useAuthModal } from '../../contexts/AuthModalContext';
 import { useCart } from '../../contexts/CartContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { formatCompactNumber } from '../../utils/numberFormat';
-import { sanitizeSafeDocHref, sanitizeSafeMediaSrc } from '../../utils/safeUrl';
+import { sanitizeSafeMediaSrc } from '../../utils/safeUrl';
 import {
   formatCourseDate,
   getEffectiveEnrollmentCloseDate,
@@ -49,13 +47,12 @@ import {
   getCourseChapters,
   getCourseLessons,
   getCourseReviews,
-  getEnrolledStudyMaterials,
   getInstructorById,
-  getPublicStudyMaterials,
   getSingleEnrollment,
   getUserWishlist,
   isPaidActiveEnrollment,
   makeId,
+  syncCourseReviewStats,
   toggleWishlistItem,
 } from '../../services/firestoreService';
 import { formatINR } from '../../services/paymentService';
@@ -71,7 +68,6 @@ import type {
   Instructor,
   Lesson,
   Review,
-  StudyMaterial,
 } from '../../types/academy';
 
 export function CourseDetailPage() {
@@ -87,7 +83,6 @@ export function CourseDetailPage() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [studyMaterials, setStudyMaterials] = useState<StudyMaterial[]>([]);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -109,21 +104,20 @@ export function CourseDetailPage() {
         }
         setCourse(found);
         if (found) {
-          const [ch, ls, rv, inst, pubMats] = await Promise.all([
+          const [ch, ls, rv, inst] = await Promise.all([
             getCourseChapters(found.courseId).catch(() => []),
             getCourseLessons(found.courseId).catch(() => []),
             getCourseReviews(found.courseId).catch(() => []),
-            found.instructorId ? getInstructorById(found.instructorId).catch(() => null) : Promise.resolve(null),
-            getPublicStudyMaterials().catch(() => []),
+            found.instructorId
+              ? getInstructorById(found.instructorId).catch(() => null)
+              : Promise.resolve(null),
           ]);
           setChapters(ch);
           setLessons(ls);
-          setReviews(rv);
+          setReviews(rv.filter((item) => item.published !== false));
           setLiveInstructor(inst);
-          setStudyMaterials(pubMats);
         } else {
           setLiveInstructor(null);
-          setStudyMaterials([]);
         }
       } finally {
         setLoading(false);
@@ -135,21 +129,7 @@ export function CourseDetailPage() {
     if (!firebaseUser || !course) return;
     getSingleEnrollment(firebaseUser.uid, course.courseId)
       .then((e) => {
-        const enrolled = isPaidActiveEnrollment(e);
-        setIsEnrolled(enrolled);
-        if (enrolled) {
-          getEnrolledStudyMaterials([course.courseId])
-            .then((enrolledMats) => {
-              setStudyMaterials((prev) => {
-                const map = new Map<string, StudyMaterial>();
-                for (const item of [...prev, ...enrolledMats]) {
-                  map.set(item.materialId, item);
-                }
-                return Array.from(map.values());
-              });
-            })
-            .catch(() => {});
-        }
+        setIsEnrolled(isPaidActiveEnrollment(e));
       })
       .catch(() => {});
     getUserWishlist(firebaseUser.uid)
@@ -190,8 +170,12 @@ export function CourseDetailPage() {
       courseId: course.courseId,
       rating,
       comment: comment.trim(),
+      verified: isEnrolled,
+      published: true,
+      createdByAdmin: false,
     };
     await addCourseReview(rev);
+    await syncCourseReviewStats(course.courseId);
     setReviews((prev) => [{ ...rev, createdAt: null }, ...prev]);
     setComment('');
     setReviewMsg('Review published.');
@@ -277,7 +261,7 @@ export function CourseDetailPage() {
           ? `${window.location.origin}${courseCanonicalPath}`
           : courseCanonicalPath,
     },
-    ...(course.rating
+    ...(isCourseRatingVisible(course) && typeof course.rating === 'number'
       ? {
           aggregateRating: {
             '@type': 'AggregateRating',
@@ -418,10 +402,16 @@ export function CourseDetailPage() {
             )}
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 pt-2 tabular-nums">
-              <span className="inline-flex items-center gap-1.5">
-                <Star className="w-4 h-4 text-amber-400 fill-current" />
-                {(course.rating ?? 4.8).toFixed(1)} rating
-              </span>
+              {isCourseRatingVisible(course) && typeof course.rating === 'number' && (
+                <StarRating
+                  value={course.rating}
+                  sizeClass="w-4 h-4"
+                  valueClassName="text-slate-100 font-semibold"
+                  emptyClassName="text-white/30"
+                  filledClassName="text-amber-400 fill-amber-400"
+                  suffix={<span className="text-slate-300">rating</span>}
+                />
+              )}
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-blue-300" />
                 {course.duration}
@@ -492,40 +482,16 @@ export function CourseDetailPage() {
               </div>
             )}
 
-            {(course.promoVideoUrl || course.brochureUrl || course.agreementUrl || settings.courseAgreementUrl) && (
+            {course.promoVideoUrl && (
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                {course.promoVideoUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setPromoOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
-                  >
-                    <Video className="w-4 h-4 text-amber-400" />
-                    Watch Course Orientation
-                  </button>
-                )}
-                {sanitizeSafeDocHref(course.brochureUrl) && (
-                  <a
-                    href={sanitizeSafeDocHref(course.brochureUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
-                  >
-                    <Download className="w-4 h-4 text-amber-400" />
-                    Download Syllabus PDF
-                  </a>
-                )}
-                {sanitizeSafeDocHref(course.agreementUrl || settings.courseAgreementUrl) && (
-                  <a
-                    href={sanitizeSafeDocHref(course.agreementUrl || settings.courseAgreementUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/35 transition-colors"
-                  >
-                    <FileCheck2 className="w-4 h-4 text-amber-400" />
-                    Agreement Copy PDF
-                  </a>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setPromoOpen(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
+                >
+                  <Video className="w-4 h-4 text-amber-400" />
+                  Watch Course Orientation
+                </button>
               </div>
             )}
           </div>
@@ -790,13 +756,7 @@ export function CourseDetailPage() {
             )}
           </section>
 
-          {/* Enrollment Agreement, Syllabus & Course PDFs / Study Materials */}
-          <CourseDocumentsSection
-            course={course}
-            studyMaterials={studyMaterials}
-            isCourseEnrolled={isEnrolled}
-            hasAnyEnrollment={isEnrolled}
-          />
+          {/* PDFs & downloadable documents are centralized on the Categories page */}
 
           {/* Requirements & Target Audience */}
           {reqSec?.visible !== false && course.requirements && course.requirements.length > 0 && (
@@ -865,10 +825,76 @@ export function CourseDetailPage() {
           )}
 
           {/* Reviews */}
-          <section className="space-y-5 pt-4 border-t border-slate-200 dark:border-slate-800">
-            <h2 className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display">
-              Student Reviews ({formatCompactNumber(reviews.length)})
-            </h2>
+          <section id="reviews" className="space-y-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-[#0B1F3A] dark:text-white font-display">
+                Student Reviews ({formatCompactNumber(reviews.length)})
+              </h2>
+              {reviews.length > 0 && (
+                <div className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                  <Star className="w-4 h-4 fill-current" />
+                  <span>
+                    {(
+                      reviews.reduce((s, r) => s + (Number(r.rating) || 5), 0) / reviews.length
+                    ).toFixed(1)}{' '}
+                    / 5
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {reviews.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 items-center">
+                <div className="sm:col-span-4 text-center sm:border-r sm:border-slate-200 dark:sm:border-slate-800 sm:pr-5">
+                  <p className="text-4xl font-extrabold text-[#0B1F3A] dark:text-white tabular-nums">
+                    {(
+                      reviews.reduce((s, r) => s + (Number(r.rating) || 5), 0) / reviews.length
+                    ).toFixed(1)}
+                  </p>
+                  <div className="flex items-center justify-center gap-0.5 text-amber-500 mt-1">
+                    {[1, 2, 3, 4, 5].map((s) => {
+                      const avg =
+                        reviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) /
+                        reviews.length;
+                      return (
+                        <Star
+                          key={s}
+                          className={`w-4 h-4 ${
+                            s <= Math.round(avg) ? 'fill-current' : 'text-slate-300 dark:text-slate-600'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Based on {formatCompactNumber(reviews.length)} review{reviews.length === 1 ? '' : 's'}
+                  </p>
+                </div>
+
+                <div className="sm:col-span-8 space-y-1.5 text-xs">
+                  {[5, 4, 3, 2, 1].map((starLevel) => {
+                    const count = reviews.filter(
+                      (r) => Math.round(Number(r.rating) || 5) === starLevel
+                    ).length;
+                    const pct = reviews.length > 0 ? Math.round((count / reviews.length) * 100) : 0;
+                    return (
+                      <div key={starLevel} className="flex items-center gap-2.5 tabular-nums">
+                        <span className="w-10 font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-0.5">
+                          {starLevel} <Star className="w-3 h-3 text-amber-500 fill-current" />
+                        </span>
+                        <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-amber-400"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="w-8 text-right text-slate-500">{pct}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {firebaseUser && (
               <form
@@ -914,22 +940,67 @@ export function CourseDetailPage() {
               {reviews.length === 0 ? (
                 <p className="text-sm text-slate-500">No student reviews yet.</p>
               ) : (
-                reviews.map((rev) => (
-                  <div
-                    key={rev.reviewId}
-                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {rev.studentName}
-                      </span>
-                      <span className="text-amber-600 font-semibold tabular-nums">
-                        {rev.rating} / 5
-                      </span>
+                reviews.map((rev) => {
+                  const dateObj = rev.createdAt?.toDate?.();
+                  const dateLabel =
+                    dateObj instanceof Date
+                      ? dateObj.toLocaleDateString('en-IN', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                        })
+                      : '';
+                  return (
+                    <div
+                      key={rev.reviewId}
+                      className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                              {rev.studentName}
+                            </span>
+                            {rev.verified && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Verified Learner
+                              </span>
+                            )}
+                          </div>
+                          {(rev.studentRole || dateLabel) && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              {[rev.studentRole, dateLabel].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 text-amber-500 shrink-0">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              className={`w-3.5 h-3.5 ${
+                                s <= Math.round(Number(rev.rating) || 5)
+                                  ? 'fill-current'
+                                  : 'text-slate-300 dark:text-slate-600'
+                              }`}
+                            />
+                          ))}
+                          <span className="ml-1 text-xs font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                            {rev.rating}.0
+                          </span>
+                        </div>
+                      </div>
+                      {rev.title && (
+                        <p className="text-sm font-bold text-[#0B1F3A] dark:text-white">
+                          {rev.title}
+                        </p>
+                      )}
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                        {rev.comment}
+                      </p>
                     </div>
-                    <p className="text-sm text-slate-600 dark:text-slate-300">{rev.comment}</p>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </section>

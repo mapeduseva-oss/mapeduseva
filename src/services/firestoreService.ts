@@ -26,6 +26,7 @@ import {
 } from '../utils/documentSectionsDefaults';
 import {
   resolveHeaderBrandConfig,
+  resolveHeaderNavConfig,
   resolvePageHeroManagerConfig,
 } from '../utils/headerAndHeroDefaults';
 import {
@@ -182,9 +183,21 @@ export async function saveWebsiteSettings(settings: Partial<WebsiteSettings>): P
       );
     }
 
+    if (Array.isArray(payload.categoriesDocumentSections)) {
+      payload.categoriesDocumentSections = stripUndefinedDeep(
+        resolveDocumentSections(payload.categoriesDocumentSections)
+      );
+    }
+
     if (payload.headerBrandConfig && typeof payload.headerBrandConfig === 'object') {
       payload.headerBrandConfig = stripUndefinedDeep(
         resolveHeaderBrandConfig(payload.headerBrandConfig)
+      );
+    }
+
+    if (payload.headerNavConfig && typeof payload.headerNavConfig === 'object') {
+      payload.headerNavConfig = stripUndefinedDeep(
+        resolveHeaderNavConfig(payload.headerNavConfig)
       );
     }
 
@@ -1721,13 +1734,104 @@ export async function getAllReviews(): Promise<Review[]> {
 
 export async function addCourseReview(review: Omit<Review, 'createdAt'>): Promise<void> {
   try {
-    await setDoc(doc(db, 'reviews', review.reviewId), {
-      ...review,
+    const clean: Record<string, unknown> = {
+      reviewId: review.reviewId,
+      studentId: review.studentId,
+      studentName: review.studentName.trim().slice(0, 120),
+      courseId: review.courseId,
+      rating: Math.min(5, Math.max(1, Math.round(Number(review.rating) || 5))),
+      comment: review.comment.trim().slice(0, 1500),
       createdAt: serverTimestamp(),
-    });
+      updatedAt: serverTimestamp(),
+    };
+    if (review.title?.trim()) clean.title = review.title.trim().slice(0, 140);
+    if (review.studentRole?.trim()) clean.studentRole = review.studentRole.trim().slice(0, 100);
+    if (typeof review.verified === 'boolean') clean.verified = review.verified;
+    if (typeof review.published === 'boolean') clean.published = review.published;
+    if (typeof review.createdByAdmin === 'boolean') clean.createdByAdmin = review.createdByAdmin;
+
+    await setDoc(doc(db, 'reviews', review.reviewId), clean);
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `reviews/${review.reviewId}`);
   }
+}
+
+export async function updateCourseReview(
+  reviewId: string,
+  patch: Partial<
+    Pick<
+      Review,
+      'studentName' | 'studentRole' | 'title' | 'rating' | 'comment' | 'verified' | 'published'
+    >
+  >
+): Promise<void> {
+  try {
+    const clean: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (typeof patch.studentName === 'string') {
+      clean.studentName = patch.studentName.trim().slice(0, 120);
+    }
+    if (typeof patch.studentRole === 'string') {
+      clean.studentRole = patch.studentRole.trim().slice(0, 100);
+    }
+    if (typeof patch.title === 'string') {
+      clean.title = patch.title.trim().slice(0, 140);
+    }
+    if (patch.rating !== undefined) {
+      clean.rating = Math.min(5, Math.max(1, Math.round(Number(patch.rating) || 5)));
+    }
+    if (typeof patch.comment === 'string') {
+      clean.comment = patch.comment.trim().slice(0, 1500);
+    }
+    if (typeof patch.verified === 'boolean') {
+      clean.verified = patch.verified;
+    }
+    if (typeof patch.published === 'boolean') {
+      clean.published = patch.published;
+    }
+    await updateDoc(doc(db, 'reviews', reviewId), clean);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `reviews/${reviewId}`);
+  }
+}
+
+export async function updateCourseAdminRating(
+  courseId: string,
+  rating: number | null,
+  ratingEnabled: boolean
+): Promise<void> {
+  try {
+    const cleanRating =
+      typeof rating === 'number' && Number.isFinite(rating) && rating >= 1 && rating <= 5
+        ? Math.round(rating * 10) / 10
+        : null;
+    await updateDoc(doc(db, 'courses', courseId), {
+      rating: cleanRating,
+      ratingEnabled: Boolean(ratingEnabled),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `courses/${courseId}`);
+  }
+}
+
+export async function syncCourseReviewStats(
+  courseId: string
+): Promise<{ reviewCount: number }> {
+  // Only refresh reviewCount; admin-controlled course rating & visibility are never overwritten by reviews.
+  const all = await getCourseReviews(courseId);
+  const visible = all.filter((r) => r.published !== false);
+  const reviewCount = visible.length;
+  try {
+    await updateDoc(doc(db, 'courses', courseId), {
+      reviewCount,
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-fatal if caller lacks course update permission
+  }
+  return { reviewCount };
 }
 
 export async function deleteReview(reviewId: string): Promise<void> {

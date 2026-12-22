@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
 import { HeaderBrandEditor } from '../../components/admin/HeaderBrandEditor';
+import { HeaderNavEditor } from '../../components/admin/HeaderNavEditor';
 import { PageHeroManagerEditor } from '../../components/admin/PageHeroManagerEditor';
 import { CoursePopupSettingsEditor } from '../../components/admin/CoursePopupSettingsEditor';
 import {
@@ -435,7 +436,12 @@ export function AdminDesignStudioPage() {
           </button>
         </div>
 
-        {activeTab === 'header' && <HeaderBrandEditor />}
+        {activeTab === 'header' && (
+          <div className="space-y-6">
+            <HeaderBrandEditor />
+            <HeaderNavEditor />
+          </div>
+        )}
         {activeTab === 'banners' && <PageHeroManagerEditor />}
         {activeTab === 'popup' && <CoursePopupSettingsEditor />}
 

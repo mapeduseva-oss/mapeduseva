@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
-  Download,
   ExternalLink,
   FileText,
   Gift,
@@ -23,18 +22,20 @@ import {
   X,
 } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
-import { sanitizeSafeDocHref } from '../utils/safeUrl';
 import { useSettings } from '../contexts/SettingsContext';
+import { getCourseReviews } from '../services/firestoreService';
 import { formatINR } from '../services/paymentService';
 import {
   resolveCourseQuickViewConfig,
   resolveEffectivePopupSections,
 } from '../utils/coursePopupDefaults';
+import { StarRating, isCourseRatingVisible } from './StarRating';
 import type {
   Course,
   CoursePopupSection,
   CoursePopupSectionIcon,
   CoursePopupSectionStyle,
+  Review,
 } from '../types/academy';
 
 export function PopupSectionIcon({
@@ -239,6 +240,26 @@ export function CourseQuickViewModal({
   const { items, addToCart } = useCart();
   const { settings } = useSettings();
   const navigate = useNavigate();
+  const [reviews, setReviews] = useState<Review[]>([]);
+
+  useEffect(() => {
+    if (!course) {
+      setReviews([]);
+      return;
+    }
+    let active = true;
+    getCourseReviews(course.courseId)
+      .then((list) => {
+        if (!active) return;
+        setReviews(list.filter((r) => r.published !== false).slice(0, 6));
+      })
+      .catch(() => {
+        if (active) setReviews([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [course]);
 
   useEffect(() => {
     if (!course) return;
@@ -366,11 +387,14 @@ export function CourseQuickViewModal({
                   {course.duration}
                 </span>
               )}
-              {cfg.showRating && (
-                <span className="inline-flex items-center gap-1 tabular-nums">
-                  <Star className="w-3.5 h-3.5 text-amber-400 fill-current" />
-                  {(course.rating ?? 4.8).toFixed(1)}
-                </span>
+              {cfg.showRating && isCourseRatingVisible(course) && typeof course.rating === 'number' && (
+                <StarRating
+                  value={course.rating}
+                  sizeClass="w-3.5 h-3.5"
+                  valueClassName="text-white font-semibold"
+                  emptyClassName="text-white/35"
+                  filledClassName="text-amber-400 fill-amber-400"
+                />
               )}
             </div>
           </div>
@@ -394,30 +418,63 @@ export function CourseQuickViewModal({
             ))
           )}
 
-          {(cfg.showFullPageLink || (cfg.showSyllabusPdfLink && course.brochureUrl)) && (
+          {reviews.length > 0 && (
+            <section className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-bold text-[#0B1F3A] dark:text-white flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-amber-500 fill-current" />
+                  Student Reviews ({reviews.length})
+                </h4>
+                <span className="text-xs font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                  {(
+                    reviews.reduce((s, r) => s + (Number(r.rating) || 5), 0) / reviews.length
+                  ).toFixed(1)}{' '}
+                  / 5
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {reviews.slice(0, 3).map((rev) => (
+                  <div
+                    key={rev.reviewId}
+                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white inline-flex items-center gap-1">
+                        {rev.studentName}
+                        {rev.verified && (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        )}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold tabular-nums">
+                        {rev.rating}
+                        <Star className="w-3 h-3 fill-current" />
+                      </span>
+                    </div>
+                    {rev.title && (
+                      <p className="font-semibold text-slate-800 dark:text-slate-100">
+                        {rev.title}
+                      </p>
+                    )}
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+                      {rev.comment}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {cfg.showFullPageLink && (
             <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold">
-              {cfg.showFullPageLink && (
-                <Link
-                  to={`/courses/${course.slug}`}
-                  onClick={onClose}
-                  className="inline-flex items-center gap-1.5 hover:underline"
-                  style={{ color: cfg.accentColor }}
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  {cfg.fullPageLinkLabel}
-                </Link>
-              )}
-              {cfg.showSyllabusPdfLink && sanitizeSafeDocHref(course.brochureUrl) && (
-                <a
-                  href={sanitizeSafeDocHref(course.brochureUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:underline"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download Syllabus PDF
-                </a>
-              )}
+              <Link
+                to={`/courses/${course.slug}`}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 hover:underline"
+                style={{ color: cfg.accentColor }}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                {cfg.fullPageLinkLabel}
+              </Link>
             </div>
           )}
         </div>

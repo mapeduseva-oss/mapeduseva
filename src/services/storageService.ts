@@ -1,5 +1,5 @@
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { storage } from './firebase';
+import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { auth, storage } from './firebase';
 
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
 const MAX_CMS_IMAGE_RAW_BYTES = 20 * 1024 * 1024; // 20 MB before client optimization
@@ -269,5 +269,164 @@ export async function uploadDocumentOrMediaWithFallback(
     throw new Error(
       'Firebase Storage bucket is unavailable for large files over 280 KB. Please host this file externally (Google Drive / cloud storage) and paste its direct HTTPS URL.'
     );
+  }
+}
+
+export async function deleteFileFromStorageByPath(storagePath?: string | null): Promise<void> {
+  if (!storagePath || !storagePath.trim()) return;
+  try {
+    const fileRef = ref(storage, storagePath.trim());
+    await deleteObject(fileRef);
+  } catch (err) {
+    console.warn('Non-fatal Storage cleanup error:', err);
+  }
+}
+
+export interface PdfUploadResult {
+  url: string;
+  storageMode: 'server' | 'storage' | 'inline';
+  storagePath?: string;
+  fileName: string;
+  fileSizeBytes: number;
+  uploadedAt: string;
+  accessMode: 'view_only' | 'view_download';
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export function extractServerPdfId(url?: string | null): string | null {
+  if (!url) return null;
+  const match = /\/api\/pdfs\/(pdf_[a-z0-9]{8,32})(?:\?|$|#)/i.exec(url.trim());
+  return match ? match[1] : null;
+}
+
+export async function uploadPdfWithAccessControl(
+  folderPath: string,
+  file: File,
+  accessMode: 'view_only' | 'view_download',
+  onProgress?: (percent: number) => void
+): Promise<PdfUploadResult> {
+  const isPdf =
+    file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  const nowIso = new Date().toISOString();
+
+  if (isPdf && file.size <= 25 * 1024 * 1024) {
+    try {
+      const user = auth.currentUser;
+      if (user) {
+        const idToken = await user.getIdToken();
+        if (onProgress) onProgress(15);
+        const buf = await file.arrayBuffer();
+        const base64Data = arrayBufferToBase64(buf);
+        if (onProgress) onProgress(45);
+        const res = await fetch('/api/pdfs/upload', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            fileName: file.name,
+            mimeType: 'application/pdf',
+            base64Data,
+            accessMode,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            url: string;
+            fileName: string;
+            fileSizeBytes: number;
+            uploadedAt: string;
+            accessMode: 'view_only' | 'view_download';
+          };
+          if (onProgress) onProgress(100);
+          return {
+            url: data.url,
+            storageMode: 'server',
+            fileName: data.fileName || file.name,
+            fileSizeBytes: data.fileSizeBytes || file.size,
+            uploadedAt: data.uploadedAt || nowIso,
+            accessMode: data.accessMode || accessMode,
+          };
+        }
+        const errBody = await res.json().catch(() => ({}));
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          throw new Error(
+            (errBody as { error?: string }).error || 'PDF upload rejected by server security checks.'
+          );
+        }
+      }
+    } catch (serverErr) {
+      if (
+        serverErr instanceof Error &&
+        (serverErr.message.includes('signature') ||
+          serverErr.message.includes('Administrator') ||
+          serverErr.message.includes('Only PDF') ||
+          serverErr.message.includes('between 8 bytes'))
+      ) {
+        throw serverErr;
+      }
+      console.warn('Backend PDF upload unavailable; falling back to Storage/inline:', serverErr);
+    }
+  }
+
+  // Fallback for non-PDF documents or static environments without backend
+  const fallback = await uploadDocumentOrMediaWithFallback(folderPath, file, onProgress);
+  return {
+    url: fallback.url,
+    storageMode: fallback.storageMode,
+    fileName: file.name,
+    fileSizeBytes: file.size,
+    uploadedAt: nowIso,
+    accessMode,
+  };
+}
+
+export async function updateServerPdfAccessMode(
+  url: string,
+  accessMode: 'view_only' | 'view_download'
+): Promise<boolean> {
+  const id = extractServerPdfId(url);
+  if (!id) return false;
+  const user = auth.currentUser;
+  if (!user) return false;
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetch(`/api/pdfs/${encodeURIComponent(id)}/access`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ accessMode }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteServerPdfByUrl(url?: string | null): Promise<void> {
+  const id = extractServerPdfId(url);
+  if (!id) return;
+  const user = auth.currentUser;
+  if (!user) return;
+  try {
+    const idToken = await user.getIdToken();
+    await fetch(`/api/pdfs/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+  } catch {
+    // Non-fatal cleanup
   }
 }

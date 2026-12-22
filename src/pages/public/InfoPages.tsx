@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Award, Building2, CheckCircle2, ChevronDown, Clock, Download, Mail, MapPin, Phone, ShieldCheck, XCircle } from 'lucide-react';
+import { Award, Building2, CheckCircle2, ChevronDown, Clock, Mail, MapPin, Phone, ShieldCheck, XCircle } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { BrandLockup } from '../../components/BrandLockup';
 import { SeoHead } from '../../components/SeoHead';
@@ -8,7 +8,7 @@ import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEFAULT_WEBSITE_SETTINGS } from '../../data/demoSeedData';
 import { getCertificateById } from '../../services/firestoreService';
-import { sanitizeSafeDocHref, sanitizeSafeNavigationTarget } from '../../utils/safeUrl';
+import { sanitizeSafeNavigationTarget } from '../../utils/safeUrl';
 import type { Certificate } from '../../types/academy';
 
 export function FaqPage() {
@@ -327,17 +327,6 @@ export function LegalPolicyPage({
             <p className="text-xs text-slate-400">
               Last Updated: <span className="text-slate-200 font-medium">{updatedLabel}</span>
             </p>
-            {type === 'agreements' && sanitizeSafeDocHref(settings.courseAgreementUrl) && (
-              <a
-                href={sanitizeSafeDocHref(settings.courseAgreementUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-[#0B1F3A] hover:bg-amber-300 transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Download Official Agreement Copy PDF
-              </a>
-            )}
           </div>
         </div>
 

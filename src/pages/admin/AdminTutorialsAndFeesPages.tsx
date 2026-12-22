@@ -24,12 +24,8 @@ import { getVideoEmbedInfo, normalizeVideoInputUrl } from '../../utils/videoUrl'
 import { sanitizeSafeExternalHttpUrl, sanitizeSafeMediaSrc } from '../../utils/safeUrl';
 import { formatCompactNumber } from '../../utils/numberFormat';
 import { TutorialPageEditor } from '../../components/admin/TutorialPageEditor';
-import { DocumentSectionsEditor } from '../../components/admin/DocumentSectionsEditor';
 import { TutorialsLayoutEditor } from '../../components/admin/TutorialsLayoutEditor';
-import {
-  resolveDocumentSections,
-  resolveTutorialsPageLayout,
-} from '../../utils/documentSectionsDefaults';
+import { resolveTutorialsPageLayout } from '../../utils/documentSectionsDefaults';
 import {
   DEFAULT_TUTORIAL_HERO_CONFIG,
   DEFAULT_TUTORIAL_PRICE_CARD_CONFIG,
@@ -41,7 +37,6 @@ import {
   resolveShareConfig,
 } from '../../utils/tutorialDefaults';
 import type {
-  DocumentSectionConfig,
   PartnerSchoolItem,
   SchoolFeePayment,
   TutorialCustomSegment,
@@ -74,9 +69,6 @@ export function AdminTutorialsPage() {
   const [isNew, setIsNew] = useState(false);
   const [tutorialsPageLayout, setTutorialsPageLayout] = useState(() =>
     resolveTutorialsPageLayout(settings.tutorialsPageLayout, settings)
-  );
-  const [tutorialDocSections, setTutorialDocSections] = useState<DocumentSectionConfig[]>(() =>
-    resolveDocumentSections(settings.tutorialDocumentSections, [])
   );
   const [savingDocs, setSavingDocs] = useState(false);
   const [docsFeedback, setDocsFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -137,8 +129,7 @@ export function AdminTutorialsPage() {
 
   useEffect(() => {
     setTutorialsPageLayout(resolveTutorialsPageLayout(settings.tutorialsPageLayout, settings));
-    setTutorialDocSections(resolveDocumentSections(settings.tutorialDocumentSections, []));
-  }, [settings.tutorialsPageLayout, settings.tutorialDocumentSections, settings.siteName]);
+  }, [settings.tutorialsPageLayout, settings.siteName]);
 
   const handleSaveTutorialPage = async () => {
     setSavingDocs(true);
@@ -146,12 +137,11 @@ export function AdminTutorialsPage() {
     try {
       await saveWebsiteSettings({
         tutorialsPageLayout: resolveTutorialsPageLayout(tutorialsPageLayout, settings),
-        tutorialDocumentSections: resolveDocumentSections(tutorialDocSections, []),
       });
       await refreshSettings();
       setDocsFeedback({
         type: 'success',
-        text: 'Tutorials page design, hero, newsletter, and PDF/document sections saved live!',
+        text: 'Tutorials page design, hero, and newsletter settings saved live!',
       });
     } catch (err) {
       setDocsFeedback({
@@ -960,16 +950,12 @@ export function AdminTutorialsPage() {
             siteName={settings.siteName}
           />
 
-          <div className="pt-6 border-t border-slate-200 dark:border-slate-800">
-            <DocumentSectionsEditor
-              title="Downloadable PDF & Document Sections (Tutorials Page)"
-              description="Create custom sections on the public Tutorials page and upload any PDF, study sheet, or document users can open or download."
-              storageFolder="cms/tutorial-docs"
-              sections={tutorialDocSections}
-              onChange={setTutorialDocSections}
-              defaultNewSectionHeading="Tutorial Resources & PDFs"
-              defaultNewSectionSubtitle="Download reference sheets, handouts, and practice guides."
-            />
+          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
+            PDF sections and downloadable sheets are now managed centrally under{' '}
+            <strong className="text-slate-900 dark:text-white">
+              Admin &rarr; Categories &rarr; PDF Sections
+            </strong>
+            . Existing tutorial PDF records are preserved safely in Firestore.
           </div>
 
           {docsFeedback && (

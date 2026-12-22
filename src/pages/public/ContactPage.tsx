@@ -9,7 +9,6 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { AcademyCampusMap } from '../../components/AcademyCampusMap';
-import { DocumentSectionsView } from '../../components/DocumentSectionsView';
 import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { SeoHead } from '../../components/SeoHead';
 import { SocialLinksRow, getActiveSocialPlatforms } from '../../components/SocialLinksRow';
@@ -438,15 +437,6 @@ export function ContactPage() {
           )}
         </div>
       </div>
-
-      {/* Dynamic Downloadable PDF / Document Sections (matching reference "Agreements") */}
-      {(settings.contactDocumentSections || []).length > 0 && (
-        <div className="bg-white dark:bg-slate-950 py-14 sm:py-16 border-t border-slate-100 dark:border-slate-900">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <DocumentSectionsView sections={settings.contactDocumentSections} />
-          </div>
-        </div>
-      )}
 
       {/* Optional Newsletter Subscription Band matching reference */}
       {layout.showNewsletter && (

@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Clock,
   Eye,
-  FileText,
   Globe,
   HelpCircle,
   Image as ImageIcon,
@@ -19,6 +18,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Star,
   Tag,
   Trash2,
   Upload,
@@ -33,12 +33,14 @@ import { calculateOrderGst, formatINR } from '../../services/paymentService';
 import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
 import { ALLOWED_DESIGN_FONTS } from '../DesignStyleInjector';
 import { CourseBulletGlyph, PopupSectionRenderer } from '../CourseQuickViewModal';
+import { StarRating, normalizeCourseRatingValue } from '../StarRating';
 import {
   COURSE_WEIGHT_OPTIONS,
   resolveCourseQuickViewConfig,
   resolveEffectivePopupSections,
 } from '../../utils/coursePopupDefaults';
 import { CoursePopupSectionsEditor } from './CoursePopupSectionsEditor';
+import { CourseReviewsManager } from './CourseReviewsManager';
 import { CourseSectionStyleDecorator } from './CourseSectionStyleDecorator';
 import type {
   Category,
@@ -64,7 +66,7 @@ export interface CourseFormStudioProps {
   onSaved: () => Promise<void>;
 }
 
-type StudioStep = 'basics' | 'pricing' | 'curriculum' | 'popup' | 'seo';
+type StudioStep = 'basics' | 'pricing' | 'curriculum' | 'popup' | 'seo' | 'reviews';
 
 const STEPS: { id: StudioStep; num: string; label: string }[] = [
   { id: 'basics', num: '01', label: 'Basics & Media' },
@@ -72,6 +74,7 @@ const STEPS: { id: StudioStep; num: string; label: string }[] = [
   { id: 'curriculum', num: '03', label: 'Outcomes, FAQs & Modules' },
   { id: 'popup', num: '04', label: 'Popup Details' },
   { id: 'seo', num: '05', label: 'Perks, SEO & Publish' },
+  { id: 'reviews', num: '06', label: 'Course Reviews' },
 ];
 
 const DELIVERY_MODES: NonNullable<Course['deliveryMode']>[] = [
@@ -139,9 +142,6 @@ export function CourseFormStudio({
   const [thumbnail, setThumbnail] = useState(seed?.thumbnail || '');
   const [banner, setBanner] = useState(seed?.banner || '');
   const [promoVideoUrl, setPromoVideoUrl] = useState(seed?.promoVideoUrl || '');
-  const [brochureUrl, setBrochureUrl] = useState(seed?.brochureUrl || '');
-  const [agreementTitle, setAgreementTitle] = useState(seed?.agreementTitle || '');
-  const [agreementUrl, setAgreementUrl] = useState(seed?.agreementUrl || '');
   const [uploadingField, setUploadingField] = useState<string | null>(null);
 
   // Step 2: Pricing & Schedule
@@ -201,6 +201,11 @@ export function CourseFormStudio({
   const [published, setPublished] = useState(seed?.published ?? true);
   const [featured, setFeatured] = useState(seed?.featured ?? false);
   const [certificateEnabled, setCertificateEnabled] = useState(seed?.certificateEnabled ?? true);
+  const initialRating = normalizeCourseRatingValue(seed?.rating);
+  const [courseRating, setCourseRating] = useState<number | null>(initialRating);
+  const [ratingEnabled, setRatingEnabled] = useState<boolean>(
+    seed?.ratingEnabled !== undefined ? Boolean(seed.ratingEnabled) : initialRating !== null
+  );
   const [courseStyle, setCourseStyle] = useState<CourseStyleConfig>(() => seed?.courseStyle || {});
   const [previewTab, setPreviewTab] = useState<'card' | 'popup' | 'page'>('card');
 
@@ -449,9 +454,10 @@ export function CourseFormStudio({
         thumbnail: thumbnail.trim().slice(0, 400000),
         banner: banner.trim().slice(0, 400000),
         promoVideoUrl: promoVideoUrl.trim().slice(0, 400000),
-        brochureUrl: brochureUrl.trim().slice(0, 400000),
-        agreementTitle: agreementTitle.trim().slice(0, 180),
-        agreementUrl: agreementUrl.trim().slice(0, 400000),
+        // Preserve existing PDF fields in Firestore without deleting legacy records
+        ...(seed?.brochureUrl ? { brochureUrl: seed.brochureUrl } : {}),
+        ...(seed?.agreementTitle ? { agreementTitle: seed.agreementTitle } : {}),
+        ...(seed?.agreementUrl ? { agreementUrl: seed.agreementUrl } : {}),
         categoryId,
         categoryName: activeCategory?.name || '',
         instructorId,
@@ -486,7 +492,8 @@ export function CourseFormStudio({
         published,
         certificateEnabled,
         enrollmentCount: editing?.enrollmentCount ?? 0,
-        rating: editing?.rating ?? 5,
+        rating: normalizeCourseRatingValue(courseRating),
+        ratingEnabled: normalizeCourseRatingValue(courseRating) !== null && ratingEnabled,
         reviewCount: editing?.reviewCount ?? 0,
         seoTitle: seoTitle.trim().slice(0, 180),
         seoDescription: seoDescription.trim().slice(0, 400),
@@ -960,88 +967,14 @@ export function CourseFormStudio({
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
                   </div>
-
-                  <div>
-                    <label className="block font-semibold mb-1 inline-flex items-center gap-1">
-                      <FileText className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                      Downloadable Syllabus / Brochure PDF
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        maxLength={400000}
-                        value={brochureUrl}
-                        onChange={(e) => setBrochureUrl(e.target.value)}
-                        placeholder="https://.../syllabus.pdf or upload PDF"
-                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      />
-                      <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer flex items-center gap-1.5 hover:border-[#1D4ED8]">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{uploadingField === 'brochure' ? '...' : 'PDF'}</span>
-                        <input
-                          type="file"
-                          accept=".pdf,application/pdf"
-                          className="hidden"
-                          onChange={(e) =>
-                            handleFileUpload(e, 'courses/brochures', 'brochure', setBrochureUrl)
-                          }
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold mb-1 inline-flex items-center gap-1">
-                      <FileText className="w-3.5 h-3.5 text-amber-600" />
-                      Course Agreement Title (optional override)
-                    </label>
-                    <input
-                      maxLength={180}
-                      value={agreementTitle}
-                      onChange={(e) => setAgreementTitle(e.target.value)}
-                      placeholder="Uses Global All-Courses Agreement if blank"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="font-semibold inline-flex items-center gap-1">
-                        <FileText className="w-3.5 h-3.5 text-amber-600" />
-                        Course Agreement Copy PDF (optional override)
-                      </label>
-                      {agreementUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setAgreementUrl('')}
-                          className="text-[10px] text-red-600 hover:underline cursor-pointer"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        maxLength={400000}
-                        value={agreementUrl}
-                        onChange={(e) => setAgreementUrl(e.target.value)}
-                        placeholder="https://.../course-agreement.pdf or upload"
-                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      />
-                      <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer flex items-center gap-1.5 hover:border-[#1D4ED8]">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{uploadingField === 'agreement' ? '...' : 'PDF'}</span>
-                        <input
-                          type="file"
-                          accept=".pdf,application/pdf,.doc,.docx"
-                          className="hidden"
-                          onChange={(e) =>
-                            handleFileUpload(e, 'courses/agreements', 'agreement', setAgreementUrl)
-                          }
-                        />
-                      </label>
-                    </div>
-                  </div>
                 </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  PDF brochures, syllabi, and agreements are now managed centrally under{' '}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    Admin &rarr; Categories &rarr; PDF Sections
+                  </strong>
+                  . Existing PDF records attached to this course are preserved safely in Firestore.
+                </p>
               </div>
 
               {/* Description Style Decorator + Inline Preview */}
@@ -2165,6 +2098,133 @@ export function CourseFormStudio({
                 </div>
               </div>
 
+              {/* Admin-Controlled Course Rating */}
+              <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/15 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
+                      <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                      Admin-Controlled Course Rating
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Set the exact star rating (1.0 – 5.0) displayed on cards, popups, and the course page. Student reviews never auto-calculate or overwrite this value.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2 font-semibold cursor-pointer px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={ratingEnabled}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setRatingEnabled(checked);
+                        if (checked && courseRating === null) {
+                          setCourseRating(4.5);
+                        }
+                      }}
+                      className="rounded accent-amber-500"
+                    />
+                    <span className="text-xs">
+                      {ratingEnabled && courseRating !== null ? 'Visible to Users' : 'Hidden'}
+                    </span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                  <div className="md:col-span-5 space-y-2">
+                    <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                      Rating Value (1.0 to 5.0)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={5}
+                        step={0.1}
+                        value={courseRating ?? ''}
+                        placeholder="Not set"
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (!raw) {
+                            setCourseRating(null);
+                            return;
+                          }
+                          const num = Number(raw);
+                          if (Number.isFinite(num)) {
+                            setCourseRating(Math.min(5, Math.max(1, Math.round(num * 10) / 10)));
+                          }
+                        }}
+                        className="w-24 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold tabular-nums"
+                      />
+                      <input
+                        type="range"
+                        min={1}
+                        max={5}
+                        step={0.1}
+                        value={courseRating ?? 4.5}
+                        onChange={(e) => {
+                          setCourseRating(Number(e.target.value));
+                          if (!ratingEnabled) setRatingEnabled(true);
+                        }}
+                        className="flex-1 accent-amber-500"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[3.5, 4.0, 4.5, 4.8, 5.0].map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => {
+                            setCourseRating(val);
+                            setRatingEnabled(true);
+                          }}
+                          className={`px-2 py-1 rounded border text-[11px] font-semibold tabular-nums cursor-pointer ${
+                            courseRating === val
+                              ? 'bg-amber-500 text-white border-amber-500'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-amber-400'
+                          }`}
+                        >
+                          {val.toFixed(1)}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCourseRating(null);
+                          setRatingEnabled(false);
+                        }}
+                        className="px-2 py-1 rounded border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 text-[11px] font-semibold hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                      >
+                        Remove Rating
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-7 p-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Live Star Preview
+                      </p>
+                      {courseRating !== null && ratingEnabled ? (
+                        <StarRating value={courseRating} sizeClass="w-5 h-5" className="mt-1" />
+                      ) : (
+                        <p className="text-xs font-medium text-slate-500 mt-1">
+                          Rating is hidden from public course cards and detail pages.
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                        courseRating !== null && ratingEnabled
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                      }`}
+                    >
+                      {courseRating !== null && ratingEnabled ? 'Public' : 'Hidden'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {/* Publish Switches */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
@@ -2218,6 +2278,27 @@ export function CourseFormStudio({
                   </div>
                 </label>
               </div>
+            </div>
+          )}
+
+          {step === 'reviews' && (
+            <div className="space-y-4">
+              {editing ? (
+                <CourseReviewsManager
+                  courseId={editing.courseId}
+                  courseTitle={title || editing.title}
+                  compact
+                />
+              ) : (
+                <div className="p-8 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-center space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                  <p className="font-bold text-slate-900 dark:text-white text-sm">
+                    Save this course first to add reviews
+                  </p>
+                  <p>
+                    Once this course is created, open it in Edit mode (or go to Admin &rarr; Reviews) to add, edit, hide, or delete student reviews for it.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -2438,7 +2519,8 @@ export function CourseFormStudio({
               featured,
               published,
               certificateEnabled,
-              rating: editing?.rating ?? 4.9,
+              rating: normalizeCourseRatingValue(courseRating),
+              ratingEnabled: normalizeCourseRatingValue(courseRating) !== null && ratingEnabled,
               createdAt: null,
               updatedAt: null,
             };
@@ -2650,11 +2732,18 @@ export function CourseFormStudio({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Promo Video / Brochure</span>
+                <span>Admin Rating</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                  {courseRating !== null && ratingEnabled
+                    ? `${courseRating.toFixed(1)} ★ (Visible)`
+                    : 'Hidden'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Promo Video</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1">
                   <Globe className="w-3 h-3 text-[#1D4ED8]" />
-                  {promoVideoUrl.trim() ? 'Video' : 'No Video'} ·{' '}
-                  {brochureUrl.trim() ? 'PDF' : 'No PDF'}
+                  {promoVideoUrl.trim() ? 'Video Added' : 'No Video'}
                 </span>
               </div>
             </div>

@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Edit2, Eye, EyeOff, Plus, Search, Star, Trash2 } from 'lucide-react';
+import { Copy, Edit2, Eye, EyeOff, Plus, Save, Search, Star, Trash2 } from 'lucide-react';
 import { AdminShell } from '../../components/AdminShell';
 import { CourseQuickViewModal } from '../../components/CourseQuickViewModal';
-import { AllCoursesDocsManager } from '../../components/admin/AllCoursesDocsManager';
+import { StarRating, isCourseRatingVisible, normalizeCourseRatingValue } from '../../components/StarRating';
 import { CourseFormStudio } from '../../components/admin/CourseFormStudio';
+import { DocumentSectionsEditor } from '../../components/admin/DocumentSectionsEditor';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSettings } from '../../contexts/SettingsContext';
 import {
   deleteCategory,
   deleteChapter,
@@ -17,7 +19,9 @@ import {
   getCourseLessons,
   getProtectedLessonContent,
   makeId,
+  saveWebsiteSettings,
   slugify,
+  updateCourseAdminRating,
   upsertCategory,
   upsertChapter,
   upsertCourse,
@@ -28,7 +32,12 @@ import { uploadDocumentOrMediaWithFallback } from '../../services/storageService
 import { formatINR } from '../../services/paymentService';
 import { formatCompactNumber } from '../../utils/numberFormat';
 import { formatCourseDate, getEffectiveEnrollmentCloseDate } from '../../utils/courseDates';
-import type { Category, Chapter, Course, Instructor, Lesson } from '../../types/academy';
+import {
+  getEffectiveCategoriesDocumentSections,
+  getLegacyDocumentSectionsFromSettings,
+  resolveDocumentSections,
+} from '../../utils/documentSectionsDefaults';
+import type { Category, Chapter, Course, DocumentSectionConfig, Instructor, Lesson } from '../../types/academy';
 
 export function AdminCoursesPage() {
   const { firebaseUser } = useAuth();
@@ -42,6 +51,11 @@ export function AdminCoursesPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'featured'>('all');
+  const [ratingEditId, setRatingEditId] = useState<string | null>(null);
+  const [ratingDraftVal, setRatingDraftVal] = useState<string>('');
+  const [ratingDraftEnabled, setRatingDraftEnabled] = useState<boolean>(true);
+  const [ratingSavingId, setRatingSavingId] = useState<string | null>(null);
+  const [ratingFeedback, setRatingFeedback] = useState<string | null>(null);
 
   const loadAll = async () => {
     const [crs, cats, insts] = await Promise.all([
@@ -111,6 +125,45 @@ export function AdminCoursesPage() {
       });
     }
     await loadAll();
+  };
+
+  const openRatingEditor = (c: Course) => {
+    const val = normalizeCourseRatingValue(c.rating);
+    setRatingEditId(c.courseId);
+    setRatingDraftVal(val !== null ? String(val) : '4.5');
+    setRatingDraftEnabled(isCourseRatingVisible(c) || val === null);
+    setRatingFeedback(null);
+  };
+
+  const handleSaveInlineRating = async (c: Course) => {
+    const parsed = ratingDraftVal.trim() === '' ? null : normalizeCourseRatingValue(ratingDraftVal);
+    setRatingSavingId(c.courseId);
+    setRatingFeedback(null);
+    try {
+      await updateCourseAdminRating(c.courseId, parsed, parsed !== null && ratingDraftEnabled);
+      setRatingEditId(null);
+      setRatingFeedback(`Updated rating for "${c.title}".`);
+      await loadAll();
+    } catch (err) {
+      setRatingFeedback(err instanceof Error ? err.message : 'Unable to update course rating.');
+    } finally {
+      setRatingSavingId(null);
+    }
+  };
+
+  const handleClearInlineRating = async (c: Course) => {
+    setRatingSavingId(c.courseId);
+    setRatingFeedback(null);
+    try {
+      await updateCourseAdminRating(c.courseId, null, false);
+      setRatingEditId(null);
+      setRatingFeedback(`Removed rating from "${c.title}".`);
+      await loadAll();
+    } catch (err) {
+      setRatingFeedback(err instanceof Error ? err.message : 'Unable to remove rating.');
+    } finally {
+      setRatingSavingId(null);
+    }
   };
 
   const filteredCourses = useMemo(() => {
@@ -189,7 +242,16 @@ export function AdminCoursesPage() {
           />
         )}
 
-        <AllCoursesDocsManager />
+        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
+          Course PDFs, brochures, and agreements are managed centrally under{' '}
+          <strong className="text-slate-900 dark:text-white">Admin &rarr; Categories &rarr; PDF Sections</strong>.
+        </div>
+
+        {ratingFeedback && (
+          <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            {ratingFeedback}
+          </div>
+        )}
 
         {/* Filter & Search Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
@@ -232,6 +294,7 @@ export function AdminCoursesPage() {
                   <th className="py-3 px-4 font-semibold">Category &amp; Format</th>
                   <th className="py-3 px-4 font-semibold">Instructor</th>
                   <th className="py-3 px-4 font-semibold">Price</th>
+                  <th className="py-3 px-4 font-semibold">Admin Rating</th>
                   <th className="py-3 px-4 font-semibold">Status</th>
                   <th className="py-3 px-4 font-semibold text-right">Actions</th>
                 </tr>
@@ -239,7 +302,7 @@ export function AdminCoursesPage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredCourses.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-slate-500">
+                    <td colSpan={7} className="py-10 text-center text-slate-500">
                       No courses match your current search or filter.
                     </td>
                   </tr>
@@ -282,6 +345,82 @@ export function AdminCoursesPage() {
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        {ratingEditId === c.courseId ? (
+                          <div className="space-y-1.5 min-w-[165px]">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min={1}
+                                max={5}
+                                step={0.1}
+                                value={ratingDraftVal}
+                                onChange={(e) => setRatingDraftVal(e.target.value)}
+                                className="w-16 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold tabular-nums"
+                              />
+                              <label className="inline-flex items-center gap-1 text-[10px] font-semibold cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={ratingDraftEnabled}
+                                  onChange={(e) => setRatingDraftEnabled(e.target.checked)}
+                                />
+                                Show
+                              </label>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={ratingSavingId === c.courseId}
+                                onClick={() => handleSaveInlineRating(c)}
+                                className="px-2 py-0.5 rounded bg-[#0B1F3A] text-white text-[10px] font-semibold cursor-pointer"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                disabled={ratingSavingId === c.courseId}
+                                onClick={() => handleClearInlineRating(c)}
+                                className="px-2 py-0.5 rounded border border-red-200 text-red-600 text-[10px] font-semibold cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRatingEditId(null)}
+                                className="px-1.5 py-0.5 rounded border border-slate-300 text-[10px] cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openRatingEditor(c)}
+                            title="Click to edit or toggle course rating"
+                            className="text-left group cursor-pointer"
+                          >
+                            {normalizeCourseRatingValue(c.rating) !== null ? (
+                              <div className="space-y-0.5">
+                                <StarRating value={normalizeCourseRatingValue(c.rating)!} sizeClass="w-3.5 h-3.5" />
+                                <span
+                                  className={`text-[10px] font-semibold ${
+                                    isCourseRatingVisible(c)
+                                      ? 'text-emerald-700 dark:text-emerald-400'
+                                      : 'text-slate-400'
+                                  }`}
+                                >
+                                  {isCourseRatingVisible(c) ? 'Visible' : 'Hidden'} · Edit
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-slate-400 group-hover:text-[#1D4ED8]">
+                                + Set Rating
+                              </span>
+                            )}
+                          </button>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
@@ -373,12 +512,28 @@ export function AdminCoursesPage() {
 }
 
 export function AdminCategoriesPage() {
+  const { settings, refreshSettings } = useSettings();
   const [categories, setCategories] = useState<Category[]>([]);
   const [editing, setEditing] = useState<Category | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [sortOrder, setSortOrder] = useState(1);
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
+
+  const [pdfSections, setPdfSections] = useState<DocumentSectionConfig[]>(() =>
+    getEffectiveCategoriesDocumentSections(settings)
+  );
+  const [savingPdfs, setSavingPdfs] = useState(false);
+  const [pdfMessage, setPdfMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    setPdfSections(getEffectiveCategoriesDocumentSections(settings));
+  }, [settings]);
+
+  const legacySections = useMemo(
+    () => getLegacyDocumentSectionsFromSettings(settings),
+    [settings]
+  );
 
   const load = async () => setCategories(await getAllCategories());
   useEffect(() => {
@@ -406,9 +561,40 @@ export function AdminCategoriesPage() {
     await load();
   };
 
+  const handleSavePdfSections = async () => {
+    setSavingPdfs(true);
+    setPdfMessage(null);
+    try {
+      const cleaned = resolveDocumentSections(pdfSections, []);
+      await saveWebsiteSettings({ categoriesDocumentSections: cleaned });
+      await refreshSettings();
+      setPdfMessage({
+        type: 'success',
+        text: 'Categories page PDF sections saved and published successfully.',
+      });
+    } catch (err) {
+      setPdfMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to save PDF sections.',
+      });
+    } finally {
+      setSavingPdfs(false);
+    }
+  };
+
+  const handleImportLegacy = () => {
+    if (legacySections.length === 0) return;
+    setPdfSections(legacySections);
+    setPdfMessage({
+      type: 'success',
+      text: `Imported ${legacySections.length} legacy PDF section(s). Click Save PDF Sections to publish.`,
+    });
+  };
+
   return (
-    <AdminShell title="Manage Categories">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <AdminShell title="Manage Categories & PDF Library">
+      <div className="space-y-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <form
           onSubmit={handleSave}
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 h-fit text-xs"
@@ -528,6 +714,58 @@ export function AdminCategoriesPage() {
             </tbody>
           </table>
         </div>
+        </div>
+
+        {/* Dynamic PDF Sections Manager for Categories Page */}
+        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+          {pdfMessage && (
+            <div
+              className={`p-3 rounded-lg text-xs font-semibold border ${
+                pdfMessage.type === 'success'
+                  ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                  : 'border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300'
+              }`}
+            >
+              {pdfMessage.text}
+            </div>
+          )}
+
+          <DocumentSectionsEditor
+            title="Categories Page PDF Sections"
+            description="Create unlimited custom PDF sections (e.g. Study Materials, Agreements, Syllabi) displayed exclusively on the Categories page with per-PDF View Only or View & Download permissions."
+            storageFolder="public/categories-pdfs"
+            sections={pdfSections}
+            onChange={setPdfSections}
+            defaultNewSectionHeading="Study Materials & Agreements"
+            defaultNewSectionSubtitle="Browse official academy PDFs, brochures, and agreements."
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2">
+              {legacySections.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleImportLegacy}
+                  className="px-3.5 py-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  Import Legacy PDFs ({legacySections.length} sections)
+                </button>
+              )}
+              <span className="text-[11px] text-slate-500">
+                Changes appear publicly on /categories after saving.
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={savingPdfs}
+              onClick={handleSavePdfSections}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#0B1F3A] text-white text-xs font-semibold hover:bg-[#1D4ED8] disabled:opacity-50 cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {savingPdfs ? 'Saving...' : 'Save PDF Sections'}
+            </button>
+          </div>
+        </section>
       </div>
     </AdminShell>
   );

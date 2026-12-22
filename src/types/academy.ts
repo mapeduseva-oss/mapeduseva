@@ -138,7 +138,8 @@ export interface Course {
   published: boolean;
   certificateEnabled: boolean;
   enrollmentCount?: number;
-  rating?: number;
+  rating?: number | null;
+  ratingEnabled?: boolean;
   reviewCount?: number;
   seoTitle?: string;
   seoDescription?: string;
@@ -644,7 +645,13 @@ export interface Review {
   courseId: string;
   rating: number;
   comment: string;
+  title?: string;
+  studentRole?: string;
+  verified?: boolean;
+  published?: boolean;
+  createdByAdmin?: boolean;
   createdAt: any;
+  updatedAt?: any;
 }
 
 export interface Cart {
@@ -1224,7 +1231,9 @@ export interface WebsiteSettings {
   contactDocumentSections?: DocumentSectionConfig[];
   tutorialsPageLayout?: TutorialsPageLayoutConfig;
   tutorialDocumentSections?: DocumentSectionConfig[];
+  categoriesDocumentSections?: DocumentSectionConfig[];
   headerBrandConfig?: HeaderBrandConfig;
+  headerNavConfig?: HeaderNavConfig;
   pageHeroConfig?: PageHeroManagerConfig;
   courseQuickViewConfig?: CourseQuickViewConfig;
   maintenanceMode: boolean;
@@ -1243,6 +1252,26 @@ export interface HeaderBrandConfig {
   subtitleFontSizePx?: number;
   gapPx?: number;
   applyToFooter?: boolean;
+}
+
+export type HeaderNavItemKey = 'courses' | 'tutorials' | 'categories' | 'about' | 'contact';
+
+export interface HeaderNavBreakpointSizes {
+  desktop?: number;
+  tablet?: number;
+  mobile?: number;
+}
+
+export interface HeaderNavConfig {
+  fontFamily?: string;
+  fontWeight?: '400' | '500' | '600' | '700' | '800' | '';
+  color?: string;
+  hoverColor?: string;
+  activeColor?: string;
+  letterSpacingPx?: number;
+  itemGapPx?: number;
+  commonFontSize?: HeaderNavBreakpointSizes;
+  itemFontSizes?: Partial<Record<HeaderNavItemKey, HeaderNavBreakpointSizes>>;
 }
 
 export type PageHeroKey =
@@ -1285,7 +1314,7 @@ export interface PageHeroStyleConfig {
   bgColor?: string;
   overlayColor?: string;
   overlayOpacity?: number;
-  imageFit?: 'cover' | 'contain' | 'fill';
+  imageFit?: 'auto' | 'cover' | 'contain' | 'fill';
   imagePosition?: 'center' | 'top' | 'bottom';
   boxMode?: 'full' | 'boxed';
   maxWidthPx?: number;
@@ -1445,6 +1474,11 @@ export interface DocumentCardItem {
   fileUrl: string;
   fileName?: string;
   fileType?: string;
+  fileSizeBytes?: number;
+  uploadedAt?: string;
+  storagePath?: string;
+  accessMode?: 'view_only' | 'view_download';
+  downloadable?: boolean;
   enabled?: boolean;
 }
 

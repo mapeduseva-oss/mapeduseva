@@ -98,7 +98,7 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     if (allowedOrigins.has(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     }
   }
@@ -120,6 +120,7 @@ app.use(express.json({ limit: '1mb' }));
 interface AuthenticatedRequest extends Request {
   firebaseUid?: string;
   firebaseEmail?: string;
+  firebaseIdToken?: string;
 }
 
 // Verify Firebase ID token via Firebase Admin SDK first (verifyIdToken requires no IAM), falling back to Identity Toolkit lookup
@@ -148,6 +149,7 @@ async function requireFirebaseAuth(
         if (decoded?.uid) {
           req.firebaseUid = decoded.uid;
           req.firebaseEmail = decoded.email;
+          req.firebaseIdToken = idToken;
           next();
           return;
         }
@@ -188,11 +190,70 @@ async function requireFirebaseAuth(
 
     req.firebaseUid = user.localId;
     req.firebaseEmail = user.email;
+    req.firebaseIdToken = idToken;
     next();
   } catch (err) {
     console.error('Auth verification error:', err);
     res.status(500).json({ error: 'Failed to verify user authentication.' });
   }
+}
+
+const BOOTSTRAPPED_ADMIN_EMAIL = 'mapeduseva@gmail.com';
+const ALLOWED_PDF_ADMIN_ROLES = new Set(['super_admin', 'admin', 'course_manager', 'cms_manager']);
+
+async function requireAdminAuth(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  await requireFirebaseAuth(req, res, async () => {
+    const email = (req.firebaseEmail || '').trim().toLowerCase();
+    if (email === BOOTSTRAPPED_ADMIN_EMAIL) {
+      next();
+      return;
+    }
+
+    const cfg = loadFirebaseAppletConfig();
+    const uid = req.firebaseUid;
+    const token = req.firebaseIdToken;
+    if (!cfg?.projectId || !uid || !token) {
+      res.status(403).json({ error: 'Administrator privileges required.' });
+      return;
+    }
+
+    const dbId = cfg.firestoreDatabaseId || '(default)';
+    const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(dbId)}/documents`;
+    try {
+      const [userDocRes, adminDocRes] = await Promise.all([
+        fetch(`${baseUrl}/users/${encodeURIComponent(uid)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${baseUrl}/admins/${encodeURIComponent(uid)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+
+      const checkRole = (docJson: { fields?: Record<string, { stringValue?: string }> } | null): boolean => {
+        if (!docJson?.fields) return false;
+        const role = String(docJson.fields.role?.stringValue || '').toLowerCase();
+        const status = String(docJson.fields.status?.stringValue || 'active').toLowerCase();
+        return ALLOWED_PDF_ADMIN_ROLES.has(role) && status !== 'suspended';
+      };
+
+      const userJson = userDocRes.ok ? ((await userDocRes.json()) as { fields?: Record<string, { stringValue?: string }> }) : null;
+      const adminJson = adminDocRes.ok ? ((await adminDocRes.json()) as { fields?: Record<string, { stringValue?: string }> }) : null;
+
+      if (checkRole(adminJson) || checkRole(userJson)) {
+        next();
+        return;
+      }
+
+      res.status(403).json({ error: 'Administrator privileges required to manage PDF documents.' });
+    } catch (err) {
+      console.error('Admin role verification error:', err);
+      res.status(403).json({ error: 'Unable to verify administrator privileges.' });
+    }
+  });
 }
 
 app.get('/api/health', (_req: Request, res: Response) => {
@@ -1052,13 +1113,251 @@ app.post('/api/payments/webhook', (req: Request, res: Response) => {
   res.json({ received: true });
 });
 
+// =========================================================================
+// Protected PDF Management & Access-Mode Enforcement (/api/pdfs/*)
+// =========================================================================
+const PDF_STORAGE_DIR = path.resolve(__dirname, 'data', 'protected_pdfs');
+const PDF_ID_RE = /^pdf_[a-z0-9]{8,32}$/;
+const MAX_PDF_BYTES = 25 * 1024 * 1024; // 25 MB
+
+interface StoredPdfMeta {
+  id: string;
+  fileName: string;
+  fileSizeBytes: number;
+  uploadedAt: string;
+  accessMode: 'view_only' | 'view_download';
+  uploadedBy: string;
+}
+
+function ensurePdfStorageDir(): void {
+  if (!fs.existsSync(PDF_STORAGE_DIR)) {
+    fs.mkdirSync(PDF_STORAGE_DIR, { recursive: true });
+  }
+}
+
+function sanitizePdfFilename(raw: unknown): string {
+  const base = path.basename(String(raw || 'document.pdf'))
+    .replace(/[\r\n"\\/:*?<>|]+/g, '_')
+    .replace(/[^a-zA-Z0-9._ -]/g, '_')
+    .replace(/\s+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 140);
+  if (!base) return 'document.pdf';
+  return base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
+}
+
+function resolvePdfPaths(id: string): { pdfPath: string; metaPath: string } | null {
+  if (!PDF_ID_RE.test(id)) return null;
+  const pdfPath = path.resolve(PDF_STORAGE_DIR, `${id}.pdf`);
+  const metaPath = path.resolve(PDF_STORAGE_DIR, `${id}.json`);
+  if (!pdfPath.startsWith(PDF_STORAGE_DIR + path.sep) || !metaPath.startsWith(PDF_STORAGE_DIR + path.sep)) {
+    return null;
+  }
+  return { pdfPath, metaPath };
+}
+
+app.post(
+  '/api/pdfs/upload',
+  express.json({ limit: '36mb' }),
+  requireAdminAuth,
+  (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { fileName, mimeType, base64Data, accessMode } = (req.body || {}) as {
+        fileName?: string;
+        mimeType?: string;
+        base64Data?: string;
+        accessMode?: string;
+      };
+
+      if (typeof base64Data !== 'string' || !base64Data.trim()) {
+        res.status(400).json({ error: 'PDF base64Data is required.' });
+        return;
+      }
+
+      const safeName = sanitizePdfFilename(fileName);
+      if (mimeType && mimeType !== 'application/pdf' && mimeType !== 'application/octet-stream') {
+        res.status(400).json({ error: 'Only PDF documents (application/pdf) are accepted.' });
+        return;
+      }
+
+      const stripped = base64Data.replace(/^data:application\/pdf[^,]*,/i, '').replace(/\s+/g, '');
+      const pdfBuf = Buffer.from(stripped, 'base64');
+
+      if (pdfBuf.length < 8 || pdfBuf.length > MAX_PDF_BYTES) {
+        res.status(400).json({ error: 'PDF file must be between 8 bytes and 25 MB.' });
+        return;
+      }
+
+      // Verify PDF file signature (%PDF-)
+      const magic = pdfBuf.subarray(0, 5).toString('ascii');
+      if (magic !== '%PDF-') {
+        res.status(400).json({ error: 'Invalid PDF file signature. Upload a genuine PDF document.' });
+        return;
+      }
+
+      ensurePdfStorageDir();
+      const id = `pdf_${crypto.randomBytes(8).toString('hex')}`;
+      const paths = resolvePdfPaths(id);
+      if (!paths) {
+        res.status(500).json({ error: 'Unable to allocate PDF storage path.' });
+        return;
+      }
+
+      const normalizedAccess: 'view_only' | 'view_download' =
+        accessMode === 'view_only' ? 'view_only' : 'view_download';
+      const meta: StoredPdfMeta = {
+        id,
+        fileName: safeName,
+        fileSizeBytes: pdfBuf.length,
+        uploadedAt: new Date().toISOString(),
+        accessMode: normalizedAccess,
+        uploadedBy: req.firebaseUid || req.firebaseEmail || 'admin',
+      };
+
+      fs.writeFileSync(paths.pdfPath, pdfBuf);
+      fs.writeFileSync(paths.metaPath, JSON.stringify(meta, null, 2), 'utf-8');
+
+      res.status(201).json({
+        id: meta.id,
+        url: `/api/pdfs/${meta.id}`,
+        fileName: meta.fileName,
+        fileSizeBytes: meta.fileSizeBytes,
+        uploadedAt: meta.uploadedAt,
+        accessMode: meta.accessMode,
+      });
+    } catch (err) {
+      console.error('PDF upload error:', err);
+      res.status(500).json({ error: 'Failed to store PDF document on server.' });
+    }
+  }
+);
+
+app.get('/api/pdfs/:id', (req: Request, res: Response) => {
+  const id = String(req.params.id || '');
+  const paths = resolvePdfPaths(id);
+  if (!paths || !fs.existsSync(paths.pdfPath) || !fs.existsSync(paths.metaPath)) {
+    res.status(404).json({ error: 'PDF document not found.' });
+    return;
+  }
+
+  let meta: StoredPdfMeta;
+  try {
+    meta = JSON.parse(fs.readFileSync(paths.metaPath, 'utf-8')) as StoredPdfMeta;
+  } catch {
+    res.status(500).json({ error: 'Unable to read PDF metadata.' });
+    return;
+  }
+
+  const wantsDownload = req.query.download === '1' || req.query.download === 'true';
+  const safeName = sanitizePdfFilename(meta.fileName);
+
+  if (wantsDownload && meta.accessMode === 'view_only') {
+    res.status(403).json({
+      error: 'Download is disabled for this View Only document.',
+      accessMode: 'view_only',
+    });
+    return;
+  }
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
+  if (wantsDownload) {
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+  } else {
+    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+    if (meta.accessMode === 'view_only') {
+      res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+      res.setHeader('X-Robots-Tag', 'noindex, noarchive');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+    }
+  }
+
+  const stream = fs.createReadStream(paths.pdfPath);
+  stream.on('error', () => {
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to stream PDF document.' });
+    }
+  });
+  stream.pipe(res);
+});
+
+app.patch('/api/pdfs/:id/access', requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  const id = String(req.params.id || '');
+  const paths = resolvePdfPaths(id);
+  if (!paths || !fs.existsSync(paths.metaPath)) {
+    res.status(404).json({ error: 'PDF document not found.' });
+    return;
+  }
+
+  const { accessMode } = (req.body || {}) as { accessMode?: string };
+  if (accessMode !== 'view_only' && accessMode !== 'view_download') {
+    res.status(400).json({ error: 'accessMode must be "view_only" or "view_download".' });
+    return;
+  }
+
+  try {
+    const meta = JSON.parse(fs.readFileSync(paths.metaPath, 'utf-8')) as StoredPdfMeta;
+    meta.accessMode = accessMode;
+    fs.writeFileSync(paths.metaPath, JSON.stringify(meta, null, 2), 'utf-8');
+    res.json({ id: meta.id, accessMode: meta.accessMode });
+  } catch (err) {
+    console.error('PDF access update error:', err);
+    res.status(500).json({ error: 'Failed to update PDF access mode.' });
+  }
+});
+
+app.delete('/api/pdfs/:id', requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  const id = String(req.params.id || '');
+  const paths = resolvePdfPaths(id);
+  if (!paths) {
+    res.status(400).json({ error: 'Invalid PDF identifier.' });
+    return;
+  }
+
+  try {
+    if (fs.existsSync(paths.pdfPath)) fs.unlinkSync(paths.pdfPath);
+    if (fs.existsSync(paths.metaPath)) fs.unlinkSync(paths.metaPath);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    console.error('PDF delete error:', err);
+    res.status(500).json({ error: 'Failed to remove PDF document.' });
+  }
+});
+
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: false,
+      },
       appType: 'spa',
+    });
+    // Vite 8 still calls transport.connect(...) on port 24678 inside /@vite/client even with hmr:false / ws:false.
+    // Skip only that unreachable socket connect in dev middleware mode while keeping style/overlay exports intact.
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const transformed = await vite.transformRequest('/@vite/client');
+        if (!transformed?.code) {
+          next();
+          return;
+        }
+        const patched = transformed.code.replace(
+          'transport.connect(createHMRHandler(handleMessage));',
+          '/* HMR WebSocket disabled in dev middleware mode */'
+        );
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.send(patched);
+      } catch {
+        next();
+      }
     });
     app.use(vite.middlewares);
   } else {

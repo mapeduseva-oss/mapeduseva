@@ -4,13 +4,11 @@ import { AdminShell } from '../../components/AdminShell';
 import { useSettings } from '../../contexts/SettingsContext';
 import {
   deleteAssignment,
-  deleteReview,
   deleteStudyMaterial,
   getAllAssignments,
   getAllCategories,
   getAllCertificates,
   getAllCourses,
-  getAllReviews,
   getAllStudyMaterials,
   getAllSubmissions,
   getAllUsers,
@@ -23,6 +21,7 @@ import {
 } from '../../services/firestoreService';
 import { uploadDocumentOrMediaWithFallback } from '../../services/storageService';
 import { sanitizeSafeDocHref } from '../../utils/safeUrl';
+import { CourseReviewsManager } from '../../components/admin/CourseReviewsManager';
 import { generateCertificatePdf } from '../../services/pdfService';
 import type {
   Assignment,
@@ -30,7 +29,6 @@ import type {
   Certificate,
   Course,
   McqQuestion,
-  Review,
   StudyMaterial,
   Submission,
   UserProfile,
@@ -776,58 +774,17 @@ export function AdminCertificatesPage() {
 }
 
 export function AdminReviewsPage() {
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
 
-  const load = async () => setReviews(await getAllReviews());
   useEffect(() => {
-    load();
+    getAllCourses()
+      .then((list) => setCourses(list))
+      .catch(() => setCourses([]));
   }, []);
 
   return (
-    <AdminShell title="Course Reviews Moderation">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800/70">
-            <tr>
-              <th className="py-3 px-4 font-semibold">Student</th>
-              <th className="py-3 px-4 font-semibold">Course ID</th>
-              <th className="py-3 px-4 font-semibold">Rating</th>
-              <th className="py-3 px-4 font-semibold">Comment</th>
-              <th className="py-3 px-4 font-semibold text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {reviews.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-500">
-                  No student reviews yet.
-                </td>
-              </tr>
-            ) : (
-              reviews.map((r) => (
-                <tr key={r.reviewId}>
-                  <td className="py-3 px-4 font-semibold">{r.studentName}</td>
-                  <td className="py-3 px-4 font-mono">{r.courseId}</td>
-                  <td className="py-3 px-4 font-bold">{r.rating} / 5</td>
-                  <td className="py-3 px-4">{r.comment}</td>
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await deleteReview(r.reviewId);
-                        await load();
-                      }}
-                      className="text-red-600 p-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+    <AdminShell title="Course Reviews Manager">
+      <CourseReviewsManager courses={courses} />
     </AdminShell>
   );
 }

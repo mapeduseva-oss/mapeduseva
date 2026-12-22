@@ -10,7 +10,14 @@ service firebase.storage {
     }
 
     function isBootstrappedSuperAdmin() {
-      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email == 'mapeduseva@gmail.com';
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'mapeduseva@gmail.com';
+    }
+
+    // Protected view-only PDF storage path: block unrestricted public reads and non-admin writes
+    match /protected-pdfs/{allPaths=**} {
+      allow read, write: if isBootstrappedSuperAdmin();
     }
 
     // Showcase manager images: restrict strictly to verified image MIME types
@@ -21,22 +28,34 @@ service firebase.storage {
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
 
-    // Public course thumbnails, banners, instructor photos, and branding logos
+    // Categories PDF library (downloadable PDFs only): admin write only, PDF MIME enforced
+    match /public/categories-pdfs/{allPaths=**} {
+      allow read: if true;
+      allow write: if isBootstrappedSuperAdmin()
+        && request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+    }
+
+    // Public course thumbnails, banners, instructor photos, and branding logos (admin write only)
     match /public/{allPaths=**} {
       allow read: if true;
-      allow write: if isSignedIn() && request.resource.size < 20 * 1024 * 1024;
+      allow write: if isBootstrappedSuperAdmin()
+        && request.resource.size < 20 * 1024 * 1024;
     }
 
     // User profile avatars and assignment submissions
     match /users/{uid}/{allPaths=**} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isBootstrappedSuperAdmin());
-      allow write: if isSignedIn() && request.auth.uid == uid && request.resource.size < 15 * 1024 * 1024;
+      allow write: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.size < 15 * 1024 * 1024;
     }
 
-    // Protected course materials and lesson videos/PDFs
+    // Protected course materials and lesson videos/PDFs (admin write only)
     match /courses/{courseId}/{allPaths=**} {
       allow read: if isSignedIn();
-      allow write: if isBootstrappedSuperAdmin() || (isSignedIn() && request.resource.size < 100 * 1024 * 1024);
+      allow write: if isBootstrappedSuperAdmin()
+        && request.resource.size < 100 * 1024 * 1024;
     }
   }
 }

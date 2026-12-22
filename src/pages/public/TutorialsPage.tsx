@@ -4,7 +4,6 @@ import { BookOpen, Search } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
 import { SeoHead } from '../../components/SeoHead';
 import { TutorialCard } from '../../components/TutorialCard';
-import { DocumentSectionsView } from '../../components/DocumentSectionsView';
 import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEMO_TUTORIALS } from '../../data/demoSeedData';
@@ -237,13 +236,6 @@ export function TutorialsPage() {
               {filtered.map((tut) => (
                 <TutorialCard key={tut.tutorialId} tutorial={tut} />
               ))}
-            </div>
-          )}
-
-          {/* Admin-Managed Downloadable PDF / Document Sections */}
-          {(settings.tutorialDocumentSections || []).length > 0 && (
-            <div className="pt-8 border-t border-slate-200 dark:border-slate-800">
-              <DocumentSectionsView sections={settings.tutorialDocumentSections} />
             </div>
           )}
         </div>

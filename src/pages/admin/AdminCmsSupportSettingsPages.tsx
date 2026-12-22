@@ -36,12 +36,7 @@ import { AboutSectionsEditor } from '../../components/admin/AboutSectionsEditor'
 import { sanitizeSafeDocHref } from '../../utils/safeUrl';
 import { resolveAboutSections } from '../../utils/aboutSectionsDefaults';
 import { ContactLayoutEditor } from '../../components/admin/ContactLayoutEditor';
-import { DocumentSectionsEditor } from '../../components/admin/DocumentSectionsEditor';
-import {
-  getDefaultContactDocumentSections,
-  resolveContactPageLayout,
-  resolveDocumentSections,
-} from '../../utils/documentSectionsDefaults';
+import { resolveContactPageLayout } from '../../utils/documentSectionsDefaults';
 import { HeroMediaAndBgEditor } from '../../components/admin/HeroMediaAndBgEditor';
 import {
   WhyChooseAndJourneyEditor,
@@ -576,13 +571,6 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
   const [contactPageLayout, setContactPageLayout] = useState(() =>
     resolveContactPageLayout(settings.contactPageLayout, settings)
   );
-  const [contactDocumentSections, setContactDocumentSections] = useState<DocumentSectionConfig[]>(
-    () =>
-      resolveDocumentSections(
-        settings.contactDocumentSections,
-        getDefaultContactDocumentSections()
-      )
-  );
   const [officeHours, setOfficeHours] = useState(settings.officeHours || '');
   const [contactEmail, setContactEmail] = useState(settings.contactEmail);
   const [enquiryEmail, setEnquiryEmail] = useState(
@@ -607,7 +595,6 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
       DEFAULT_WEBSITE_SETTINGS.courseAgreementTitle ||
       'Student Enrollment & Course Learning Agreement'
   );
-  const [courseAgreementUrl, setCourseAgreementUrl] = useState(settings.courseAgreementUrl || '');
   const [courseAgreementBody, setCourseAgreementBody] = useState(
     settings.courseAgreementBody || DEFAULT_WEBSITE_SETTINGS.courseAgreementBody || ''
   );
@@ -707,12 +694,6 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
     setContactHeadline(settings.contactHeadline || '');
     setContactSubtitle(settings.contactSubtitle || '');
     setContactPageLayout(resolveContactPageLayout(settings.contactPageLayout, settings));
-    setContactDocumentSections(
-      resolveDocumentSections(
-        settings.contactDocumentSections,
-        getDefaultContactDocumentSections()
-      )
-    );
     setOfficeHours(settings.officeHours || '');
     setContactEmail(settings.contactEmail);
     setEnquiryEmail(settings.enquiryEmail || 'enquiry@mapeduseva.co.in');
@@ -734,7 +715,6 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         DEFAULT_WEBSITE_SETTINGS.courseAgreementTitle ||
         'Student Enrollment & Course Learning Agreement'
     );
-    setCourseAgreementUrl(settings.courseAgreementUrl || '');
     setCourseAgreementBody(
       settings.courseAgreementBody || DEFAULT_WEBSITE_SETTINGS.courseAgreementBody || ''
     );
@@ -981,7 +961,6 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         contactHeadline: contactHeadline.trim(),
         contactSubtitle: contactSubtitle.trim(),
         contactPageLayout: resolveContactPageLayout(contactPageLayout, settings),
-        contactDocumentSections: resolveDocumentSections(contactDocumentSections),
         officeHours: officeHours.trim(),
         contactEmail: contactEmail.trim(),
         enquiryEmail: enquiryEmail.trim(),
@@ -996,7 +975,6 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
         refundPolicy: refundPolicy.trim(),
         cancellationPolicy: cancellationPolicy.trim(),
         courseAgreementTitle: courseAgreementTitle.trim().slice(0, 180),
-        courseAgreementUrl: courseAgreementUrl.trim().slice(0, 400000),
         courseAgreementBody: courseAgreementBody.trim().slice(0, 12000),
         careersHeadline: careersHeadline.trim(),
         careersSubtitle: careersSubtitle.trim(),
@@ -1645,7 +1623,7 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                 <div>
                   <label className="block font-semibold mb-1.5">Agreement Title</label>
                   <input
@@ -1655,47 +1633,13 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
-                <div>
-                  <label className="block font-semibold mb-1.5">Agreement Copy PDF URL (Optional)</label>
-                  <div className="flex gap-2">
-                    <input
-                      value={courseAgreementUrl}
-                      onChange={(e) => setCourseAgreementUrl(e.target.value)}
-                      maxLength={400000}
-                      placeholder="https://.../agreement.pdf or upload"
-                      className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                    />
-                    <label className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer flex items-center gap-1">
-                      <Upload className="w-3.5 h-3.5" />
-                      Upload PDF
-                      <input
-                        type="file"
-                        accept=".pdf,application/pdf,.doc,.docx"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          setSaveErrorMsg(null);
-                          try {
-                            const { url } = await uploadDocumentOrMediaWithFallback(
-                              'courses/agreements',
-                              f
-                            );
-                            setCourseAgreementUrl(url);
-                          } catch (err) {
-                            setSaveErrorMsg(
-                              err instanceof Error
-                                ? err.message
-                                : 'Unable to upload Agreement PDF.'
-                            );
-                          } finally {
-                            e.target.value = '';
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 pb-2">
+                  Downloadable Agreement PDFs are managed centrally under{' '}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    Admin &rarr; Categories &rarr; PDF Sections
+                  </strong>
+                  . Existing agreement PDF records remain preserved in Firestore.
+                </p>
               </div>
 
               {policyPreview ? (
@@ -2103,16 +2047,12 @@ export function AdminCmsPage({ section = 'homepage' }: { section?: CmsSection })
                 siteName={settings.siteName}
               />
 
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-                <DocumentSectionsEditor
-                  title="Downloadable PDF & Document Sections (Contact Us Page)"
-                  description="Create sections such as Agreements, Brochures, or Forms and upload downloadable PDFs/documents."
-                  storageFolder="cms/contact-docs"
-                  sections={contactDocumentSections}
-                  onChange={setContactDocumentSections}
-                  defaultNewSectionHeading="Agreements"
-                  defaultNewSectionSubtitle="Read our course and faculty agreements. Click a document to open or download."
-                />
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
+                PDF sections and agreements have been consolidated into{' '}
+                <strong className="text-slate-900 dark:text-white">
+                  Admin &rarr; Categories &rarr; PDF Sections
+                </strong>
+                . Existing Contact page PDF records are preserved safely in Firestore.
               </div>
             </div>
           )}

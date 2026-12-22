@@ -174,7 +174,7 @@ service cloud.firestore {
     }
 
     function isValidCourseFields(data, keys) {
-      return keys.hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'agreementTitle', 'agreementUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'startDate', 'endDate', 'enrollmentOpenDate', 'enrollmentCloseDate', 'rescheduleNote', 'isRescheduled', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'topicsCovered', 'popupSections', 'courseStyle', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
+      return keys.hasOnly(['courseId', 'title', 'subtitle', 'slug', 'shortDescription', 'description', 'thumbnail', 'banner', 'promoVideoUrl', 'brochureUrl', 'agreementTitle', 'agreementUrl', 'categoryId', 'categoryName', 'instructorId', 'instructorUid', 'instructorName', 'price', 'discountedPrice', 'level', 'deliveryMode', 'batchSchedule', 'accessValidity', 'maxSeats', 'enrollmentDeadline', 'startDate', 'endDate', 'enrollmentOpenDate', 'enrollmentCloseDate', 'rescheduleNote', 'isRescheduled', 'duration', 'language', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'topicsCovered', 'popupSections', 'courseStyle', 'tags', 'faqs', 'featured', 'published', 'certificateEnabled', 'enrollmentCount', 'rating', 'ratingEnabled', 'reviewCount', 'seoTitle', 'seoDescription', 'isDemo', 'createdAt', 'updatedAt'])
         && isValidId(data.courseId)
         && isValidId(data.categoryId)
         && isValidId(data.instructorId)
@@ -188,6 +188,8 @@ service cloud.firestore {
         && data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 60
         && data.language is string && data.language.size() >= 1 && data.language.size() <= 60
         && data.featured is bool && data.published is bool && data.certificateEnabled is bool
+        && (!('rating' in keys) || data.rating == null || (data.rating is number && data.rating >= 1 && data.rating <= 5))
+        && (!('ratingEnabled' in keys) || data.ratingEnabled == null || data.ratingEnabled is bool)
         && data.get('thumbnail', '') is string && data.get('thumbnail', '').size() <= 400000
         && data.get('banner', '') is string && data.get('banner', '').size() <= 400000
         && data.get('promoVideoUrl', '') is string && data.get('promoVideoUrl', '').size() <= 400000
@@ -444,14 +446,20 @@ service cloud.firestore {
 
     function isValidReview(data) {
       return data.keys().hasAll(['reviewId', 'studentId', 'studentName', 'courseId', 'rating', 'comment', 'createdAt'])
-        && data.keys().hasOnly(['reviewId', 'studentId', 'studentName', 'courseId', 'rating', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['reviewId', 'studentId', 'studentName', 'studentRole', 'title', 'courseId', 'rating', 'comment', 'verified', 'published', 'createdByAdmin', 'createdAt', 'updatedAt'])
         && isValidId(data.reviewId)
         && isValidId(data.studentId)
         && isValidString(data.studentName, 2, 120)
+        && isValidOptionalString(data, 'studentRole', 100)
+        && isValidOptionalString(data, 'title', 140)
         && isValidId(data.courseId)
         && data.rating is number && data.rating >= 1 && data.rating <= 5
         && isValidString(data.comment, 3, 1500)
-        && data.createdAt is timestamp;
+        && (!('verified' in data) || data.verified is bool)
+        && (!('published' in data) || data.published is bool)
+        && (!('createdByAdmin' in data) || data.createdByAdmin is bool)
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidCart(data) {
@@ -550,7 +558,9 @@ service cloud.firestore {
         && isValidBoundedList(data, 'contactDocumentSections', 12)
         && (!('tutorialsPageLayout' in data) || data.tutorialsPageLayout == null || isValidTutorialsPageLayout(data.tutorialsPageLayout))
         && isValidBoundedList(data, 'tutorialDocumentSections', 12)
+        && isValidBoundedList(data, 'categoriesDocumentSections', 12)
         && (!('headerBrandConfig' in data) || data.headerBrandConfig == null || isValidHeaderBrandConfig(data.headerBrandConfig))
+        && (!('headerNavConfig' in data) || data.headerNavConfig == null || isValidHeaderNavConfig(data.headerNavConfig))
         && (!('pageHeroConfig' in data) || data.pageHeroConfig == null || isValidPageHeroConfig(data.pageHeroConfig))
         && (!('courseQuickViewConfig' in data) || data.courseQuickViewConfig == null || isValidCourseQuickViewConfig(data.courseQuickViewConfig))
         && isValidOptionalString(data, 'courseAgreementTitle', 180)
@@ -620,6 +630,11 @@ service cloud.firestore {
         && cfg.size() <= 16;
     }
 
+    function isValidHeaderNavConfig(cfg) {
+      return cfg is map
+        && cfg.size() <= 16;
+    }
+
     function isValidPageHeroConfig(cfg) {
       return cfg is map
         && cfg.keys().hasOnly(['global', 'pages'])
@@ -666,7 +681,9 @@ service cloud.firestore {
         && (!('contactDocumentSections' in keys) || isValidBoundedList(data, 'contactDocumentSections', 12))
         && (!('tutorialsPageLayout' in keys) || !('tutorialsPageLayout' in data) || data.tutorialsPageLayout == null || isValidTutorialsPageLayout(data.tutorialsPageLayout))
         && (!('tutorialDocumentSections' in keys) || isValidBoundedList(data, 'tutorialDocumentSections', 12))
+        && (!('categoriesDocumentSections' in keys) || isValidBoundedList(data, 'categoriesDocumentSections', 12))
         && (!('headerBrandConfig' in keys) || !('headerBrandConfig' in data) || data.headerBrandConfig == null || isValidHeaderBrandConfig(data.headerBrandConfig))
+        && (!('headerNavConfig' in keys) || !('headerNavConfig' in data) || data.headerNavConfig == null || isValidHeaderNavConfig(data.headerNavConfig))
         && (!('pageHeroConfig' in keys) || !('pageHeroConfig' in data) || data.pageHeroConfig == null || isValidPageHeroConfig(data.pageHeroConfig))
         && (!('courseQuickViewConfig' in keys) || !('courseQuickViewConfig' in data) || data.courseQuickViewConfig == null || isValidCourseQuickViewConfig(data.courseQuickViewConfig))
         && (!('courseAgreementTitle' in keys) || isValidOptionalString(data, 'courseAgreementTitle', 180))
@@ -916,7 +933,7 @@ service cloud.firestore {
       allow update: if isValidId(courseId) && (
         isCourseManager() ||
         (isSignedIn() && ('instructorUid' in existing()) && existing().instructorUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['subtitle', 'shortDescription', 'description', 'learningObjectives', 'requirements', 'targetAudience', 'whatsIncluded', 'tags', 'faqs', 'updatedAt']))
-      ) && incoming().courseId == courseId && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && isValidCourseFields(incoming(), incoming().diff(existing()).affectedKeys());
+      ) && (!incoming().diff(existing()).affectedKeys().hasAny(['rating', 'ratingEnabled']) || isAdmin()) && incoming().courseId == courseId && (!('courseId' in existing()) || incoming().courseId == existing().courseId) && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time && isValidCourseFields(incoming(), incoming().diff(existing()).affectedKeys());
       allow delete: if isValidId(courseId) && isAdmin();
     }
 

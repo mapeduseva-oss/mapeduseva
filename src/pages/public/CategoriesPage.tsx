@@ -2,17 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
+import { DocumentSectionsView } from '../../components/DocumentSectionsView';
 import { PageHeroBanner } from '../../components/PageHeroBanner';
 import { SeoHead } from '../../components/SeoHead';
 import { useSettings } from '../../contexts/SettingsContext';
 import { BRAND_PARENT_UNIT, DEMO_CATEGORIES } from '../../data/demoSeedData';
 import { getActiveCategories } from '../../services/firestoreService';
+import { getEffectiveCategoriesDocumentSections } from '../../utils/documentSectionsDefaults';
 import type { Category } from '../../types/academy';
 
 export function CategoriesPage() {
-  const { settings } = useSettings();
+  const { settings, loading: settingsLoading } = useSettings();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const pdfSections = getEffectiveCategoriesDocumentSections(settings);
 
   useEffect(() => {
     getActiveCategories()
@@ -81,6 +84,18 @@ export function CategoriesPage() {
               </Link>
             ))}
           </div>
+        )}
+
+        {settingsLoading ? (
+          <div className="mt-14 h-36 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse" />
+        ) : (
+          pdfSections.some(
+            (s) => s.enabled !== false && (s.items || []).some((it) => it.enabled !== false && it.title.trim())
+          ) && (
+            <div className="mt-16 pt-12 border-t border-slate-200 dark:border-slate-800">
+              <DocumentSectionsView sections={pdfSections} />
+            </div>
+          )
         )}
       </div>
     </PublicLayout>
